@@ -749,7 +749,7 @@ function vocabTrain(box){
       saveScore(lMode,p); markLearned();
       if(p>=85){draw({p});speakQueue([{t:cur.w,lang:vLang()}]);setTimeout(()=>{cur=pick();draw()},1800)} else {draw({p});speakQueue([{t:cur.w,lang:vLang()}])}};
     go.onclick=check; inp.onkeydown=e=>{if(e.key==="Enter")check()};
-    mic.onclick=()=>listen(lMode,mic,inp,check,()=>{},v=>{if(v==null)return false;const bare=cur.w.replace(/^(der|die|das|the|a|an|to)\s+/i,"");return Math.max(matchPct(v,cur.w),matchPct(v,bare))>=85},{target:cur.w,silence:2200});
+    mic.onclick=()=>listen(lMode,mic,inp,check,()=>{},v=>{if(v==null)return false;const bare=cur.w.replace(/^(der|die|das|the|a|an|to)\s+/i,"");return Math.max(matchPct(v,cur.w),matchPct(v,bare))>=85},{target:cur.w,silence:1500});
     const say=document.createElement("button");say.className="rep";say.textContent=lMode==="vi"?"💡 Lösung anhören":"💡 Nghe đáp án · Lösung";say.onclick=()=>speakQueue([{t:cur.w,lang:vLang()}]);
     box.append(back,c,row,say);
   };
@@ -839,7 +839,7 @@ function liveBar(v){
   liveEl.scrollIntoView({behavior:"smooth",block:"end"});
   return p!=null&&p>=85;
 }
-$("l-mic").onclick=()=>{lVoice=true;listen(lMode,$("l-mic"),$("l-in"),lessonSend,t=>{$("l-in").placeholder=t||"Trả lời… · Antworten…"},liveBar,{target:lessonTargetNow(),silence:2600})};
+$("l-mic").onclick=()=>{lVoice=true;listen(lMode,$("l-mic"),$("l-in"),lessonSend,t=>{$("l-in").placeholder=t||"Trả lời… · Antworten…"},liveBar,{target:lessonTargetNow(),silence:1500})};
 $("l-in").addEventListener("input",()=>{lVoice=false});
 $("l-new").onclick=()=>{lHist=[];store.set(LKEY(),[]);renderLesson();lessonTurn()};
 renderStreak();
@@ -1066,7 +1066,7 @@ function gTrain(box,g){
       speakQueue([{t:a,lang:gLang}]);
       if(p>=85){res.push(p);draw({p});setTimeout(()=>{i++;if(i<g.q.length)draw();else done()},1600)} else draw({p})};
     send.onclick=check; inp.onkeydown=e=>{if(e.key==="Enter")check()};
-    mic.onclick=()=>listen(gLang,mic,inp,check,()=>{},v=>v!=null&&matchPct(v,a)>=85,{target:a,silence:2200});
+    mic.onclick=()=>listen(gLang,mic,inp,check,()=>{},v=>v!=null&&matchPct(v,a)>=85,{target:a,silence:1500});
     box.append(back,c,row);
   };
   const done=()=>{const avg=Math.round(res.reduce((x,y)=>x+y,0)/res.length);const k="tien.gram."+gLang+"."+g.id;store.set(k,Math.max(avg,store.get(k,0)));
@@ -1227,7 +1227,7 @@ function renderStory(){
   row.innerHTML=`<button class="micdot" aria-label="Sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" id="s-in" autocomplete="off" placeholder="Kể cho anh nghe… · Erzähl…"><button class="cta" style="padding:10px 16px">➤</button>`;
   const [mic,inp,send]=row.children;
   send.onclick=()=>sSend(inp.value); inp.onkeydown=e=>{if(e.key==="Enter")sSend(inp.value)};
-  mic.onclick=()=>listen(sLang,mic,inp,()=>sSend(inp.value),()=>{},null,{silence:2200});
+  mic.onclick=()=>listen(sLang,mic,inp,()=>sSend(inp.value),()=>{},null,{silence:1500});
   const tools=document.createElement("div");tools.className="row";tools.style.justifyContent="flex-end";
   if(sHist.length){const c=document.createElement("button");c.className="chip";c.textContent="🧹 Cuộc trò chuyện mới · Neu";c.onclick=()=>{sHist=[];sTopic="";store.set("tien.stopic","");sSave();renderStory()};tools.append(c)}
   box.append(h,n,lg,tiles,chat,tools,row);
@@ -1350,7 +1350,7 @@ function duelTurn(st){const box=$("du-box");box.replaceChildren();const isT=st.t
     speakQueue([{t:w.w,lang}]);
     const nx=document.createElement("button");nx.className="cta";nx.textContent="Weiter ➜";nx.onclick=()=>{if(isT){st.turn="s"}else{st.turn="t";st.r++}if(st.r>5)duelEnd(st);else duelTurn(st)};c.append(nx)};
   send.onclick=check;inp.onkeydown=e=>{if(e.key==="Enter")check()};
-  mic.onclick=()=>listen(lang,mic,inp,check,()=>{},null,{target:w.w,silence:2000});
+  mic.onclick=()=>listen(lang,mic,inp,check,()=>{},null,{target:w.w,silence:1400});
   box.append(c,row)}
 function duelEnd(st){const tot=store.get("tien.duels",{t:0,s:0}),tw=st.t>st.s,sw=st.s>st.t;if(tw)tot.t++;if(sw)tot.s++;store.set("tien.duels",tot);
   const box=$("du-box");box.replaceChildren();const c=document.createElement("div");c.className="vcard";
@@ -1401,7 +1401,7 @@ function pRender(){const box=$("p-box");box.replaceChildren();
   const row=document.createElement("div");row.className="lcomp";
   row.innerHTML=`<button class="micdot" aria-label="Sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" id="p-in" autocomplete="off" placeholder="${pair.me==="tien"?"Nhắn cho anh…":"Nachricht an Tien…"}"><button class="cta" style="padding:10px 16px">➤</button>`;
   const [mic,inp,send]=row.children;send.onclick=()=>pSend(inp);inp.onkeydown=e=>{if(e.key==="Enter")pSend(inp)};
-  mic.onclick=()=>listen(pMyLang(),mic,inp,()=>pSend(inp),()=>{},null,{silence:2200});
+  mic.onclick=()=>listen(pMyLang(),mic,inp,()=>pSend(inp),()=>{},null,{silence:1500});
   const set=document.createElement("button");set.className="chip";set.style.alignSelf="flex-end";set.textContent="⚙️ Code · Kopplung";set.onclick=()=>{const c=document.createElement("div");c.className="vcard";pCodeCard(c);box.insertBefore(c,chat)};
   box.append(top,ml,chat,set,row);store.set("tien.punseen",false);pDot();
   requestAnimationFrame(()=>chat.lastElementChild&&chat.lastElementChild.scrollIntoView({block:"end"}))}

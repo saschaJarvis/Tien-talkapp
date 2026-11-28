@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   const scenario = String((req.body || {}).scenario || "").slice(0, 60);
   const voice = !!(req.body || {}).voice;
   if (!(mode in MODES) || !Array.isArray(history) || !history.length) return res.status(400).json({ error: "bad_request" });
-  const msgs = history.slice(-MAX_TURNS).map((m) => ({
+  const msgs = history.slice(mode === "story" || mode === "chat" ? -MAX_TURNS : -10).map((m) => ({
     role: m.role === "assistant" ? "assistant" : "user",
     content: String(m.text || "").slice(0, MAX_CHARS) || "…",
   }));
