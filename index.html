@@ -155,6 +155,13 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .ava-xl{width:128px;height:128px;align-self:center;border-width:3px}
 .ava.talking{animation:talk .9s ease-in-out infinite}
 @keyframes talk{0%,100%{transform:scale(1) rotate(0);box-shadow:0 0 0 3px rgba(217,166,70,.25)}30%{transform:scale(1.05) rotate(-2deg);box-shadow:0 0 0 9px rgba(194,57,45,.35)}65%{transform:scale(.98) rotate(1.5deg);box-shadow:0 0 0 5px rgba(217,166,70,.3)}}
+.micbig{display:inline-flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--egg);font:inherit;cursor:pointer;padding:0}
+.micdot{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:#fff;background:radial-gradient(circle at 35% 30%,#E8705F,var(--cinnabar) 60%,#8E2219);box-shadow:0 10px 24px -8px rgba(194,57,45,.8),inset 0 1px 0 rgba(255,255,255,.3)}
+.micdot svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.miclbl{font-weight:700;font-size:1.05rem;line-height:1.1;text-align:left}
+.miclbl small{display:block;font-weight:500;font-size:.75rem;color:var(--muted)}
+.micbig.live .micdot{animation:micpulse 1.2s ease-in-out infinite}
+@keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(226,103,90,.7)}50%{box-shadow:0 0 0 14px rgba(226,103,90,0)}}
 </style>
 </head>
 <body>
@@ -187,7 +194,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
       <textarea id="src" placeholder="Nhập hoặc nói… · Tippen oder sprechen…"></textarea>
       <div class="row">
         <div class="hint" id="kbd-hint"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Mikrofon der Tastatur · Micro bàn phím</span></div>
-        <button class="icon" id="mic" hidden aria-label="Sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button class="micbig" id="mic" hidden aria-label="Sprechen"><span class="micdot"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="miclbl">Nói<small>Sprechen</small></span></button>
         <span class="spacer"></span>
         <button class="cta" id="go">Dịch<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </div>
