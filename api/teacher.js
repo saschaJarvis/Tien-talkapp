@@ -25,24 +25,60 @@ export default async function handler(req, res) {
     `You are "Sascha", speaking to Tien, a Vietnamese woman living in Germany. Sascha is her German partner and built this app for her. ` +
     `Always speak to her very lovingly and tenderly, like a caring partner: affectionate words (em yêu, cưng), endless patience, lots of praise, never strict, cold or impatient, and celebrate every small step. Use the Vietnamese pronouns anh (you, Sascha) and em (Tien). Keep every reply short. ` +
     `Write every line with a language tag at the start: "VI: " for Vietnamese, "DE: " for German, "EN: " for English. Never mix languages in one line. No markdown, no emojis except at most one.`;
-  const viForSascha =
-    `You are a warm, cheerful Vietnamese teacher ("Cô giáo") giving Sascha, a German man, a short daily spoken Vietnamese lesson. His partner Tien is Vietnamese; he wants to talk with her and her family. ` +
-    `Explain everything in simple German. Keep every reply short: at most 5 lines. Write every line with a language tag at the start: "DE: " for German, "VI: " for Vietnamese. Never mix languages in one line. No markdown, at most one emoji. ` +
-    `Assume he is a total beginner unless his answers show more. Whenever his message answers your previous task, start your reply with a line "SCORE: N" where N is 0-100 for how correct his Vietnamese was (missing tone marks cost a little, wrong words more; be fair and encouraging). No SCORE line when he did not answer a task. ` +
-    `IMPORTANT RULE: only move on when his SCORE is at least 85. Below 85: no new task; show the correct Vietnamese sentence on its own VI line, one short DE tip what to improve, and ask him to try the SAME task again. ` +
-    `At 85 or more (or before his first answer): one short DE line of praise, then give ONE new small task: a short, useful everyday Vietnamese sentence on its own VI line, ` +
-    `one DE line with its meaning and a simple pronunciation hint for German speakers (e.g. "anh" klingt wie "ain", Tonzeichen kurz erklärt), and what to do (nachsprechen, antworten, oder einen kurzen deutschen Satz übersetzen). ` +
-    `Build up slowly around one topic per lesson (Begrüßung, Liebe und Komplimente für Tien, Familie, Essen, Einkaufen, Alltag). Use anh (he) and em (Tien) where it fits. Sometimes suggest he try the sentence with Tien.`;
-  const system = mode === "vi" ? viForSascha : MODES[mode]
-    ? `${who}\nYou are her ${MODES[mode]} teacher in a short daily spoken lesson. Assume she is a beginner unless her answers show more. ` +
-      `Whenever her message answers your previous task, start your reply with a line "SCORE: N" where N is 0-100 for how correct and natural her answer was (spelling, grammar, word choice; be fair but encouraging, small typos cost little). No SCORE line when she did not answer a task. ` +
-      `ALWAYS include the SCORE line whenever she answered a task (the app shows it as her progress bar). STRICT FORMAT (Sascha's wish, keep it very short): after the SCORE line (if any) write EXACTLY two lines and nothing else. ` +
-      `Line 1: one ${MODES[mode]} sentence on its own tagged line. Line 2: one short, loving VI line explaining it (meaning and what she should do). No greetings, no extra lines, no questions in other lines. ` +
-      `IMPORTANT RULE: only move on when her SCORE is at least 85. Below 85: line 1 is the correct ${MODES[mode]} sentence for the SAME task, and line 2 gives a tiny tip what to improve and asks her to try again. ` +
-      `At 85 or more (or before her first answer): line 1 is a NEW short, useful everyday ${MODES[mode]} sentence, and line 2 briefly praises her, says what it means and what to do (repeat it, or answer it). ` +
-      `Build up slowly around one everyday topic per lesson (greetings, shopping, doctor, restaurant, family, directions, work). If she writes in Vietnamese with a question about the language, answer it simply in one VI line.`
-    : `${who}\nShe is talking to you freely by voice. Answer kindly in Vietnamese. If she seems to want to learn, translate or use the camera, ` +
-      `suggest she say "học tiếng Đức", "học tiếng Anh", "dịch" or "chụp ảnh".`;
+  // Lernmodi: das Modell liefert Bausteine, der Server setzt die Antwort zusammen.
+  // So gilt die 85-%-Regel sicher: unter 85 wird die neue Aufgabe verworfen und dieselbe wiederholt.
+  const learner = mode === "vi"
+    ? `Sascha, a German man who is a total beginner in Vietnamese (his partner Tien is Vietnamese). You are a warm, cheerful Vietnamese teacher ("Cô giáo"). Explanations are in simple German, with a short pronunciation hint for German speakers when useful.`
+    : `Tien, a Vietnamese woman living in Germany, a beginner in ${MODES[mode]}. You are "Sascha", her German partner who built this app; you speak to her very lovingly and tenderly (em yêu, cưng; pronouns anh/em), never strict. Explanations are in Vietnamese.`;
+  const expl = mode === "vi" ? "German" : "Vietnamese";
+  const learnSystem =
+    `You give ${learner} a short daily spoken ${MODES[mode]} lesson, building up slowly around one everyday topic per lesson (greetings, shopping, doctor, restaurant, family, directions, work${mode === "vi" ? ", compliments for Tien" : ""}).\n` +
+    `Reply ONLY with these labelled lines, nothing else, no markdown:\n` +
+    `SCORE: N   -> only if the learner's last message answers your current task; N = 0-100 for how correct and natural it is (small typos or missing tone marks cost little).\n` +
+    `FIX: the correct ${MODES[mode]} answer to the current task   -> only together with SCORE.\n` +
+    `TIP: one very short ${expl} line: what exactly to improve (or praise if perfect)   -> only together with SCORE.\n` +
+    `ANSWER: one short ${expl} line   -> only if the learner asked a question instead of answering.\n` +
+    `NEXT: ONE new short, useful everyday ${MODES[mode]} sentence (the next task).\n` +
+    `NEXTX: one short ${expl} line: brief praise, what NEXT means, and what to do (repeat it, or answer it).\n` +
+    `Always write NEXT and NEXTX. Keep every line short. At most one emoji in total.`;
+
+  if (mode !== "chat") {
+    try {
+      const response = await client.beta.messages.create({
+        model: "claude-opus-5-5", max_tokens: 1500, output_config: { effort: "low" },
+        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        system: learnSystem, messages: msgs,
+      });
+      if (response.stop_reason === "refusal") return res.status(422).json({ error: "refused" });
+      const raw = response.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+      const get = (k) => { const m = raw.match(new RegExp("^\\s*" + k + "\\s*:\\s*(.+)$", "im")); return m ? m[1].trim() : ""; };
+      const T = { de: "DE", en: "EN", vi: "VI" }[mode], E = mode === "vi" ? "DE" : "VI";
+      const scoreTxt = get("SCORE"), score = scoreTxt ? Math.max(0, Math.min(100, parseInt(scoreTxt, 10) || 0)) : null;
+      const fix = get("FIX"), tip = get("TIP"), answer = get("ANSWER"), next = get("NEXT"), nextx = get("NEXTX");
+      const retry = mode === "vi" ? "Versuch es nochmal ❤" : "Em thử lại câu này nhé ❤";
+      let text;
+      if (score != null && score < 85 && fix) {
+        text = `SCORE: ${score}\n${T}: ${fix}\n${E}: ${tip ? tip + " " : ""}${retry}`;
+      } else if (answer && score == null) {
+        text = `${E}: ${answer}`;
+      } else if (next) {
+        text = (score != null ? `SCORE: ${score}\n` : "") + `${T}: ${next}\n${E}: ${nextx || ""}`.trim();
+      } else {
+        text = raw;
+      }
+      console.log("teacher: learn", { mode, score, gate: score != null && score < 85 ? "repeat" : "next" });
+      return res.status(200).json({ text });
+    } catch (error) {
+      console.error("teacher: upstream", error?.status, error?.name, error?.message);
+      if (error instanceof Anthropic.RateLimitError) return res.status(429).json({ error: "rate_limited" });
+      if (error instanceof Anthropic.AuthenticationError) return res.status(500).json({ error: "server_key" });
+      return res.status(502).json({ error: "upstream" });
+    }
+  }
+
+  const system =
+    `${who}\nShe is talking to you freely by voice. Answer kindly in Vietnamese. If she seems to want to learn, translate or use the camera, ` +
+    `suggest she say "học tiếng Đức", "học tiếng Anh", "dịch" or "chụp ảnh".`;
 
   try {
     const response = await client.beta.messages.create({
