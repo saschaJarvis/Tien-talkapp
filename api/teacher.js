@@ -64,8 +64,7 @@ export default async function handler(req, res) {
       : "the casual way young Vietnamese people jot down how foreign words sound (everyday Vietnamese syllables with tone marks, hyphens inside words, e.g. Thank you -> xanh kiu, Ich hätte gern -> ích hét-tơ ghen)";
     try {
       const r = await client.beta.messages.create({
-        model: "claude-opus-5-5", max_tokens: 4000, output_config: { effort: "low" },
-        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        model: "claude-haiku-5-5", max_tokens: 4000, output_config: { effort: "low" },
         system: `For each ${MODES[mode]} vocabulary item, write ONE short, natural, useful everyday example sentence in ${MODES[mode]} (max 8 words) that uses it. ` +
           `Output exactly one line per item, in the same order, format: item || example || pronunciation of the example || ${mode === "vi" ? "German" : "Vietnamese"} meaning of the example. ` +
           `Pronunciation in ${pronStyle}. No numbering, no extra text.`,
@@ -85,8 +84,7 @@ export default async function handler(req, res) {
   if (mode !== "chat" && mode !== "story") {
     try {
       const response = await client.beta.messages.create({
-        model: "claude-opus-5-5", max_tokens: 1500, output_config: { effort: "low" },
-        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        model: "claude-haiku-5-5", max_tokens: 1500, output_config: { effort: "low" },
         system: learnSystem, messages: msgs,
       });
       if (response.stop_reason === "refusal") return res.status(422).json({ error: "refused" });
@@ -141,11 +139,9 @@ export default async function handler(req, res) {
 
   try {
     const response = await client.beta.messages.create({
-      model: "claude-opus-5-5",
+      model: "claude-haiku-5-5",
       max_tokens: 2000,
       output_config: { effort: "low" },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       system,
       messages: msgs,
     });

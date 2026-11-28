@@ -19,8 +19,7 @@ export default async function handler(req, res) {
     // Ein einziger Aufruf: erst genau abschreiben (ohne Lösung zu kennen), dann Grammatik prüfen. Spart eine ganze Wartezeit.
     const expl = lang === "vi" ? "German" : "Vietnamese";
     const response = await client.beta.messages.create({
-      model: "claude-opus-5-5", max_tokens: 900, output_config: { effort: "low" },
-      betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      model: "claude-haiku-5-5", max_tokens: 900, output_config: { effort: "low" },
       system: `The image shows handwriting drawn with a finger on a phone by a beginner learning ${LANGS[lang]}. ` +
         `Step 1: transcribe exactly what is written, letter by letter, including mistakes, capitalization and missing accents or umlauts. Never correct anything in this step. ` +
         `Step 2: check the transcribed text as a ${LANGS[lang]} teacher: spelling, capitalization (German nouns!), articles, verb forms, word order, punctuation. ` +
