@@ -529,7 +529,7 @@ async function teacherCall(mode,history,scenario){
   const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"}; return d.text;
 }
 function parseTagged(text){
-  const out=[]; text.split(/\n+/).forEach(l=>{if(/^\s*(SCORE|GOAL|STEP|DONE|INTRO|PRON)\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
+  const out=[]; text.split(/\n+/).forEach(l=>{if(/^\s*(SCORE|GOAL|STEP|DONE|INTRO|PRON|VOCAB)\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
     if(m&&m[2].trim())out.push({lang:m[1].toLowerCase(),t:m[2].trim()}); else if(l.trim())out.push({lang:"vi",t:l.trim()})});
   return out;
 }
@@ -624,7 +624,7 @@ async function lessonTurn(){
   const box=$("lchat"), wait=lBubble({role:"assistant",text:null}); box.append(wait); wait.scrollIntoView({behavior:"smooth",block:"end"});
   try{
     const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}],lScen()?SCEN[lScen()].en:"");
-    lHist.push({role:"assistant",text:t}); store.set(LKEY(),lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null){saveScore(lMode,sc);vbarLast()}} if(/^\s*DONE\s*:/im.test(t)&&lScen()){const dk="tien.done."+lMode+"."+lScen();store.set(dk,store.get(dk,0)+1)}
+    lHist.push({role:"assistant",text:t}); store.set(LKEY(),lHist.slice(-30)); saveVocab(t); {const sc=scoreOf(t); if(sc!=null){saveScore(lMode,sc);vbarLast()}} if(/^\s*DONE\s*:/im.test(t)&&lScen()){const dk="tien.done."+lMode+"."+lScen();store.set(dk,store.get(dk,0)+1)}
     {const sc=scoreOf(t),mine=[...box.querySelectorAll(".bub.tien")].pop(); if(sc!=null&&mine&&!mine.querySelector(".sbar")) mine.append(scoreBar(sc));}
     wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",true)) speakQueue(lTarget(parseTagged(t))); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
@@ -642,11 +642,74 @@ const SCEN={
   family:{em:"👨‍👩‍👧",vi:"Gia đình",de:"Familie",en:"talking about family"},
   love:{em:"❤️",vi:"Tình yêu",de:"Liebe",en:"sweet words for your partner"}};
 const lScen=()=>store.get("tien.scen."+lMode,"");
+// ---------- Vokabeln ----------
+const VKEY=()=>"tien.vocab."+lMode;
+function vocabList(){return store.get(VKEY(),[])}
+function saveVocab(t){
+  const add=[...String(t).matchAll(/^\s*VOCAB\s*:\s*(.+)$/gim)].map(m=>m[1].split("|").map(x=>x.trim()));
+  if(!add.length) return; const L=vocabList();
+  add.forEach(([w,m,p])=>{if(!w||!m)return;if(L.some(x=>normW(x.w).join(" ")===normW(w).join(" ")))return;L.push({w,m,p:p||"",n:0,ok:0,ts:Date.now()})});
+  store.set(VKEY(),L.slice(-1000));
+}
+const vLang=()=>lMode;  // Sprache des Wortes = Lernsprache
+function renderVocab(box){
+  const L=vocabList();
+  const head=document.createElement("div"); head.className="vhead";
+  const tr=document.createElement("button"); tr.className="cta"; tr.textContent=lMode==="vi"?"🎯 Vokabeln üben":"🎯 Luyện từ · Vokabeln üben"; tr.disabled=!L.length; tr.onclick=()=>vocabTrain(box);
+  const info=document.createElement("span"); info.className="note"; info.style.margin="0";
+  const known=L.filter(x=>x.n&&x.ok/x.n>=.85).length; info.textContent=`${L.length} ${lMode==="vi"?"Wörter":"từ · Wörter"} · ✓ ${known}`;
+  head.append(info,tr); box.append(head);
+  if(!L.length){const e=document.createElement("p");e.className="note";e.textContent=lMode==="vi"?"Noch leer. Die Wörter aus deinen Situationen landen automatisch hier.":"Chưa có từ nào. Từ trong các tình huống sẽ tự động vào đây. · Noch leer, Wörter aus den Situationen kommen automatisch.";box.append(e);return}
+  const list=document.createElement("div"); list.className="vlist";
+  [...L].reverse().forEach(x=>{const r=document.createElement("div");r.className="vrow";
+    const pct=x.n?Math.round(100*x.ok/x.n):null, col=pct==null?"":pct>=85?"#6FD39B":pct>=60?"#D9A646":"#E2675A";
+    r.innerHTML=`<div class="vw"><b></b><i></i><span></span></div><em style="color:${col}">${pct==null?"":pct+"%"}</em><button class="say" aria-label="Vorlesen">${SAY}</button>`;
+    r.querySelector("b").textContent=x.w; r.querySelector("i").textContent=x.p?"🗣 "+x.p:""; r.querySelector("span").textContent=x.m;
+    r.querySelector("button").onclick=()=>speakQueue([{t:x.w,lang:vLang()}]); list.append(r)});
+  box.append(list);
+}
+function vocabTrain(box){
+  const L=vocabList(); if(!L.length) return;
+  // schwächste und lange nicht geübte Wörter zuerst
+  const pick=()=>{const sc=x=>(x.n?x.ok/x.n:0)+Math.random()*.35;return [...L].sort((a,b)=>sc(a)-sc(b))[0]};
+  let cur=pick();
+  const draw=(res)=>{
+    box.replaceChildren();
+    const back=document.createElement("button");back.className="chip";back.textContent=lMode==="vi"?"‹ Vokabeln":"‹ Từ vựng · Vokabeln";back.onclick=()=>{pickTab="vocab";renderPick()};
+    const c=document.createElement("div");c.className="vcard";
+    c.innerHTML=`<small>${lMode==="vi"?"Wie heißt das auf Vietnamesisch?":"Nói bằng tiếng "+(lMode==="de"?"Đức":"Anh")+" · Wie heißt das?"}</small><b class="vm"></b><div class="vres"></div>`;
+    c.querySelector(".vm").textContent=cur.m;
+    const rb=c.querySelector(".vres");
+    if(res){rb.append(ring(res.p,64));const t=document.createElement("div");t.className="vsol";
+      t.innerHTML=`<span>${res.p>=85?(lMode==="vi"?"Richtig! 🌸":"Đúng rồi! 🌸"):(lMode==="vi"?"Nochmal – ab 85 % weiter":"Thử lại nhé ❤ · ab 85 % weiter")}</span><b></b><i></i>`;
+      t.querySelector("b").textContent=cur.w;t.querySelector("i").textContent=cur.p?"🗣 "+cur.p:"";rb.append(t)}
+    const row=document.createElement("div");row.className="lcomp";
+    row.innerHTML=`<button class="micdot" aria-label="Sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" autocomplete="off" placeholder="${lMode==="vi"?"Antwort…":"Trả lời… · Antwort…"}"><button class="cta" style="padding:10px 16px">➤</button>`;
+    const [mic,inp,go]=row.children;
+    const check=()=>{const v=inp.value.trim();if(!v){inp.focus();return}
+      const bare=cur.w.replace(/^(der|die|das|the|a|an|to)\s+/i,"");
+      const p=Math.max(matchPct(v,cur.w),matchPct(v,bare));
+      const all=vocabList(),x=all.find(y=>y.w===cur.w);if(x){x.n++;if(p>=85)x.ok++;x.last=Date.now();store.set(VKEY(),all)}
+      saveScore(lMode,p); markLearned();
+      if(p>=85){draw({p});speakQueue([{t:cur.w,lang:vLang()}]);setTimeout(()=>{cur=pick();draw()},1800)} else {draw({p});speakQueue([{t:cur.w,lang:vLang()}])}};
+    go.onclick=check; inp.onkeydown=e=>{if(e.key==="Enter")check()};
+    mic.onclick=()=>listen(lMode,mic,inp,check,()=>{},v=>{if(v==null)return false;const bare=cur.w.replace(/^(der|die|das|the|a|an|to)\s+/i,"");return Math.max(matchPct(v,cur.w),matchPct(v,bare))>=85},{target:cur.w,silence:2200});
+    const say=document.createElement("button");say.className="rep";say.textContent=lMode==="vi"?"💡 Lösung anhören":"💡 Nghe đáp án · Lösung";say.onclick=()=>speakQueue([{t:cur.w,lang:vLang()}]);
+    box.append(back,c,row,say);
+  };
+  draw();
+}
 const LKEY=()=>"tien.lesson."+lMode+(lScen()?"."+lScen():"");
 // Nächste Ebene: Alltagssituationen als Kacheln, dann die Stunde zur gewählten Situation
 function showPick(on){$("l-pick").hidden=!on;$("l-vbar").hidden=on;if(!on)vbarLast();["lchat","l-scen"].forEach(id=>$(id).hidden=on);document.querySelector("#view-learn .lcomp").hidden=on;$("l-new").hidden=on;if(on)renderPick()}
+let pickTab="scen";
 function renderPick(){
   const box=$("l-pick"); box.replaceChildren();
+  const tabs=document.createElement("div"); tabs.className="ptabs";
+  [["scen",lMode==="vi"?"🗺️ Situationen":"🗺️ Tình huống · Situationen"],["vocab",(lMode==="vi"?"📚 Vokabeln":"📚 Từ vựng · Vokabeln")+" ("+vocabList().length+")"]].forEach(([k,l])=>{
+    const b=document.createElement("button");b.className="ptab"+(pickTab===k?" on":"");b.textContent=l;b.onclick=()=>{pickTab=k;renderPick()};tabs.append(b)});
+  box.append(tabs);
+  if(pickTab==="vocab"){renderVocab(box);return}
   const h=document.createElement("h3"); h.textContent=lMode==="vi"?"Alltagssituationen":"Tình huống hằng ngày · Alltagssituationen"; box.append(h);
   const g=document.createElement("div"); g.className="tiles"; box.append(g);
   [["",{em:"✨",vi:"Tự do",de:"Freies Lernen"}],...Object.entries(SCEN)].forEach(([k,v])=>{
