@@ -644,11 +644,26 @@ const SCEN={
 const lScen=()=>store.get("tien.scen."+lMode,"");
 // ---------- Vokabeln ----------
 const VKEY=()=>"tien.vocab."+lMode;
-function vocabList(){return store.get(VKEY(),[])}
+function vocabList(){
+  // Grundwortschatz einmal pro Sprache dazulegen; Wörter aus den Situationen kommen weiter dazu
+  const sk="tien.vseed."+lMode; let L=store.get(VKEY(),[]);
+  if(!store.get(sk,false)&&typeof VOCAB_BASE!=="undefined"){
+    const have=new Set(L.map(x=>normW(x.w).join(" ")));
+    const base=[];
+    Object.entries(VOCAB_BASE).forEach(([g,rows])=>rows.forEach(r=>{
+      const e=lMode==="de"?{w:r[0],p:r[1],m:r[4]}:lMode==="en"?{w:r[2],p:r[3],m:r[4]}:{w:r[4],p:r[5],m:r[0]};
+      if(!have.has(normW(e.w).join(" "))) base.push({...e,g,n:0,ok:0,ts:0})}));
+    L=base.concat(L);
+    store.set(VKEY(),L); store.set(sk,true);
+  }
+  return L;
+}
+let vGroup="";
+const vFiltered=()=>vocabList().filter(x=>!vGroup||(vGroup==="mine"?!x.g:x.g===vGroup));
 function saveVocab(t){
   const add=[...String(t).matchAll(/^\s*VOCAB\s*:\s*(.+)$/gim)].map(m=>m[1].split("|").map(x=>x.trim()));
   if(!add.length) return; const L=vocabList();
-  add.forEach(([w,m,p])=>{if(!w||!m)return;if(L.some(x=>normW(x.w).join(" ")===normW(w).join(" ")))return;L.push({w,m,p:p||"",n:0,ok:0,ts:Date.now()})});
+  add.forEach(([w,m,p])=>{if(!w||!m)return;if(L.some(x=>normW(x.w).join(" ")===normW(w).join(" ")))return;L.push({w,m,p:p||"",g:lScen()&&SCEN[lScen()]?lScen():"",n:0,ok:0,ts:Date.now(),mine:1})});
   store.set(VKEY(),L.slice(-1000));
 }
 const vLang=()=>lMode;  // Sprache des Wortes = Lernsprache
@@ -656,7 +671,11 @@ function renderVocab(box){
   const lg=document.createElement("div"); lg.className="vlang";
   [["de","🇩🇪 Đức · Deutsch"],["en","🇬🇧 Anh · Englisch"],["vi","🇻🇳 Sascha"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(lMode===k?" on":"");b.textContent=l;b.onclick=()=>openVocab(k);lg.append(b)});
   box.append(lg);
-  const L=vocabList();
+  const gs=document.createElement("div"); gs.className="vgroups";
+  [["","✨ "+(lMode==="vi"?"Alle":"Tất cả · Alle")],...Object.entries(SCEN).map(([k,v])=>[k,v.em+" "+(lMode==="vi"?v.de:v.vi)])].forEach(([k,l])=>{
+    const b=document.createElement("button");b.className="chip"+(vGroup===k?" on":"");b.textContent=l;b.onclick=()=>{vGroup=k;pickTab="vocab";renderPick()};gs.append(b)});
+  box.append(gs);
+  const L=vFiltered();
   const head=document.createElement("div"); head.className="vhead";
   const tr=document.createElement("button"); tr.className="cta"; tr.textContent=lMode==="vi"?"🎯 Vokabeln üben":"🎯 Luyện từ · Vokabeln üben"; tr.disabled=!L.length; tr.onclick=()=>vocabTrain(box);
   const info=document.createElement("span"); info.className="note"; info.style.margin="0";
@@ -664,7 +683,10 @@ function renderVocab(box){
   head.append(info,tr); box.append(head);
   if(!L.length){const e=document.createElement("p");e.className="note";e.textContent=lMode==="vi"?"Noch leer. Die Wörter aus deinen Situationen landen automatisch hier.":"Chưa có từ nào. Từ trong các tình huống sẽ tự động vào đây. · Noch leer, Wörter aus den Situationen kommen automatisch.";box.append(e);return}
   const list=document.createElement("div"); list.className="vlist";
-  [...L].reverse().forEach(x=>{const r=document.createElement("div");r.className="vrow";
+  let lastG=null;
+  [...L].sort((a,b)=>{const o=k=>{const i=Object.keys(SCEN).indexOf(k||"");return i<0?99:i};return o(a.g)-o(b.g)}).forEach(x=>{
+    if(!vGroup&&(x.g||"")!==lastG){lastG=x.g||"";const h=document.createElement("div");h.className="vgh";const sc=SCEN[lastG];h.textContent=sc?sc.em+" "+(lMode==="vi"?sc.de:sc.vi+" · "+sc.de):(lMode==="vi"?"Aus deinen Stunden":"Từ bài học · Aus deinen Stunden");list.append(h)}
+    const r=document.createElement("div");r.className="vrow";
     const pct=x.n?Math.round(100*x.ok/x.n):null, col=pct==null?"":pct>=85?"#6FD39B":pct>=60?"#D9A646":"#E2675A";
     r.innerHTML=`<div class="vw"><b></b><i></i><span></span></div><em style="color:${col}">${pct==null?"":pct+"%"}</em><button class="say" aria-label="Vorlesen">${SAY}</button>`;
     r.querySelector("b").textContent=x.w; r.querySelector("i").textContent=x.p?"🗣 "+x.p:""; r.querySelector("span").textContent=x.m;
@@ -672,7 +694,7 @@ function renderVocab(box){
   box.append(list);
 }
 function vocabTrain(box){
-  const L=vocabList(); if(!L.length) return;
+  const L=vFiltered(); if(!L.length) return;
   // schwächste und lange nicht geübte Wörter zuerst
   const pick=()=>{const sc=x=>(x.n?x.ok/x.n:0)+Math.random()*.35;return [...L].sort((a,b)=>sc(a)-sc(b))[0]};
   let cur=pick();
