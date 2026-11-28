@@ -36,7 +36,8 @@ h1 small{display:block;font-family:var(--font);font-style:normal;font-size:.66re
 #stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:pan-y}
 #say{position:absolute;left:16px;right:16px;bottom:12px;text-align:center;font-size:1.15rem;font-weight:500;line-height:1.35;
   text-shadow:0 2px 12px rgba(0,0,0,.8);pointer-events:none;min-height:1.4em}
-#cam{position:absolute;top:8px;right:16px}
+#cam{position:absolute;top:8px;right:16px;z-index:2}
+#look{position:absolute;top:8px;left:16px;display:flex;gap:6px;z-index:2}
 .chip{border:1px solid var(--line);background:rgba(22,15,13,.6);color:var(--egg);border-radius:999px;font:inherit;font-size:.82rem;font-weight:500;padding:8px 13px;cursor:pointer}
 .chip:active{background:rgba(217,166,70,.2)}
 .panel{background:var(--panel);border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
@@ -60,6 +61,7 @@ textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);bor
 </header>
 
 <div id="stage">
+  <div id="look"><button class="chip" id="t-cap">Kappe ab</button><button class="chip" id="t-outfit">Langes Shirt</button></div>
   <button class="chip" id="cam">Ganze Figur</button>
   <div id="say"></div>
 </div>
@@ -143,22 +145,27 @@ const root = new THREE.Group(); scene.add(root);
 const body = new THREE.Group(); root.add(body);
 
 // Beine: Shorts, Waden, weiße Sneaker
+const casual = new THREE.Group(), longShirt = new THREE.Group(); body.add(casual, longShirt);
 for (const s of [-1, 1]) {
-  mesh(new THREE.CapsuleGeometry(0.085, 0.3, 6, 16), pants, body, [s * 0.1, 0.74, 0]);
+  mesh(new THREE.CapsuleGeometry(0.085, 0.3, 6, 16), pants, casual, [s * 0.1, 0.74, 0]);
   mesh(new THREE.CapsuleGeometry(0.058, 0.36, 6, 16), skin, body, [s * 0.1, 0.34, 0]);
   mesh(new THREE.CapsuleGeometry(0.05, 0.13, 4, 12), shoe, body, [s * 0.1, 0.05, 0.04]).rotation.x = Math.PI / 2;
 }
 // Oberkörper
 mesh(new THREE.CapsuleGeometry(0.17, 0.42, 8, 24), shirt, body, [0, 1.2, 0], [1.15, 1, 0.68]);
-mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.12, 24), pants, body, [0, 0.92, 0], [1.1, 1, 0.7]);
+mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.12, 24), pants, casual, [0, 0.92, 0], [1.1, 1, 0.7]);
+// Langes schwarzes Shirt bis über die Waden (wie auf Saschas Fotos)
+mesh(new THREE.CylinderGeometry(0.19, 0.215, 0.66, 28), shirt, longShirt, [0, 0.66, 0], [1.05, 1, 0.72]);
 // Arme mit Schulter- und Ellbogengelenk
-const arms = [];
+const arms = [], sleeves = [];
 for (const s of [-1, 1]) {
   const shoulder = new THREE.Group(); shoulder.position.set(s * 0.215, 1.43, 0); body.add(shoulder);
   mesh(new THREE.SphereGeometry(0.062, 16, 12), shirt, shoulder);
   mesh(new THREE.CapsuleGeometry(0.055, 0.24, 6, 12), shirt, shoulder, [0, -0.16, 0]);
   const elbow = new THREE.Group(); elbow.position.set(0, -0.32, 0); shoulder.add(elbow);
-  mesh(new THREE.CapsuleGeometry(0.047, 0.22, 6, 12), shirt, elbow, [0, -0.13, 0]);
+  const sleeve = mesh(new THREE.CapsuleGeometry(0.047, 0.22, 6, 12), shirt, elbow, [0, -0.13, 0]);
+  const forearm = mesh(new THREE.CapsuleGeometry(0.043, 0.22, 6, 12), skin, elbow, [0, -0.13, 0]);
+  sleeves.push([sleeve, forearm]);
   mesh(new THREE.SphereGeometry(0.05, 16, 12), skin, elbow, [0, -0.29, 0.01], [0.8, 1.1, 0.6]);
   arms.push({ s, shoulder, elbow });
 }
@@ -175,6 +182,9 @@ mesh(new THREE.SphereGeometry(0.127, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), 
 const brim = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 32, 1, false, -Math.PI / 2, Math.PI), cap, capG, [0, 0.002, 0.105], [0.95, 1, 1.05]);
 brim.rotation.x = 0.12;
 mesh(new THREE.CircleGeometry(0.018, 24), goldM, capG, [0, 0.055, 0.112]).rotation.x = -0.5;
+// Ohne Kappe: kurze graue Haare, oben etwas lichter
+const hairTop = mesh(new THREE.SphereGeometry(0.121, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.4), hairM, head, [0, 0.006, -0.008], [0.93, 1.08, 1.0]);
+hairTop.rotation.x = -0.3;
 // Sonnenbrille hochgeschoben auf der Kappe
 for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.022, 20, 12), lens, capG, [s * 0.034, 0.07, 0.093], [1, 0.8, 0.3]).rotation.x = -0.75;
 mesh(new THREE.BoxGeometry(0.02, 0.003, 0.003), goldM, capG, [0, 0.077, 0.1]).rotation.x = -0.75;
@@ -218,6 +228,21 @@ for (const s of [-1, 1]) {
 const inked = [];
 root.traverse((o) => { if (o.isMesh && !noInk.has(o) && o.material !== iris && o.material !== dark) inked.push(o); });
 for (const o of inked) { const l = new THREE.Mesh(o.geometry, ink); l.castShadow = false; o.add(l); }
+
+/* ---------- Look umschalten: Kappe, Outfit ---------- */
+const lookPref = (() => { try { return JSON.parse(localStorage.getItem("tien.avatarLook")) || {}; } catch (e) { return {}; } })();
+let capOn = lookPref.cap !== false, outfit = lookPref.outfit || "casual";
+function applyLook() {
+  capG.visible = capOn; hairTop.visible = !capOn;
+  casual.visible = outfit === "casual"; longShirt.visible = outfit === "long";
+  for (const [sl, fa] of sleeves) { sl.visible = outfit === "casual"; fa.visible = outfit === "long"; }
+  document.getElementById("t-cap").textContent = capOn ? "Kappe ab" : "Kappe auf";
+  document.getElementById("t-outfit").textContent = outfit === "casual" ? "Langes Shirt" : "Hoodie";
+  try { localStorage.setItem("tien.avatarLook", JSON.stringify({ cap: capOn, outfit })); } catch (e) {}
+}
+document.getElementById("t-cap").onclick = () => { capOn = !capOn; applyLook(); };
+document.getElementById("t-outfit").onclick = () => { outfit = outfit === "casual" ? "long" : "casual"; applyLook(); };
+applyLook();
 
 /* ---------- Kamera: nah oder ganze Figur ---------- */
 const VIEWS = { near: { pos: [0, 1.64, 1.3], look: [0, 1.58, 0] }, full: { pos: [0, 1.15, 4.1], look: [0, 0.95, 0] } };
