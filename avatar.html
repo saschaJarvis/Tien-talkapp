@@ -37,7 +37,6 @@ h1 small{display:block;font-family:var(--font);font-style:normal;font-size:.66re
 #say{position:absolute;left:16px;right:16px;bottom:12px;text-align:center;font-size:1.15rem;font-weight:500;line-height:1.35;
   text-shadow:0 2px 12px rgba(0,0,0,.8);pointer-events:none;min-height:1.4em}
 #cam{position:absolute;top:8px;right:16px;z-index:2}
-#look{position:absolute;top:8px;left:16px;display:flex;gap:6px;z-index:2}
 .chip{border:1px solid var(--line);background:rgba(22,15,13,.6);color:var(--egg);border-radius:999px;font:inherit;font-size:.82rem;font-weight:500;padding:8px 13px;cursor:pointer}
 .chip:active{background:rgba(217,166,70,.2)}
 .panel{background:var(--panel);border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
@@ -45,6 +44,11 @@ h1 small{display:block;font-family:var(--font);font-style:normal;font-size:.66re
 .row{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:0 16px;scrollbar-width:none}
 .row::-webkit-scrollbar{display:none}
 .row .chip{flex:none}
+.wardrobe{margin-bottom:8px}
+.wardrobe .chip[aria-pressed="true"]{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff;font-weight:600}
+body.headonly header,body.headonly .panel,body.headonly #cam,body.headonly #say{display:none}
+body.headonly,body.headonly #stage{background:transparent}
+body.headonly #stage::before,body.headonly #stage::after{display:none}
 textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);border-radius:16px;background:rgba(22,15,13,.5);color:var(--egg);font:inherit;font-size:1.05rem;padding:10px 12px;outline:none}
 .go{display:flex;gap:8px;margin-top:8px}
 .cta{flex:1;border:0;border-radius:999px;font:inherit;font-weight:700;font-size:.95rem;padding:12px 10px;cursor:pointer;color:#2A1A06;background:linear-gradient(180deg,#E8BE62,var(--gold))}
@@ -61,12 +65,16 @@ textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);bor
 </header>
 
 <div id="stage">
-  <div id="look"><button class="chip" id="t-cap">Kappe ab</button><button class="chip" id="t-outfit">Langes Shirt</button></div>
   <button class="chip" id="cam">Ganze Figur</button>
   <div id="say"></div>
 </div>
 
 <div class="panel">
+  <p class="label">Kleiderschrank · antippen zum Umziehen</p>
+  <div class="row wardrobe" data-k="hat"><button class="chip" data-v="black">Kappe schwarz</button><button class="chip" data-v="beige">Kappe beige</button><button class="chip" data-v="none">Ohne Kappe</button></div>
+  <div class="row wardrobe" data-k="glasses"><button class="chip" data-v="eyes">Sonnenbrille auf</button><button class="chip" data-v="up">Brille oben</button><button class="chip" data-v="none">Ohne Brille</button></div>
+  <div class="row wardrobe" data-k="outfit"><button class="chip" data-v="hoodie">Hoodie + Shorts</button><button class="chip" data-v="long">Langes Shirt</button><button class="chip" data-v="kandura">Kandura</button></div>
+
   <p class="label">Probesätze (ohne Internet-Übersetzung)</p>
   <div class="row" id="samples"></div>
 
@@ -135,6 +143,7 @@ const skin = M(0xd9a07c, 0.55), hairM = M(0x9c958c, 0.95), shirt = M(0x1e1f23, 0
       goldM = M(0xd9a646, 0.35, { metalness: 0.8 }), lens = M(0x15130f, 0.1, { metalness: 0.5 }), white = M(0xf6f1ea, 0.3),
       iris = M(0x4a3526, 0.3), dark = M(0x3a1414, 0.9), lip = M(0xb8705e, 0.5);
 const noInk = new Set();
+const kanduraM = M(0xf4f1ea);
 const mesh = (geo, mat, parent, pos = [0, 0, 0], scale) => {
   const m = new THREE.Mesh(geo, mat); m.position.set(...pos);
   if (scale) m.scale.set(...scale);
@@ -155,7 +164,7 @@ for (const s of [-1, 1]) {
 mesh(new THREE.CapsuleGeometry(0.17, 0.42, 8, 24), shirt, body, [0, 1.2, 0], [1.15, 1, 0.68]);
 mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.12, 24), pants, casual, [0, 0.92, 0], [1.1, 1, 0.7]);
 // Langes schwarzes Shirt bis über die Waden (wie auf Saschas Fotos)
-mesh(new THREE.CylinderGeometry(0.19, 0.215, 0.66, 28), shirt, longShirt, [0, 0.66, 0], [1.05, 1, 0.72]);
+const robe = mesh(new THREE.CylinderGeometry(0.19, 0.215, 0.66, 28), shirt, longShirt, [0, 0.66, 0], [1.05, 1, 0.72]);
 // Arme mit Schulter- und Ellbogengelenk
 const arms = [], sleeves = [];
 for (const s of [-1, 1]) {
@@ -185,9 +194,13 @@ mesh(new THREE.CircleGeometry(0.018, 24), goldM, capG, [0, 0.055, 0.112]).rotati
 // Ohne Kappe: kurze graue Haare, oben etwas lichter
 const hairTop = mesh(new THREE.SphereGeometry(0.121, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.4), hairM, head, [0, 0.006, -0.008], [0.93, 1.08, 1.0]);
 hairTop.rotation.x = -0.3;
-// Sonnenbrille hochgeschoben auf der Kappe
-for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.022, 20, 12), lens, capG, [s * 0.034, 0.07, 0.093], [1, 0.8, 0.3]).rotation.x = -0.75;
-mesh(new THREE.BoxGeometry(0.02, 0.003, 0.003), goldM, capG, [0, 0.077, 0.1]).rotation.x = -0.75;
+// Sonnenbrille (Pilotenbrille, Goldrahmen): auf den Augen oder hochgeschoben
+const glassesG = new THREE.Group(), temples = []; head.add(glassesG);
+for (const s of [-1, 1]) {
+  mesh(new THREE.SphereGeometry(0.024, 20, 12), lens, glassesG, [s * 0.038, 0, 0], [1, 0.85, 0.28]);
+  temples.push(mesh(new THREE.BoxGeometry(0.003, 0.003, 0.1), goldM, glassesG, [s * 0.098, 0.008, -0.05]));
+}
+mesh(new THREE.BoxGeometry(0.026, 0.003, 0.003), goldM, glassesG, [0, 0.012, 0.004]);
 // Ohren, Nase
 for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.025, 12, 10), skin, head, [s * 0.103, 0, 0], [0.5, 1, 0.8]);
 mesh(new THREE.SphereGeometry(0.018, 16, 12), skin, head, [0, -0.012, 0.115], [0.9, 1.3, 1]);
@@ -229,23 +242,42 @@ const inked = [];
 root.traverse((o) => { if (o.isMesh && !noInk.has(o) && o.material !== iris && o.material !== dark) inked.push(o); });
 for (const o of inked) { const l = new THREE.Mesh(o.geometry, ink); l.castShadow = false; o.add(l); }
 
-/* ---------- Look umschalten: Kappe, Outfit ---------- */
-const lookPref = (() => { try { return JSON.parse(localStorage.getItem("tien.avatarLook")) || {}; } catch (e) { return {}; } })();
-let capOn = lookPref.cap !== false, outfit = lookPref.outfit || "casual";
+/* ---------- Kleiderschrank ---------- */
+const DEFAULT_LOOK = { hat: "black", glasses: "up", outfit: "hoodie" };
+const look = (() => { try { return { ...DEFAULT_LOOK, ...JSON.parse(localStorage.getItem("tien.avatarLook2") || "{}") }; } catch (e) { return { ...DEFAULT_LOOK }; } })();
+// Teile, deren Stoff je nach Outfit die Farbe wechselt
+const clothMeshes = [];
+body.traverse((o) => { if (o.isMesh && o.material === shirt) clothMeshes.push(o); });
 function applyLook() {
-  capG.visible = capOn; hairTop.visible = !capOn;
-  casual.visible = outfit === "casual"; longShirt.visible = outfit === "long";
-  for (const [sl, fa] of sleeves) { sl.visible = outfit === "casual"; fa.visible = outfit === "long"; }
-  document.getElementById("t-cap").textContent = capOn ? "Kappe ab" : "Kappe auf";
-  document.getElementById("t-outfit").textContent = outfit === "casual" ? "Langes Shirt" : "Hoodie";
-  try { localStorage.setItem("tien.avatarLook", JSON.stringify({ cap: capOn, outfit })); } catch (e) {}
+  const hatOn = look.hat !== "none";
+  capG.visible = hatOn; hairTop.visible = !hatOn;
+  cap.color.set(look.hat === "beige" ? 0xc9a46a : 0x2a2a30);
+  glassesG.visible = look.glasses !== "none";
+  if (look.glasses === "eyes") { glassesG.position.set(0, 0.02, 0.112); glassesG.rotation.set(0, 0, 0); }
+  else if (hatOn) { glassesG.position.set(0, 0.112, 0.098); glassesG.rotation.set(-0.75, 0, 0); }
+  else { glassesG.position.set(0, 0.1, 0.085); glassesG.rotation.set(-0.95, 0, 0); }
+  for (const t of temples) t.visible = look.glasses === "eyes";
+  const o = look.outfit;
+  casual.visible = o === "hoodie"; longShirt.visible = o !== "hoodie";
+  // Kandura: weiß, bis zu den Knöcheln, lange Ärmel. Langes Shirt: schwarz, kurze Ärmel.
+  for (const m of clothMeshes) m.material = o === "kandura" ? kanduraM : shirt;
+  robe.scale.set(o === "kandura" ? 1.1 : 1.05, o === "kandura" ? 1.38 : 1, 0.72);
+  robe.position.y = o === "kandura" ? 0.535 : 0.66;
+  for (const [sl, fa] of sleeves) { sl.visible = o !== "long"; fa.visible = o === "long"; }
+  document.querySelectorAll(".wardrobe").forEach((row) =>
+    row.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(look[row.dataset.k] === b.dataset.v))));
+  try { localStorage.setItem("tien.avatarLook2", JSON.stringify(look)); } catch (e) {}
 }
-document.getElementById("t-cap").onclick = () => { capOn = !capOn; applyLook(); };
-document.getElementById("t-outfit").onclick = () => { outfit = outfit === "casual" ? "long" : "casual"; applyLook(); };
+document.querySelectorAll(".wardrobe .chip").forEach((b) => {
+  b.onclick = () => { look[b.parentElement.dataset.k] = b.dataset.v; applyLook(); };
+});
 applyLook();
 
 /* ---------- Kamera: nah oder ganze Figur ---------- */
 const VIEWS = { near: { pos: [0, 1.64, 1.3], look: [0, 1.58, 0] }, full: { pos: [0, 1.15, 4.1], look: [0, 0.95, 0] } };
+// Nur-Kopf-Modus für den Kreis in der Begrüßung: avatar.html?kopf=1
+const headOnly = new URLSearchParams(location.search).has("kopf");
+if (headOnly) { document.body.classList.add("headonly"); VIEWS.near = { pos: [0, 1.68, 0.8], look: [0, 1.64, 0] }; floor.visible = ring.visible = false; }
 let view = "near";
 const camPos = new THREE.Vector3(...VIEWS.near.pos), camLook = new THREE.Vector3(...VIEWS.near.look);
 const curLook = camLook.clone();
