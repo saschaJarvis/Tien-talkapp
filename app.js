@@ -517,14 +517,14 @@ document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const g=b.datas
 document.getElementById("tab-home").addEventListener("click",()=>{renderStreak()});
 
 // ---------- Lehrer ----------
-async function teacherCall(mode,history){
+async function teacherCall(mode,history,scenario){
   if(navigator.onLine===false) throw {code:"offline"};
   if(!appCode) throw {code:"no_code"};
-  let r; try{r=await fetch("/api/teacher",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({mode,history})})}catch(e){throw {code:"offline"}}
+  let r; try{r=await fetch("/api/teacher",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({mode,history,scenario:scenario||""})})}catch(e){throw {code:"offline"}}
   const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"}; return d.text;
 }
 function parseTagged(text){
-  const out=[]; text.split(/\n+/).forEach(l=>{if(/^\s*SCORE\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
+  const out=[]; text.split(/\n+/).forEach(l=>{if(/^\s*(SCORE|GOAL|STEP|DONE)\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
     if(m&&m[2].trim())out.push({lang:m[1].toLowerCase(),t:m[2].trim()}); else if(l.trim())out.push({lang:"vi",t:l.trim()})});
   return out;
 }
@@ -572,6 +572,13 @@ function lBubble(m){
   if(m.text==null){const x=document.createElement("div");x.innerHTML=DOTS;d.append(x);return d}
   const parts=m.role==="assistant"?parseTagged(m.text):[{lang:"vi",t:m.text}];
   const sc=m.role==="assistant"?scoreOf(m.text):null;
+  if(m.role==="assistant"){
+    const g=k=>{const x=String(m.text).match(new RegExp("^\\s*"+k+"\\s*:\\s*(.+)$","im"));return x?x[1].trim():""};
+    const done=g("DONE"), step=g("STEP").match(/(\d+)\s*\/\s*(\d+)/);
+    if(done){const c=document.createElement("div");c.className="done";c.innerHTML=`<small>${lMode==="vi"?"🎉 Satz geschafft!":"🎉 Câu hoàn chỉnh! · Satz geschafft!"}</small>`;const b=document.createElement("b");b.textContent=done;c.append(b);d.append(c)}
+    if(step){const k=+step[1],n=Math.min(+step[2],8),w=document.createElement("div");w.className="steps";
+      w.innerHTML=`<span>${lMode==="vi"?"Schritt":"Bước · Schritt"} ${k}/${n}</span>`+Array.from({length:n},(_,i)=>`<i class="${i<k?"on":""}"></i>`).join("");d.append(w)}
+  }
   if(sc!=null){const row=document.createElement("div");row.className="score-row";row.append(ring(sc));const t=document.createElement("span");t.className="praise";t.textContent=praise(sc);row.append(t);d.append(row)}
   parts.forEach(p=>{const s=document.createElement("span");s.className="ln"+(m.role==="assistant"&&(lMode==="vi"?p.lang==="vi":p.lang!=="vi")?" t":"");s.textContent=p.t;d.append(s)});
   if(m.role==="assistant"){
@@ -595,20 +602,40 @@ function renderLesson(){const box=$("lchat");box.replaceChildren();lHist.forEach
 async function lessonTurn(){
   const box=$("lchat"), wait=lBubble({role:"assistant",text:null}); box.append(wait); wait.scrollIntoView({behavior:"smooth",block:"end"});
   try{
-    const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}]);
+    const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}],lScen()?SCEN[lScen()].en:"");
     lHist.push({role:"assistant",text:t}); store.set("tien.lesson."+lMode,lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null) saveScore(lMode,sc);}
     {const sc=scoreOf(t),mine=[...box.querySelectorAll(".bub.tien")].pop(); if(sc!=null&&mine&&!mine.querySelector(".sbar")) mine.append(scoreBar(sc));}
     wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",true)) speakQueue(lTarget(parseTagged(t))); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
   box.lastElementChild.scrollIntoView({behavior:"smooth",block:"end"});
 }
-const START=()=>lMode==="vi"?"Lass uns mit der heutigen Lektion anfangen.":"Bắt đầu bài học hôm nay nhé.";
+// Szenarien: jede Situation baut Schritt für Schritt einen ganzen Satz auf
+const SCEN={
+  greet:{em:"👋",vi:"Chào hỏi",de:"Begrüßung",en:"meeting someone and introducing yourself"},
+  bakery:{em:"🥖",vi:"Tiệm bánh",de:"Bäcker",en:"buying bread at the bakery"},
+  super:{em:"🛒",vi:"Siêu thị",de:"Supermarkt",en:"shopping at the supermarket"},
+  doctor:{em:"🩺",vi:"Bác sĩ",de:"Arzt",en:"at the doctor, describing symptoms"},
+  food:{em:"🍜",vi:"Nhà hàng",de:"Restaurant",en:"ordering food in a restaurant"},
+  way:{em:"🗺️",vi:"Hỏi đường",de:"Weg fragen",en:"asking for directions"},
+  work:{em:"💼",vi:"Công việc",de:"Arbeit",en:"at work with colleagues"},
+  family:{em:"👨‍👩‍👧",vi:"Gia đình",de:"Familie",en:"talking about family"},
+  love:{em:"❤️",vi:"Tình yêu",de:"Liebe",en:"sweet words for your partner"}};
+const lScen=()=>store.get("tien.scen."+lMode,"");
+function renderScen(){
+  const box=$("l-scen"); if(!box) return; box.replaceChildren();
+  const all=document.createElement("button"); all.className="chip"+(lScen()?"":" on"); all.textContent=lMode==="vi"?"✨ Frei":"✨ Tự do · Frei"; all.onclick=()=>pickScen(""); box.append(all);
+  Object.entries(SCEN).forEach(([k,v])=>{const b=document.createElement("button");b.className="chip"+(lScen()===k?" on":"");
+    b.textContent=v.em+" "+(lMode==="vi"?v.de:v.vi+" · "+v.de);b.onclick=()=>pickScen(k);box.append(b)});
+  const on=box.querySelector(".on"); if(on) on.scrollIntoView({inline:"center",block:"nearest"});
+}
+function pickScen(k){store.set("tien.scen."+lMode,k);lHist=[];store.set("tien.lesson."+lMode,[]);renderScen();renderLesson();lessonTurn()}
+const START=()=>{const sc=lScen()&&SCEN[lScen()];if(lMode==="vi")return sc?"Szenario: "+sc.de+". Los geht's.":"Lass uns mit der heutigen Lektion anfangen.";return sc?"Bắt đầu tình huống: "+sc.vi+" ("+sc.de+").":"Bắt đầu bài học hôm nay nhé."};
 function startLesson(lang){
   lMode=lang; lHist=store.get("tien.lesson."+lMode,[]);
   $("l-title").textContent=lang==="vi"?"👩‍🏫 Cô giáo":"👨‍🏫 Thầy Sascha";
   $("l-sub").textContent=lang==="de"?"Tiếng Đức · Deutsch":lang==="en"?"Tiếng Anh · Englisch":"Tiếng Việt · Vietnamesisch für Sascha";
   $("l-in").placeholder=lang==="vi"?"Antworten… · Trả lời…":"Trả lời… · Antworten…";
-  goView("learn"); renderLesson(); renderAvg();
+  goView("learn"); renderScen(); renderLesson(); renderAvg();
   if(!lHist.length) lessonTurn();
   else $("lchat").lastElementChild&&$("lchat").lastElementChild.scrollIntoView({block:"end"});
 }

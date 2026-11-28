@@ -13,6 +13,7 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: "wrong_code" });
   }
   const { mode, history } = req.body || {};
+  const scenario = String((req.body || {}).scenario || "").slice(0, 60);
   if (!(mode in MODES) || !Array.isArray(history) || !history.length) return res.status(400).json({ error: "bad_request" });
   const msgs = history.slice(-MAX_TURNS).map((m) => ({
     role: m.role === "assistant" ? "assistant" : "user",
@@ -40,7 +41,13 @@ export default async function handler(req, res) {
     `ANSWER: one short ${expl} line   -> only if the learner asked a question instead of answering.\n` +
     `NEXT: ONE new short, useful everyday ${MODES[mode]} sentence (the next task).\n` +
     `NEXTX: one short ${expl} line: brief praise, what NEXT means, and what to do (repeat it, or answer it).\n` +
-    `Always write NEXT and NEXTX. Keep every line short. At most one emoji in total.`;
+    `Always write NEXT and NEXTX. Keep every line short. At most one emoji in total.` +
+    (scenario
+      ? `\nSCENARIO: "${scenario}". Choose ONE useful goal sentence for this real-life situation (6-10 words, natural everyday ${MODES[mode]}). ` +
+        `Build it up in 3 or 4 steps: step 1 a key word or two, step 2 a short phrase, step 3 a longer part, last step the WHOLE goal sentence. Each NEXT is the next step (the learner repeats it). ` +
+        `Also write these lines: GOAL: the goal sentence; STEP: k/N for the step given in NEXT. ` +
+        `When the learner has just produced the WHOLE goal sentence with SCORE 85 or more, write DONE: the goal sentence, then start a NEW goal sentence for the same scenario with STEP: 1/N.`
+      : "");
 
   if (mode !== "chat") {
     try {
@@ -62,11 +69,14 @@ export default async function handler(req, res) {
       } else if (answer && score == null) {
         text = `${E}: ${answer}`;
       } else if (next) {
-        text = (score != null ? `SCORE: ${score}\n` : "") + `${T}: ${next}\n${E}: ${nextx || ""}`.trim();
+        const done = get("DONE"), goal = get("GOAL"), step = get("STEP");
+        text = (score != null ? `SCORE: ${score}\n` : "") + (done ? `DONE: ${done}\n` : "") +
+          (scenario && goal ? `GOAL: ${goal}\n` : "") + (scenario && step ? `STEP: ${step}\n` : "") +
+          `${T}: ${next}\n${E}: ${nextx || ""}`.trim();
       } else {
         text = raw;
       }
-      console.log("teacher: learn", { mode, score, gate: score != null && score < 85 ? "repeat" : "next" });
+      console.log("teacher: learn", { mode, scenario, score, gate: score != null && score < 85 ? "repeat" : "next" });
       return res.status(200).json({ text });
     } catch (error) {
       console.error("teacher: upstream", error?.status, error?.name, error?.message);
