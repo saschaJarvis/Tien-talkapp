@@ -524,7 +524,7 @@ async function teacherCall(mode,history,scenario){
   const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"}; return d.text;
 }
 function parseTagged(text){
-  const out=[]; text.split(/\n+/).forEach(l=>{if(/^\s*(SCORE|GOAL|STEP|DONE|INTRO)\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
+  const out=[]; text.split(/\n+/).forEach(l=>{if(/^\s*(SCORE|GOAL|STEP|DONE|INTRO|PRON)\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
     if(m&&m[2].trim())out.push({lang:m[1].toLowerCase(),t:m[2].trim()}); else if(l.trim())out.push({lang:"vi",t:l.trim()})});
   return out;
 }
@@ -582,7 +582,9 @@ function lBubble(m){
       w.innerHTML=`<span>${lMode==="vi"?"Schritt":"Bước · Schritt"} ${k}/${n}</span>`+Array.from({length:n},(_,i)=>`<i class="${i<k?"on":""}"></i>`).join("");d.append(w)}
   }
   if(sc!=null){const row=document.createElement("div");row.className="score-row";row.append(ring(sc));const t=document.createElement("span");t.className="praise";t.textContent=praise(sc);row.append(t);d.append(row)}
-  parts.forEach(p=>{const s=document.createElement("span");s.className="ln"+(m.role==="assistant"&&(lMode==="vi"?p.lang==="vi":p.lang!=="vi")?" t":"");s.textContent=p.t;d.append(s)});
+  const pron=m.role==="assistant"?(String(m.text).match(/^\s*PRON\s*:\s*(.+)$/im)||[])[1]:null; let pronDone=false;
+  parts.forEach(p=>{const tgt=m.role==="assistant"&&(lMode==="vi"?p.lang==="vi":p.lang!=="vi");const s=document.createElement("span");s.className="ln"+(tgt?" t":"");s.textContent=p.t;d.append(s);
+    if(tgt&&pron&&!pronDone){pronDone=true;const pr=document.createElement("span");pr.className="pron";pr.textContent="🗣 "+pron.trim();d.append(pr)}});
   if(m.role==="assistant"){
     // Wiederholen-Knopf: nur der Satz in der Fremdsprache, etwas langsamer
     const tgt=parts.filter(p=>lMode==="vi"?p.lang==="vi":p.lang!=="vi");

@@ -41,7 +41,10 @@ export default async function handler(req, res) {
     `ANSWER: one short ${expl} line   -> only if the learner asked a question instead of answering.\n` +
     `NEXT: ONE new short, useful everyday ${MODES[mode]} sentence (the next task).\n` +
     `NEXTX: one short ${expl} line: brief praise, what NEXT means, and what to do (repeat it, or answer it).\n` +
-    `Always write NEXT and NEXTX. Keep every line short. At most one emoji in total.` +
+    `FIXPRON: pronunciation of FIX   -> only together with FIX.\n` +
+    `NEXTPRON: pronunciation of NEXT.\n` +
+    `Pronunciation lines are written in ${mode === "vi" ? "German spelling, so a German reader pronounces it right (e.g. Anh yêu em -> ain i-ëu em), tones as hints like (steigend)/(fallend)" : "Vietnamese letters and syllables, so a Vietnamese reader pronounces it right (e.g. Ich hätte gern -> ích hét-tơ ghéc-n; Thank you -> thanh-kiu)"}.\n` +
+    `Always write NEXT, NEXTPRON and NEXTX. Keep every line short. At most one emoji in total.` +
     (scenario
       ? `\nSCENARIO: "${scenario}". Choose ONE useful goal sentence for this real-life situation (6-10 words, natural everyday ${MODES[mode]}). ` +
         `Build it up in 3 or 4 steps: step 1 a key word or two, step 2 a short phrase, step 3 a longer part, last step the WHOLE goal sentence. Each NEXT is the next step (the learner repeats it). ` +
@@ -62,18 +65,19 @@ export default async function handler(req, res) {
       const get = (k) => { const m = raw.match(new RegExp("^\\s*" + k + "\\s*:\\s*(.+)$", "im")); return m ? m[1].trim() : ""; };
       const T = { de: "DE", en: "EN", vi: "VI" }[mode], E = mode === "vi" ? "DE" : "VI";
       const scoreTxt = get("SCORE"), score = scoreTxt ? Math.max(0, Math.min(100, parseInt(scoreTxt, 10) || 0)) : null;
+      const fixPron = get("FIXPRON"), nextPron = get("NEXTPRON");
       const fix = get("FIX"), tip = get("TIP"), answer = get("ANSWER"), next = get("NEXT"), nextx = get("NEXTX");
       const retry = mode === "vi" ? "Versuch es nochmal ❤" : "Em thử lại câu này nhé ❤";
       let text;
       if (score != null && score < 85 && fix) {
-        text = `SCORE: ${score}\n${T}: ${fix}\n${E}: ${tip ? tip + " " : ""}${retry}`;
+        text = `SCORE: ${score}\n${T}: ${fix}\n${fixPron ? "PRON: " + fixPron + "\n" : ""}${E}: ${tip ? tip + " " : ""}${retry}`;
       } else if (answer && score == null) {
         text = `${E}: ${answer}`;
       } else if (next) {
         const done = get("DONE"), goal = get("GOAL"), step = get("STEP");
         text = (score != null ? `SCORE: ${score}\n` : "") + (done ? `DONE: ${done}\n` : "") +
           (scenario && goal ? `GOAL: ${goal}\n` : "") + (scenario && get("INTRO") ? `INTRO: ${get("INTRO")}\n` : "") + (scenario && step ? `STEP: ${step}\n` : "") +
-          `${T}: ${next}\n${E}: ${nextx || ""}`.trim();
+          `${T}: ${next}\n${nextPron ? "PRON: " + nextPron + "\n" : ""}${E}: ${nextx || ""}`.trim();
       } else {
         text = raw;
       }
