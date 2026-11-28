@@ -115,6 +115,7 @@ function errText(e){
     case "wrong_code": return "Der App-Code stimmt nicht. Bitte im Zahnrad oben prüfen.";
     case "rate_limited": return "Gerade zu viele Anfragen. Bitte kurz warten und noch einmal tippen.";
     case "refused": return "Diesen Text kann Claude nicht übersetzen. Bitte anders formulieren.";
+    case "server_key": return "Der Claude-Schlüssel auf dem Server fehlt oder ist ungültig. Sascha muss ihn bei Vercel prüfen.";
     case "too_long": return "Der Text ist zu lang. Bitte kürzer.";
     case "offline": return "Kein Internet. Passende Offline-Sätze · Không có mạng.";
     default: return "Verbindung unterbrochen. Bitte noch einmal tippen.";
