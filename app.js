@@ -120,6 +120,7 @@ function errText(e){
     case "rate_limited": return "Đang quá nhiều yêu cầu, chờ chút rồi thử lại nhé · Gerade zu viele Anfragen, kurz warten und nochmal tippen.";
     case "refused": return "Không dịch được câu này · Diesen Text kann Claude nicht übersetzen. Bitte anders formulieren.";
     case "server_key": return "Máy chủ đang lỗi, nhờ Sascha kiểm tra · Der Claude-Schlüssel auf dem Server fehlt oder ist ungültig. Sascha muss ihn bei Vercel prüfen.";
+    case "no_credit": return "Hết lượt dùng Claude, nhờ Sascha nạp thêm · Das Claude-Guthaben ist leer. Sascha muss bei Anthropic aufladen.";
     case "not_configured": return "Nhận dạng giọng nói chưa được cài · Die Spracherkennung ist auf dem Server noch nicht eingerichtet.";
     case "too_long": return "Câu quá dài · Der Text ist zu lang. Bitte kürzer.";
     case "offline": return "Không có mạng · Kein Internet.";
@@ -1171,7 +1172,7 @@ async function wCheck(btn,cv,res){
   btn.disabled=true;const old=btn.textContent;btn.textContent="⏳ "+(vi?"Lese…":"Đang đọc…");
   let text="",gr=null;
   try{const r=await fetch("/api/write",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({image,lang:wLang,target:wTask.t,topic:wTask.topic||""})});
-    if(!r.ok) throw {code:r.status===401?"wrong_code":r.status===429?"rate_limited":"upstream"}; const j=await r.json(); text=j.text||""; gr=j.grammar||null}
+    if(!r.ok){const d=await r.json().catch(()=>({}));throw {code:d.error||"upstream"}} const j=await r.json(); text=j.text||""; gr=j.grammar||null}
   catch(e){btn.disabled=false;btn.textContent=old;res.textContent=errText(e&&e.code?e:{code:"offline"});return}
   btn.disabled=false;btn.textContent=old;
   // Aufgabe: Abgleich mit der Lösung UND Grammatik (z. B. Großschreibung) – der schwächere Wert zählt. Frei: nur Grammatik.

@@ -59,6 +59,7 @@ export default async function handler(req, res) {
     console.error("photo: upstream", error?.status, error?.name, error?.message);
     if (error instanceof Anthropic.RateLimitError) return res.status(429).json({ error: "rate_limited" });
     if (error instanceof Anthropic.AuthenticationError) return res.status(500).json({ error: "server_key" });
+    if (/credit balance/i.test(error?.message || "")) return res.status(402).json({ error: "no_credit" });
     return res.status(502).json({ error: "upstream" });
   }
 }
