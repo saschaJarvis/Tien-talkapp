@@ -261,6 +261,27 @@ document.querySelectorAll("[data-cmic]").forEach(b=>b.onclick=()=>{
 });
 $("chat-new").onclick=()=>{chat=[];store.set("tien.chat",chat);renderChat()};
 
+
+// ---------- Begrüßung von Sascha ----------
+const W_VI="Chào em Tien! Anh làm ứng dụng này chỉ dành riêng cho em. Mỗi ngày mình cùng học một chút tiếng Đức và tiếng Anh nhé. Anh sẽ chỉnh mọi thứ trong ứng dụng cho thật hợp với em. Cố lên nhé, anh luôn ở bên em!";
+const W_DE="Hallo Tien! Diese App habe ich nur für dich gebaut. Jeden Tag lernen wir zusammen ein bisschen Deutsch und Englisch. Ich passe alles in der App genau auf dich an. Du schaffst das, ich bin immer an deiner Seite!";
+function showWelcome(){
+  const w=$("welcome"), vi=$("w-vi"); vi.replaceChildren();
+  W_VI.split(" ").forEach((t,i)=>{const sp=document.createElement("span");sp.textContent=t;sp.style.animationDelay=(0.5+i*0.09)+"s";vi.append(sp,document.createTextNode(" "))});
+  const de=$("w-de"); de.textContent=W_DE; de.style.animationDelay=(0.7+W_VI.split(" ").length*0.09)+"s";
+  w.hidden=false;
+}
+function hideWelcome(){$("welcome").hidden=true;store.set("tien.welcomed",true);const a=$("w-audio");try{a.pause()}catch(e){};speechSynthesis&&speechSynthesis.cancel()}
+const wTalk=on=>document.querySelectorAll('#welcome .ava-ring').forEach(a=>a.classList.toggle('talking',on));
+$("w-play").onclick=()=>{
+  const a=$("w-audio");
+  a.onplay=()=>wTalk(true); a.onended=a.onpause=()=>wTalk(false);
+  a.play().catch(()=>speak(W_VI,"vi"));
+};
+$("w-go").onclick=hideWelcome;
+$("w-again").onclick=()=>{$("settings").hidden=true;showWelcome()};
+if(!store.get("tien.welcomed",false)) setTimeout(showWelcome,50);
+
 // ---------- Startbildschirm ----------
 (function(){
   const sp=$("splash"); if(!sp) return;

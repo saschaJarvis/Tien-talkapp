@@ -220,6 +220,24 @@ header{position:relative;z-index:1}
 .orn::after{background:linear-gradient(270deg,transparent,var(--gold))}
 .orn svg{width:16px;height:16px}
 .tabbar nav{background-image:linear-gradient(180deg,rgba(194,57,45,.08),transparent),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 40 20'%3E%3Cpath d='M0 20a10 10 0 0 1 20 0a10 10 0 0 1 20 0M5 20a5 5 0 0 1 10 0M25 20a5 5 0 0 1 10 0' fill='none' stroke='%23D9A646' stroke-opacity='.09'/%3E%3C/svg%3E")}
+
+/* Begrüßung von Sascha */
+.welcome{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;overflow:auto;
+  padding:calc(24px + env(safe-area-inset-top,0px)) 22px calc(28px + env(safe-area-inset-bottom,0px));
+  background:radial-gradient(circle at 50% 28%,#4A231B,var(--lacquer) 72%)}
+.welcome::before{content:"";position:absolute;width:560px;height:560px;left:50%;top:22%;margin:-280px 0 0 -280px;background:url(icons/trongdong.svg) center/contain no-repeat;opacity:.09;animation:drumspin 90s linear infinite;pointer-events:none}
+.welcome>*{position:relative}
+.welcome .ava-ring .ava{width:132px;height:132px;border-width:3px}
+.welcome .ava-ring{animation:rise .6s ease both}
+.welcome .from{font-family:var(--serif);font-style:italic;font-size:1.15rem;color:var(--gold);animation:rise .6s .15s ease both}
+.wbubble{max-width:440px;background:linear-gradient(180deg,rgba(194,57,45,.32),rgba(34,24,21,.9));border:1px solid rgba(226,103,90,.5);border-radius:24px;padding:18px 20px;
+  box-shadow:0 20px 50px -24px rgba(0,0,0,.9);position:relative}
+.wbubble::after{content:"";position:absolute;inset:5px;border-radius:19px;border:1px solid rgba(217,166,70,.15);pointer-events:none}
+.wbubble .vi{font-size:1.22rem;font-weight:600;line-height:1.45;margin:0}
+.wbubble .vi span{opacity:0;display:inline-block;animation:rise .4s ease forwards}
+.wbubble .de{font-size:.92rem;color:var(--muted);margin:12px 0 0;font-family:var(--serif);font-style:italic;opacity:0;animation:rise .6s ease forwards}
+.welcome .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.welcome .sig{font-family:var(--serif);font-style:italic;font-size:1.6rem;color:var(--egg);margin-top:-6px}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;
   padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
   background:linear-gradient(180deg,rgba(22,15,13,0),rgba(22,15,13,.92) 35%)}
@@ -421,12 +439,27 @@ header{position:relative;z-index:1}
 </div>
 
 
+<div class="welcome" id="welcome" hidden>
+  <span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
+  <div class="from">Lời nhắn từ Sascha · Eine Nachricht von Sascha</div>
+  <div class="wbubble">
+    <p class="vi" id="w-vi"></p>
+    <p class="de" id="w-de"></p>
+  </div>
+  <div class="sig">— Sascha <span style="color:var(--cinnabar-soft)">♥</span></div>
+  <div class="acts">
+    <button class="chip" id="w-play" style="padding:13px 20px;font-size:.95rem">🔊 Nghe · Anhören</button>
+    <button class="cta" id="w-go">Bắt đầu thôi! · Los geht's</button>
+  </div>
+  <audio id="w-audio" preload="none" src="audio/ansage.m4a"></audio>
+</div>
 <div class="sheet" id="settings" hidden>
   <div class="card">
     <h2>Einstellungen · Cài đặt</h2>
     <label class="note" for="code">App-Code für die Online-Übersetzung (bekommst du von Sascha)</label>
     <input class="field" id="code" type="password" autocomplete="off" placeholder="App-Code">
     <div class="row"><span class="spacer"></span><button class="chip" id="settings-close">Abbrechen</button><button class="cta" id="settings-save">Speichern</button></div>
+    <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
