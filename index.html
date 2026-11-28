@@ -150,6 +150,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 
 /* 2. Startbildschirm */
 .splash{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#3A1F19,var(--lacquer) 70%);transition:opacity .45s,visibility .45s}
+.splash::before{content:"";position:absolute;width:520px;height:520px;left:50%;top:50%;margin:-300px 0 0 -260px;background:url(icons/trongdong.svg) center/contain no-repeat;opacity:.1;animation:drumspin 60s linear infinite}
+.splash .inner{position:relative}
 .splash.gone{opacity:0;visibility:hidden}
 .splash .inner{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
 .splash svg{width:120px;height:120px;overflow:visible}
@@ -196,6 +198,28 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .star{border:0;background:none;color:var(--muted);font-size:1.35rem;cursor:pointer;padding:4px 6px;line-height:1}
 .star.on{color:var(--gold);text-shadow:0 0 10px rgba(217,166,70,.6)}
 .hist .none{color:var(--muted);font-size:.9rem;padding:6px 2px;font-family:var(--serif);font-style:italic}
+
+/* Vietnamesische Motive: Đông-Sơn-Trommelsonne, Hội-An-Laternen, Lotus, Lack-Goldrahmen */
+body::before{content:"";position:fixed;z-index:-1;pointer-events:none;width:460px;height:460px;right:-170px;top:-150px;
+  background:url(icons/trongdong.svg) center/contain no-repeat;opacity:.075;animation:drumspin 240s linear infinite}
+body::after{content:"";position:fixed;z-index:-1;pointer-events:none;width:300px;height:210px;left:-60px;bottom:70px;
+  background:url(icons/lotus-line.svg) center/contain no-repeat;opacity:.09}
+@keyframes drumspin{to{transform:rotate(360deg)}}
+.app{position:relative}
+.lanterns{position:absolute;top:0;left:50%;display:flex;gap:16px;pointer-events:none;z-index:0;transform:translateX(-14px)}
+.lantern{width:24px;transform-origin:50% 0;animation:sway 4.5s ease-in-out infinite}
+.lantern:nth-child(2){width:19px;margin-top:-6px;animation-duration:5.3s;animation-delay:-1.4s}
+.lantern svg{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 10px rgba(194,57,45,.55))}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+header{position:relative;z-index:1}
+.card::after{content:"";position:absolute;inset:5px;border-radius:19px;border:1px solid rgba(217,166,70,.13);pointer-events:none}
+.section-title{display:flex;align-items:center;gap:10px}
+.section-title::before{content:"";width:18px;height:18px;flex:none;background:url(icons/lotus-line.svg) center/contain no-repeat}
+.orn{display:flex;align-items:center;gap:10px;color:var(--gold);opacity:.55;margin:2px 0 -4px}
+.orn::before,.orn::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+.orn::after{background:linear-gradient(270deg,transparent,var(--gold))}
+.orn svg{width:16px;height:16px}
+.tabbar nav{background-image:linear-gradient(180deg,rgba(194,57,45,.08),transparent),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 40 20'%3E%3Cpath d='M0 20a10 10 0 0 1 20 0a10 10 0 0 1 20 0M5 20a5 5 0 0 1 10 0M25 20a5 5 0 0 1 10 0' fill='none' stroke='%23D9A646' stroke-opacity='.09'/%3E%3C/svg%3E")}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;
   padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
   background:linear-gradient(180deg,rgba(22,15,13,0),rgba(22,15,13,.92) 35%)}
@@ -254,6 +278,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
   </div>
 </div>
 <div class="app" id="app">
+  <div class="lanterns" aria-hidden="true"><span class="lantern"><svg viewBox="0 0 24 52"><line x1="12" y1="0" x2="12" y2="9" stroke="#D9A646" stroke-width="1"/><rect x="7" y="8" width="10" height="3" rx="1" fill="#D9A646"/><ellipse cx="12" cy="24" rx="11" ry="13" fill="#C2392D"/><path d="M12 11c-5 4-5 22 0 26M12 11c5 4 5 22 0 26M4 18c5 2 11 2 16 0M4 30c5-2 11-2 16 0" stroke="#F2A093" stroke-opacity=".55" stroke-width=".8" fill="none"/><ellipse cx="9" cy="20" rx="3" ry="5" fill="#fff" opacity=".15"/><rect x="7" y="36" width="10" height="3" rx="1" fill="#D9A646"/><path d="M12 39v4M10 43h4l-1 9h-2z" fill="#D9A646" stroke="#D9A646" stroke-width=".6"/></svg></span><span class="lantern"><svg viewBox="0 0 24 52"><line x1="12" y1="0" x2="12" y2="9" stroke="#D9A646" stroke-width="1"/><rect x="7" y="8" width="10" height="3" rx="1" fill="#D9A646"/><ellipse cx="12" cy="24" rx="11" ry="13" fill="#C2392D"/><path d="M12 11c-5 4-5 22 0 26M12 11c5 4 5 22 0 26M4 18c5 2 11 2 16 0M4 30c5-2 11-2 16 0" stroke="#F2A093" stroke-opacity=".55" stroke-width=".8" fill="none"/><ellipse cx="9" cy="20" rx="3" ry="5" fill="#fff" opacity=".15"/><rect x="7" y="36" width="10" height="3" rx="1" fill="#D9A646"/><path d="M12 39v4M10 43h4l-1 9h-2z" fill="#D9A646" stroke="#D9A646" stroke-width=".6"/></svg></span></div>
   <header>
     <div class="brand">
       <svg viewBox="0 0 48 48" aria-hidden="true">
