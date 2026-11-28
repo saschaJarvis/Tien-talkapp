@@ -525,7 +525,7 @@ function ring(p,size=58,label=""){
   requestAnimationFrame(()=>requestAnimationFrame(()=>{d.querySelector(".arc").style.strokeDashoffset=c*(1-p/100)}));
   return d;
 }
-function praise(p){if(lMode==="vi")return p>=95?"Großartig! 🌸":p>=85?"Sehr gut! 💛":p>=70?"Gut so, weiter!":p>=50?"Fast richtig!":"Kein Problem, nochmal ❤";return p>=95?"Tuyệt vời! 🌸":p>=85?"Giỏi lắm em! 💛":p>=70?"Tốt lắm, cố lên! 😊":p>=50?"Gần đúng rồi em!":"Không sao, mình thử lại nhé ❤"}
+function praise(p){if(lMode==="vi")return p>=95?"Großartig! 🌸":p>=85?"Sehr gut! 💛 Weiter!":p>=70?"Fast! Nochmal, ab 85 % geht's weiter":"Kein Problem, nochmal ❤ (ab 85 % weiter)";return p>=95?"Tuyệt vời! 🌸":p>=85?"Giỏi lắm em! 💛 Câu tiếp theo!":p>=70?"Gần được rồi! Thử lại nhé · ab 85 % weiter":"Không sao, mình thử lại nhé ❤ · ab 85 % weiter"}
 function saveScore(mode,p){const all=store.get("tien.scores",{});(all[mode]=all[mode]||[]).push({p,ts:Date.now()});all[mode]=all[mode].slice(-200);store.set("tien.scores",all);renderAvg()}
 function renderAvg(){
   const box=$("l-avg"); if(!box) return; box.replaceChildren();
