@@ -73,6 +73,9 @@ function renderPair(){
   renderHist();
   renderPhrases();
 }
+function renderWho(){const w=store.get("tien.who","partner");document.querySelectorAll("#who .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.who===w))}
+document.querySelectorAll("#who .chip").forEach(b=>b.onclick=()=>{store.set("tien.who",b.dataset.who);renderWho()});
+renderWho();
 $("other-pill").onclick=()=>{other=other==="de"?"en":"de";store.set("tien.other",other);renderPair();clearOut()};
 $("swap").onclick=()=>{dir=dir==="vi2x"?"x2vi":"vi2x";store.set("tien.dir",dir);
   $("swap").classList.toggle("turn");
@@ -103,7 +106,7 @@ async function translate(text,from,to){
   if(!appCode) throw {code:"no_code"};
   let r;
   try{
-    r=await fetch("/api/translate",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text,from,to})});
+    r=await fetch("/api/translate",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text,from,to,who:store.get("tien.who","partner"),context:(typeof hist!=="undefined"?hist:[]).slice(0,4).reverse().map(h=>({src:h.src,t:h.t}))})});
   }catch(e){throw {code:"offline"}}
   const data=await r.json().catch(()=>({}));
   if(!r.ok) throw {code:data.error||"upstream"};

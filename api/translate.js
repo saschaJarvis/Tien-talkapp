@@ -15,18 +15,28 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: "wrong_code" });
   }
 
-  const { text, from, to } = req.body || {};
+  const { text, from, to, who = "partner", context = [] } = req.body || {};
   console.log("translate: request", { from, to, chars: typeof text === "string" ? text.length : -1 });
   if (typeof text !== "string" || !text.trim() || !LANGS[from] || !LANGS[to] || from === to) {
     return res.status(400).json({ error: "bad_request" });
   }
   if (text.length > MAX_CHARS) return res.status(413).json({ error: "too_long" });
 
+  const ctx = (Array.isArray(context) ? context : []).slice(-4)
+    .map((c) => `- ${String(c.src || "").slice(0, 300)} => ${String(c.t || "").slice(0, 300)}`).join("\n");
+  const register = who === "partner"
+    ? `The conversation is between Tien and her German partner Sascha, a loving couple. In Vietnamese, Sascha is "anh" and Tien is "em" ` +
+      `(when Sascha speaks: anh = I, em = you; when Tien speaks: em = I, anh = you). In German use "du"; in English keep it warm and casual.`
+    : `Tien is talking with other people (shop staff, doctors, officials, neighbours). In Vietnamese use polite neutral forms ` +
+      `(tôi; anh/chị or bạn as fits the context). In German use the polite "Sie" unless the text clearly uses "du".`;
   const system =
-    `You translate everyday spoken conversation between Tien, a Vietnamese woman living in Germany, ` +
-    `and German or English speakers. Translate the user's text from ${LANGS[from]} to ${LANGS[to]}. ` +
-    `Use natural, friendly, polite everyday language that a native speaker would say. ` +
-    `In Vietnamese prefer neutral pronouns (tôi / bạn) unless the text makes the relationship clear. ` +
+    `You are an expert interpreter for everyday spoken conversation between Tien, a Vietnamese woman living in Germany, ` +
+    `and German or English speakers. Translate the user's text from ${LANGS[from]} to ${LANGS[to]}.\n` +
+    `${register}\n` +
+    `Translate the meaning, not word by word: sound like a native speaker would naturally say it, keep the tone (affection, humour, politeness), ` +
+    `use correct Vietnamese diacritics and natural particles (nhé, ạ, nha) where they fit. The input often comes from speech recognition: ` +
+    `silently fix obvious recognition mistakes and missing punctuation. Keep names, numbers, times and addresses exact.\n` +
+    (ctx ? `Recent conversation for context (do not translate it):\n${ctx}\n` : "") +
     `If the text is already in ${LANGS[to]}, translate it into ${LANGS[from]} instead. ` +
     `Reply with only the translation: no quotes, no notes, no explanation.`;
 
@@ -34,7 +44,7 @@ export default async function handler(req, res) {
     const response = await client.beta.messages.create({
       model: "claude-opus-5-5",
       max_tokens: 4000,
-      output_config: { effort: "low" },
+      output_config: { effort: "medium" },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       system,
