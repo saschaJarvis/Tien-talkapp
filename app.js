@@ -214,16 +214,19 @@ function listen(lang,btn,field,done,msg){
   if(lis){lis.stop();return}
   const fallback=t=>{msg(t);try{field.focus()}catch(e){}};
   if(!SRC){fallback("Mikrofon geht hier nicht. Bitte im Textfeld das Mikrofon der Tastatur nutzen. · Hãy dùng micro trên bàn phím.");return}
-  let want=true, base=field.value.trim(), timer=null, heard=false, fails=0, lastErr="";
+  let want=true, base=field.value.trim(), timer=null, heard=false, fails=0, lastErr="", lastTxt="";
+  const SILENCE=1800;
   const fin=()=>{want=false;clearTimeout(timer);try{r&&r.stop()}catch(e){}};
   let r=null;
   const off=()=>{lis=null;btn.classList.remove("live");btn.closest(".side")?.classList.remove("live");clearTimeout(timer)};
   const run=()=>{
     r=new SRC(); r.lang=SPEECH[lang]; r.interimResults=true; r.continuous=true;
     r.onstart=()=>msg("Anh đang nghe… · Ich höre zu…");
-    r.onresult=e=>{heard=true;let t="";for(const x of e.results)t+=x[0].transcript;field.value=((base?base+" ":"")+t).trim();clearTimeout(timer);timer=setTimeout(fin,3000)};
+    // Stille-Erkennung: nur neue Wörter verlängern die Aufnahme (iPhone wiederholt sonst denselben Text endlos)
+    r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript;const v=((base?base+" ":"")+t).trim();
+      if(v===lastTxt)return; lastTxt=v; heard=true; field.value=v; clearTimeout(timer); timer=setTimeout(fin,SILENCE)};
     r.onerror=e=>{lastErr=e.error||"";fails++;if(["not-allowed","service-not-allowed","audio-capture"].includes(lastErr)||fails>3)want=false};
-    r.onend=()=>{base=field.value.trim();if(want){try{run();return}catch(e){}}
+    r.onend=()=>{base=field.value.trim();if(heard&&base)want=false;if(want){try{run();return}catch(e){}}
       off();
       if(field.value.trim()){msg("");done();return}
       if(lastErr==="not-allowed"||lastErr==="audio-capture") fallback("Bitte Mikrofon erlauben: Einstellungen → Safari → Mikrofon. · Hãy cho phép micro.");
