@@ -540,8 +540,23 @@ function ring(p,size=58,label=""){
   return d;
 }
 function praise(p){if(lMode==="vi")return p>=95?"Großartig! 🌸":p>=85?"Sehr gut! 💛 Weiter!":p>=70?"Fast! Nochmal, ab 85 % geht's weiter":"Kein Problem, nochmal ❤ (ab 85 % weiter)";return p>=95?"Tuyệt vời! 🌸":p>=85?"Giỏi lắm em! 💛 Câu tiếp theo!":p>=70?"Gần được rồi! Thử lại nhé · ab 85 % weiter":"Không sao, mình thử lại nhé ❤ · ab 85 % weiter"}
-function saveScore(mode,p){const all=store.get("tien.scores",{});(all[mode]=all[mode]||[]).push({p,ts:Date.now()});all[mode]=all[mode].slice(-200);store.set("tien.scores",all);renderAvg()}
-function renderAvg(){
+function saveScore(mode,p){const all=store.get("tien.scores",{});(all[mode]=all[mode]||[]).push({p,ts:Date.now()});all[mode]=all[mode].slice(-5000);store.set("tien.scores",all);renderAvg()}
+// Gesamtfortschritt seit dem ersten Tag: Schnitt aller Antworten, Trend gegenüber dem Stand vor heute
+function renderTotal(){
+  const box=$("l-total"); if(!box) return;
+  const all=store.get("tien.scores",{})[lMode]||[]; if(!all.length){box.hidden=true;return} box.hidden=false;
+  const avg=a=>a.reduce((x,b)=>x+b.p,0)/a.length, now=avg(all);
+  const t0=new Date(); t0.setHours(0,0,0,0);
+  let before=all.filter(x=>x.ts<t0.getTime()); if(!before.length) before=all.slice(0,-1);
+  const d=before.length?Math.round((now-avg(before))*10)/10:0, p=Math.round(now), col=p>=85?"#6FD39B":p>=60?"#D9A646":"#E2675A";
+  const tm=lMode==="vi"?null:Object.values(store.get("tien.time",{})).reduce((a,b)=>a+b,0);
+  box.innerHTML=`<div class="tt-top"><span>${lMode==="vi"?"Gesamtfortschritt":"Tiến bộ tổng · Gesamtfortschritt"}</span><b style="color:${col}">${p}%</b>`+
+    `<span class="trend ${d>0?"up":d<0?"down":"same"}" title="${d>0?"Steigt":d<0?"Fällt":"Gleich"}"><i>${d>0?"▲":d<0?"▼":"●"}</i>${d>0?"+":""}${d}</span></div>`+
+    `<div class="track"><i style="background:${col}"></i></div>`+
+    `<div class="tt-sub">${all.length} ${lMode==="vi"?"Antworten":"câu · Antworten"} · ${lMode==="vi"?"seit "+new Date(all[0].ts).toLocaleDateString("de-DE"):"⏱ "+hms(tm)}</div>`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{box.querySelector(".track i").style.width=p+"%"}));
+}
+function renderAvg(){renderTotal();
   const box=$("l-avg"); if(!box) return; box.replaceChildren();
   const all=store.get("tien.scores",{})[lMode]||[]; if(!all.length) return;
   const avg=a=>Math.round(a.reduce((x,b)=>x+b.p,0)/a.length), now=avg(all.slice(-20));
