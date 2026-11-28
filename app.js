@@ -569,12 +569,18 @@ function lBubble(m){
     const say=document.createElement("button");say.className="say";say.innerHTML=SAY;say.setAttribute("aria-label","Vorlesen");say.onclick=()=>speakQueue(parts);d.append(say)}
   return d;
 }
-function renderLesson(){const box=$("lchat");box.replaceChildren();lHist.forEach(m=>box.append(lBubble(m)))}
+// Fortschrittsbalken rechts an Tiens eigener Antwort (Punkte aus der nächsten Lehrer-Nachricht)
+function scoreBar(p){const col=p>=85?"#6FD39B":p>=60?"#D9A646":"#E2675A";const w=document.createElement("div");w.className="sbar";
+  w.innerHTML=`<div class="track"><i style="background:${col}"></i></div><b style="color:${col}">${p}%</b>`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{w.querySelector("i").style.width=p+"%"}));return w}
+function renderLesson(){const box=$("lchat");box.replaceChildren();lHist.forEach((m,k)=>{const el=lBubble(m);
+  if(m.role==="user"&&lHist[k+1]){const sc=scoreOf(lHist[k+1].text);if(sc!=null)el.append(scoreBar(sc))}box.append(el)})}
 async function lessonTurn(){
   const box=$("lchat"), wait=lBubble({role:"assistant",text:null}); box.append(wait); wait.scrollIntoView({behavior:"smooth",block:"end"});
   try{
     const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}]);
     lHist.push({role:"assistant",text:t}); store.set("tien.lesson."+lMode,lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null) saveScore(lMode,sc);}
+    {const sc=scoreOf(t),mine=[...box.querySelectorAll(".bub.tien")].pop(); if(sc!=null&&mine&&!mine.querySelector(".sbar")) mine.append(scoreBar(sc));}
     wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",true)) speakQueue(parseTagged(t)); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
   box.lastElementChild.scrollIntoView({behavior:"smooth",block:"end"});

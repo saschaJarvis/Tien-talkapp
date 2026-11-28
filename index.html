@@ -298,6 +298,10 @@ header{position:relative;z-index:1}
 .timebox small{font-size:.62rem;color:var(--muted)}
 .timebox b{font-size:.8rem;white-space:nowrap}
 .bub .rep{align-self:flex-start;margin-top:8px;border:1px solid rgba(217,166,70,.55);background:rgba(217,166,70,.14);color:var(--egg);border-radius:999px;padding:7px 12px;font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
+.sbar{display:flex;align-items:center;gap:8px;margin-top:6px;min-width:150px}
+.sbar .track{flex:1;height:8px;border-radius:99px;background:rgba(244,234,218,.14);overflow:hidden}
+.sbar .track i{display:block;height:100%;width:0;border-radius:99px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.sbar b{font-size:.85rem;min-width:38px;text-align:right}
 .calleg{display:flex;gap:10px;flex-wrap:wrap;font-size:.7rem;color:var(--muted)}
 .calleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .sheet .card{max-height:92vh;overflow:auto}
@@ -603,7 +607,7 @@ header{position:relative;z-index:1}
     <button class="chip" id="song-pick" style="align-self:flex-start">🎵 Bài hát chào mừng · Begrüßungslied wählen</button>
     <input type="file" id="song-file" accept="audio/*,.m4a,.mp3" hidden>
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
-    <p class="note" style="margin:0">Phiên bản · Version 33 (Wiederholen)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 34 (Balken)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
