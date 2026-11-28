@@ -403,6 +403,7 @@ function markLearned(){
 // Was hat Tien gesagt? (Vietnamesisch, Deutsch oder Englisch)
 function intent(raw){
   const t=" "+(raw||"").toLowerCase()+" ";
+  if(/tiếng việt|vietnamesisch|vietnamese/.test(t)) return "learn-vi";
   if(/tiếng anh|anh văn|english|englisch/.test(t)) return "learn-en";
   if(/tiếng đức| đức[ .,!?]|deutsch|german/.test(t)) return "learn-de";
   if(/ảnh|hình|chụp|foto|photo|kamera|camera/.test(t)) return "photo";
@@ -418,7 +419,7 @@ async function homeHandle(text){
   $("h-heard").textContent="„"+text+"“";
   const it=intent(text);
   if(it==="learn"){hSay("Em muốn học tiếng Đức hay tiếng Anh?","Möchtest du Deutsch oder Englisch lernen?");return}
-  if(it==="learn-de"||it==="learn-en"){startLesson(it.slice(6));return}
+  if(it==="learn-de"||it==="learn-en"||it==="learn-vi"){startLesson(it.slice(6));return}
   if(it){
     const say={photo:["Được rồi, mình chụp ảnh nhé!","Okay, wir machen ein Foto!"],translate:["Được, anh dịch cho em.","Gut, ich übersetze für dich."],
       convo:["Mình nói chuyện với người khác nhé.","Wir unterhalten uns mit jemandem."],phrases:["Đây là những câu mẫu.","Hier sind die Beispielsätze."]}[it];
@@ -462,7 +463,7 @@ function ring(p,size=58,label=""){
   requestAnimationFrame(()=>requestAnimationFrame(()=>{d.querySelector(".arc").style.strokeDashoffset=c*(1-p/100)}));
   return d;
 }
-function praise(p){return p>=95?"Tuyệt vời! 🌸":p>=85?"Giỏi lắm em! 💛":p>=70?"Tốt lắm, cố lên! 😊":p>=50?"Gần đúng rồi em!":"Không sao, mình thử lại nhé ❤"}
+function praise(p){if(lMode==="vi")return p>=95?"Großartig! 🌸":p>=85?"Sehr gut! 💛":p>=70?"Gut so, weiter!":p>=50?"Fast richtig!":"Kein Problem, nochmal ❤";return p>=95?"Tuyệt vời! 🌸":p>=85?"Giỏi lắm em! 💛":p>=70?"Tốt lắm, cố lên! 😊":p>=50?"Gần đúng rồi em!":"Không sao, mình thử lại nhé ❤"}
 function saveScore(mode,p){const all=store.get("tien.scores",{});(all[mode]=all[mode]||[]).push({p,ts:Date.now()});all[mode]=all[mode].slice(-200);store.set("tien.scores",all);renderAvg()}
 function renderAvg(){
   const box=$("l-avg"); if(!box) return; box.replaceChildren();
@@ -472,12 +473,12 @@ function renderAvg(){
 let lMode="de", lHist=[];
 function lBubble(m){
   const d=document.createElement("div"); d.className="bub "+(m.role==="assistant"?"teach":"tien");
-  const who=document.createElement("div");who.className="who";who.textContent=m.role==="assistant"?"👨‍🏫 Thầy Sascha":"Tien";d.append(who);
+  const who=document.createElement("div");who.className="who";who.textContent=m.role==="assistant"?(lMode==="vi"?"👩‍🏫 Cô giáo":"👨‍🏫 Thầy Sascha"):(lMode==="vi"?"Sascha":"Tien");d.append(who);
   if(m.text==null){const x=document.createElement("div");x.innerHTML=DOTS;d.append(x);return d}
   const parts=m.role==="assistant"?parseTagged(m.text):[{lang:"vi",t:m.text}];
   const sc=m.role==="assistant"?scoreOf(m.text):null;
   if(sc!=null){const row=document.createElement("div");row.className="score-row";row.append(ring(sc));const t=document.createElement("span");t.className="praise";t.textContent=praise(sc);row.append(t);d.append(row)}
-  parts.forEach(p=>{const s=document.createElement("span");s.className="ln"+(p.lang!=="vi"&&m.role==="assistant"?" t":"");s.textContent=p.t;d.append(s)});
+  parts.forEach(p=>{const s=document.createElement("span");s.className="ln"+(m.role==="assistant"&&(lMode==="vi"?p.lang==="vi":p.lang!=="vi")?" t":"");s.textContent=p.t;d.append(s)});
   if(m.role==="assistant"){const say=document.createElement("button");say.className="say";say.innerHTML=SAY;say.setAttribute("aria-label","Vorlesen");say.onclick=()=>speakQueue(parts);d.append(say)}
   return d;
 }
@@ -485,23 +486,25 @@ function renderLesson(){const box=$("lchat");box.replaceChildren();lHist.forEach
 async function lessonTurn(){
   const box=$("lchat"), wait=lBubble({role:"assistant",text:null}); box.append(wait); wait.scrollIntoView({behavior:"smooth",block:"end"});
   try{
-    const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:"Bắt đầu bài học hôm nay nhé."}]);
+    const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}]);
     lHist.push({role:"assistant",text:t}); store.set("tien.lesson."+lMode,lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null) saveScore(lMode,sc);}
     wait.replaceWith(lBubble(lHist[lHist.length-1])); speakQueue(parseTagged(t)); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
   box.lastElementChild.scrollIntoView({behavior:"smooth",block:"end"});
 }
+const START=()=>lMode==="vi"?"Lass uns mit der heutigen Lektion anfangen.":"Bắt đầu bài học hôm nay nhé.";
 function startLesson(lang){
   lMode=lang; lHist=store.get("tien.lesson."+lMode,[]);
-  $("l-title").textContent="👨‍🏫 Thầy Sascha";
-  $("l-sub").textContent=lang==="de"?"Tiếng Đức · Deutsch":"Tiếng Anh · Englisch";
+  $("l-title").textContent=lang==="vi"?"👩‍🏫 Cô giáo":"👨‍🏫 Thầy Sascha";
+  $("l-sub").textContent=lang==="de"?"Tiếng Đức · Deutsch":lang==="en"?"Tiếng Anh · Englisch":"Tiếng Việt · Vietnamesisch für Sascha";
+  $("l-in").placeholder=lang==="vi"?"Antworten… · Trả lời…":"Trả lời… · Antworten…";
   goView("learn"); renderLesson(); renderAvg();
   if(!lHist.length) lessonTurn();
   else $("lchat").lastElementChild&&$("lchat").lastElementChild.scrollIntoView({block:"end"});
 }
 function lessonSend(){
   const f=$("l-in"), v=f.value.trim(); if(!v){f.focus();return} f.value="";
-  if(!lHist.length) lHist.push({role:"user",text:"Bắt đầu bài học hôm nay nhé."});
+  if(!lHist.length) lHist.push({role:"user",text:START()});
   if(lHist[lHist.length-1].role==="user") lHist[lHist.length-1].text+="\n"+v; else lHist.push({role:"user",text:v});
   $("lchat").append(lBubble({role:"user",text:v})); lessonTurn();
 }

@@ -269,6 +269,7 @@ header{position:relative;z-index:1}
 .quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:440px}
 .quick button{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel-2),var(--panel));color:var(--egg);border-radius:18px;padding:12px 6px;font:inherit;font-weight:600;font-size:.9rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 .quick button small{font-weight:400;font-size:.72rem;color:var(--muted)}
+.quick button.wide{grid-column:1/-1;flex-direction:row;justify-content:center;gap:8px}
 .quick button .em{font-size:1.4rem;line-height:1.2}
 .home-type{display:flex;gap:8px;width:100%;max-width:440px}
 .home-type input{flex:1}
@@ -384,6 +385,7 @@ header{position:relative;z-index:1}
         <button data-go="translate"><span class="em">🔁</span>Dịch<small>Übersetzen</small></button>
         <button data-go="convo"><span class="em">💬</span>Trò chuyện<small>Gespräch</small></button>
         <button data-go="phrases"><span class="em">📖</span>Câu mẫu<small>Sätze</small></button>
+        <button data-go="learn-vi" class="wide"><span class="em">👩‍🏫🇻🇳</span>Học tiếng Việt<small>Vietnamesisch lernen (Sascha)</small></button>
       </div>
       <div class="home-type"><input class="field" id="h-in" placeholder="Hoặc viết ở đây… · Oder schreiben…" autocomplete="off"><button class="cta" id="h-send" style="padding:10px 16px">➤</button></div>
     </div>
