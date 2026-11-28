@@ -556,6 +556,18 @@ function renderTotal(){
     `<span class="trend ${d>0?"up":d<0?"down":"same"}" title="${d>0?"Steigt":d<0?"Fällt":"Gleich"}"><i>${d>0?"▲":d<0?"▼":"●"}</i>${d>0?"+":""}${d}</span></div>`+
     `<div class="track"><i style="background:${col}"></i></div>`+
     `<div class="tt-sub">${all.length} ${lMode==="vi"?"Antworten":"câu · Antworten"} · ${lMode==="vi"?"seit "+new Date(all[0].ts).toLocaleDateString("de-DE"):"⏱ "+hms(tm)}</div>`;
+  // Wochen-Statistik: die letzten 6 Wochen als Säulen, diese Woche mit Pfeil gegenüber letzter Woche
+  const W=weekStats(), now0=wkStart(Date.now()), wk=[];for(let i=5;i>=0;i--){const k=now0-i*7*864e5+ (i? 0:0);const d=new Date(now0);d.setDate(d.getDate()-7*i);wk.push(wkStart(d.getTime()))}
+  const av=k=>W[k]&&W[k].s.length?Math.round(W[k].s.reduce((a,b)=>a+b,0)/W[k].s.length):null;
+  const cur=av(wk[5]),prev=av(wk[4]),dd=cur!=null&&prev!=null?cur-prev:null;
+  const cols=wk.map((k,i)=>{const a=av(k),c=a==null?"rgba(244,234,218,.12)":a>=85?"#6FD39B":a>=60?"#D9A646":"#E2675A",d=new Date(k);
+    return `<div class="wc${i===5?" now":""}"><span>${a==null?"–":a+"%"}</span><div><i style="height:${a||4}%;background:${c}"></i></div><small>${i===5?(lMode==="vi"?"diese":"tuần này"):d.getDate()+"."+(d.getMonth()+1)+"."}</small></div>`}).join("");
+  const cw=W[wk[5]]||{s:[],t:0};
+  const ws=document.createElement("div"); ws.className="weeks";
+  ws.innerHTML=`<div class="wh"><span>${lMode==="vi"?"Wochenstatistik":"Thống kê tuần · Wochenstatistik"}</span>`+
+    (dd!=null?`<span class="trend ${dd>0?"up":dd<0?"down":"same"}"><i>${dd>0?"▲":dd<0?"▼":"●"}</i>${dd>0?"+":""}${dd}</span>`:"")+`</div>`+
+    `<div class="wcols">${cols}</div><div class="tt-sub">${lMode==="vi"?"Diese Woche":"Tuần này · Diese Woche"}: ${cw.s.length} ${lMode==="vi"?"Antworten":"câu"}${lMode==="vi"?"":" · ⏱ "+hms(cw.t)}</div>`;
+  box.append(ws);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{box.querySelector(".track i").style.width=p+"%"}));
 }
 function renderAvg(){renderTotal();
@@ -609,7 +621,7 @@ async function lessonTurn(){
   const box=$("lchat"), wait=lBubble({role:"assistant",text:null}); box.append(wait); wait.scrollIntoView({behavior:"smooth",block:"end"});
   try{
     const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}],lScen()?SCEN[lScen()].en:"");
-    lHist.push({role:"assistant",text:t}); store.set(LKEY(),lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null){saveScore(lMode,sc);vbar(sc,false)}} if(/^\s*DONE\s*:/im.test(t)&&lScen()){const dk="tien.done."+lMode+"."+lScen();store.set(dk,store.get(dk,0)+1)}
+    lHist.push({role:"assistant",text:t}); store.set(LKEY(),lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null){saveScore(lMode,sc);vbarLast()}} if(/^\s*DONE\s*:/im.test(t)&&lScen()){const dk="tien.done."+lMode+"."+lScen();store.set(dk,store.get(dk,0)+1)}
     {const sc=scoreOf(t),mine=[...box.querySelectorAll(".bub.tien")].pop(); if(sc!=null&&mine&&!mine.querySelector(".sbar")) mine.append(scoreBar(sc));}
     wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",true)) speakQueue(lTarget(parseTagged(t))); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
@@ -684,7 +696,13 @@ let liveEl=null;
 function vbar(p,live){const w=$("l-vbar");if(!w)return;const v=p==null?0:p,col=v>=85?"#6FD39B":v>=60?"#D9A646":"#E2675A";
   const f=w.querySelector("i");f.style.height=v+"%";f.style.background=col;const b=w.querySelector("b");b.textContent=p==null?"–":(v>=85?"✓":"")+v+"%";b.style.color=p==null?"":col;
   w.classList.toggle("live",!!live)}
-function vbarLast(){const last=[...lHist].reverse().find(m=>m.role==="assistant"&&scoreOf(m.text)!=null);vbar(last?scoreOf(last.text):null,false)}
+const wkStart=ts=>{const d=new Date(ts);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+function weekStats(){const all=store.get("tien.scores",{})[lMode]||[],tm=lMode==="vi"?{}:store.get("tien.time",{}),W={};
+  all.forEach(x=>{const k=wkStart(x.ts);(W[k]=W[k]||{s:[],t:0}).s.push(x.p)});
+  Object.entries(tm).forEach(([k,v])=>{const [y,m,d]=k.split("-").map(Number);const w=wkStart(new Date(y,m-1,d).getTime());(W[w]=W[w]||{s:[],t:0}).t+=v});
+  return W}
+// Der dicke Balken rechts sammelt die Woche: Schnitt aller Antworten dieser Woche
+function vbarLast(){const w=weekStats()[wkStart(Date.now())];vbar(w&&w.s.length?Math.round(w.s.reduce((a,b)=>a+b,0)/w.s.length):null,false)}
 function liveBar(v){
   const target=lessonTargetNow();
   if(v===null){if(liveEl){liveEl.remove();liveEl=null}vbarLast();return false}
