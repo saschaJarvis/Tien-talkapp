@@ -1,5 +1,5 @@
 // App-Hülle speichern, damit die App auch ohne Internet startet.
-const SHELL = "tien-shell-v60";
+const SHELL = "tien-shell-v61";
 const FILES = ["./", "index.html", "app.js", "vocab-base.js", "vocab-ex.js", "grammar.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg", "icons/trongdong.svg", "icons/lotus-line.svg"];
 
 self.addEventListener("install", (e) => {
@@ -28,7 +28,7 @@ self.addEventListener("fetch", (e) => {
   // App: erst Netz (für Updates), sonst gespeicherte Version
   e.respondWith(
     (url.origin === location.origin ? fetch(e.request, { cache: "no-cache" }) : fetch(e.request))
-      .then((res) => { if (res.ok && url.origin === location.origin) caches.open(SHELL).then((c) => c.put(e.request, res.clone())); return res; })
+      .then((res) => { if (res.ok && url.origin === location.origin) { const copy = res.clone(); caches.open(SHELL).then((c) => c.put(e.request, copy)).catch(() => {}); } return res; })
       .catch(() => caches.match(e.request).then((r) => r || caches.match("index.html")))
   );
 });

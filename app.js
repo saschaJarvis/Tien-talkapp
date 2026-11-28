@@ -115,15 +115,15 @@ async function translate(text,from,to){
 }
 function errText(e){
   switch(e&&e.code){
-    case "no_code": return "Für die Online-Übersetzung fehlt der App-Code (Zahnrad oben). Ich zeige Offline-Sätze.";
-    case "wrong_code": return "Der App-Code stimmt nicht. Bitte im Zahnrad oben prüfen.";
-    case "rate_limited": return "Gerade zu viele Anfragen. Bitte kurz warten und noch einmal tippen.";
-    case "refused": return "Diesen Text kann Claude nicht übersetzen. Bitte anders formulieren.";
-    case "server_key": return "Der Claude-Schlüssel auf dem Server fehlt oder ist ungültig. Sascha muss ihn bei Vercel prüfen.";
-    case "not_configured": return "Die Spracherkennung ist auf dem Server noch nicht eingerichtet.";
-    case "too_long": return "Der Text ist zu lang. Bitte kürzer.";
-    case "offline": return "Kein Internet. Passende Offline-Sätze · Không có mạng.";
-    default: return "Verbindung unterbrochen. Bitte noch einmal tippen.";
+    case "no_code": return "Thiếu mã ứng dụng (bánh răng ở trên) · Für die Online-Übersetzung fehlt der App-Code (Zahnrad oben).";
+    case "wrong_code": return "Mã ứng dụng không đúng · Der App-Code stimmt nicht. Bitte im Zahnrad oben prüfen.";
+    case "rate_limited": return "Đang quá nhiều yêu cầu, chờ chút rồi thử lại nhé · Gerade zu viele Anfragen, kurz warten und nochmal tippen.";
+    case "refused": return "Không dịch được câu này · Diesen Text kann Claude nicht übersetzen. Bitte anders formulieren.";
+    case "server_key": return "Máy chủ đang lỗi, nhờ Sascha kiểm tra · Der Claude-Schlüssel auf dem Server fehlt oder ist ungültig. Sascha muss ihn bei Vercel prüfen.";
+    case "not_configured": return "Nhận dạng giọng nói chưa được cài · Die Spracherkennung ist auf dem Server noch nicht eingerichtet.";
+    case "too_long": return "Câu quá dài · Der Text ist zu lang. Bitte kürzer.";
+    case "offline": return "Không có mạng · Kein Internet.";
+    default: return "Mất kết nối, bấm lại nhé · Verbindung unterbrochen. Bitte noch einmal tippen.";
   }
 }
 function clearOut(){setFavBtn(false);const o=$("out");o.textContent="Bản dịch sẽ hiện ở đây · Die Übersetzung erscheint hier";o.className="out empty";$("note").hidden=true;$("matches").hidden=true;lastOut={text:"",lang:tgtLang(),src:""}}
