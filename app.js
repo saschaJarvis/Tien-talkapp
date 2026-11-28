@@ -69,8 +69,8 @@ function renderPair(){
   $("tgt-label").textContent=NAMES[tgtLang()];
   $("go").firstChild.textContent=srcLang()==="vi"?"Dịch":(other==="de"?"Übersetzen":"Translate");
   $("c-other-label").textContent=NAMES[other];
-  $("c-other-in").placeholder=other==="de"?"Hier schreiben oder sprechen…":"Type or speak here…";
-  $("c-other-send").textContent=other==="de"?"Übersetzen":"Translate";
+  $("c-other-send").textContent=other==="de"?"Senden":"Send";
+  renderHist();
   renderPhrases();
 }
 $("other-pill").onclick=()=>{other=other==="de"?"en":"de";store.set("tien.other",other);renderPair();clearOut()};
@@ -122,7 +122,7 @@ function errText(e){
     default: return "Verbindung unterbrochen. Bitte noch einmal tippen.";
   }
 }
-function clearOut(){const o=$("out");o.textContent="Bản dịch sẽ hiện ở đây · Die Übersetzung erscheint hier";o.className="out empty";$("note").hidden=true;$("matches").hidden=true;lastOut={text:"",lang:tgtLang(),src:""}}
+function clearOut(){setFavBtn(false);const o=$("out");o.textContent="Bản dịch sẽ hiện ở đây · Die Übersetzung erscheint hier";o.className="out empty";$("note").hidden=true;$("matches").hidden=true;lastOut={text:"",lang:tgtLang(),src:""}}
 function showMatches(text,from,to){
   const m=offlineMatch(text,from), box=$("matches"); box.replaceChildren();
   if(!m.length){box.hidden=true;return m}
@@ -138,7 +138,7 @@ $("go").onclick=async()=>{
   o.className="out"; o.innerHTML=DOTS;
   try{
     const t=await translate(text,from,to);
-    o.className="out fade"; o.textContent=t; lastOut={text:t,lang:to,src:text};
+    o.className="out fade"; o.textContent=t; lastOut={text:t,lang:to,src:text}; addHist(text,t,from,to);
   }catch(e){
     note.textContent=errText(e); note.className="note warn"; note.hidden=false;
     const m=showMatches(text,from,to); const w=wordMatch(text,from);
@@ -157,7 +157,7 @@ function webSpeak(text,lang){
   const u=new SpeechSynthesisUtterance(text); u.lang=SPEECH[lang]; u.rate=.95;
   const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(lang));
   if(v) u.voice=v;
-  const talk=on=>document.querySelectorAll('.ava').forEach(a=>a.classList.toggle('talking',on));
+  const talk=on=>document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));
   u.onstart=()=>talk(true); u.onend=u.onerror=()=>talk(false);
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
@@ -169,24 +169,106 @@ $("big-btn").onclick=()=>{if(lastOut.text)showBig(lastOut.text,lastOut.src,lastO
 $("big-close").onclick=()=>{$("big").hidden=true};
 $("big-speak").onclick=()=>speak($("big-t").textContent,bigLang);
 
-const convoLast={vi:"",other:""};
-document.querySelectorAll("[data-send]").forEach(btn=>btn.onclick=async()=>{
-  const side=btn.dataset.send;
-  const input=$(side==="vi"?"c-vi-in":"c-other-in"); const text=input.value.trim(); if(!text){input.focus();return}
+
+// ---------- Verlauf und Favoriten ----------
+let hist=store.get("tien.hist",[]), favs=store.get("tien.fav",[]), hMode="all";
+const hKey=h=>h.src+"→"+h.t;
+function isFav(h){return favs.some(f=>hKey(f)===hKey(h))}
+function setFavBtn(on){const b=$("fav");b.classList.toggle("on",on);b.textContent=on?"★":"☆"}
+function addHist(src,t,from,to){
+  const h={src,t,from,to,ts:Date.now()};
+  hist=[h].concat(hist.filter(x=>hKey(x)!==hKey(h))).slice(0,60); store.set("tien.hist",hist);
+  setFavBtn(isFav(h)); renderHist();
+}
+function toggleFav(h){
+  favs=isFav(h)?favs.filter(f=>hKey(f)!==hKey(h)):[h].concat(favs); store.set("tien.fav",favs); renderHist();
+  if(lastOut.text===h.t&&lastOut.src===h.src) setFavBtn(isFav(h));
+}
+function renderHist(){
+  const list=$("hlist"); if(!list) return; list.replaceChildren();
+  document.querySelectorAll("#hist .seg .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.h===hMode));
+  const items=(hMode==="fav"?favs:hist).slice(0,25);
+  if(!items.length){const p=document.createElement("div");p.className="none";
+    p.textContent=hMode==="fav"?"Noch keine Favoriten. Tippe beim Ergebnis auf ☆. · Chưa có mục yêu thích.":"Noch nichts übersetzt. · Chưa có gì.";list.append(p);return}
+  items.forEach(h=>{
+    const row=document.createElement("div");row.className="hitem";
+    const tx=document.createElement("div");tx.className="tx";
+    const b=document.createElement("b");b.textContent=h.t;const sm=document.createElement("small");sm.textContent=h.src;tx.append(b,sm);
+    const st=document.createElement("button");st.className="star"+(isFav(h)?" on":"");st.textContent=isFav(h)?"★":"☆";st.setAttribute("aria-label","Favorit");
+    st.onclick=e=>{e.stopPropagation();toggleFav(h)};
+    row.onclick=()=>showBig(h.t,h.src,h.to);
+    row.append(tx,st);list.append(row);
+  });
+}
+document.querySelectorAll("#hist .seg .chip").forEach(b=>b.onclick=()=>{hMode=b.dataset.h;renderHist()});
+$("fav").onclick=()=>{if(!lastOut.text)return;const h=hist.find(x=>x.t===lastOut.text&&x.src===lastOut.src)||{src:lastOut.src,t:lastOut.text,from:srcLang(),to:lastOut.lang,ts:Date.now()};toggleFav(h)};
+
+// ---------- Zuhören (für das Gespräch) ----------
+const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
+let lis=null;
+function listen(lang,btn,field,done){
+  if(lis){lis.stop();return}
+  if(!SRC){note2("Mikrofon geht hier nicht. Bitte das Mikrofon der Tastatur nutzen.");return}
+  let want=true, base=field.value.trim(), timer=null;
+  const fin=()=>{want=false;clearTimeout(timer);try{r&&r.stop()}catch(e){}};
+  let r=null;
+  const run=()=>{
+    r=new SRC(); r.lang=SPEECH[lang]; r.interimResults=true; r.continuous=true;
+    r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript;field.value=((base?base+" ":"")+t).trim();clearTimeout(timer);timer=setTimeout(fin,3000)};
+    r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed")want=false};
+    r.onend=()=>{base=field.value.trim();if(want){try{run();return}catch(e){}}
+      lis=null;btn.classList.remove("live");btn.closest(".side")?.classList.remove("live");clearTimeout(timer);if(field.value.trim())done()};
+    r.start();
+  };
+  lis={stop:fin}; btn.classList.add("live"); btn.closest(".side")?.classList.add("live");
+  try{run()}catch(e){lis=null;btn.classList.remove("live")}
+  timer=setTimeout(fin,8000);
+}
+function note2(t){const c=$("chat-empty");if(c){c.hidden=false;c.textContent=t}}
+
+// ---------- Gespräch als Chat ----------
+let chat=store.get("tien.chat",[]);
+const SAY='<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>';
+function bubble(m){
+  const d=document.createElement("div");d.className="bub "+(m.side==="vi"?"me":"you");
+  const who=document.createElement("div");who.className="who";who.textContent=m.side==="vi"?"Tien":(NAMES[m.from]||"");
+  const tr=document.createElement("div");tr.className="tr";
+  const or=document.createElement("div");or.className="orig";or.textContent=m.src;
+  const say=document.createElement("button");say.className="say";say.innerHTML=SAY;say.setAttribute("aria-label","Vorlesen");
+  say.onclick=()=>speak(m.t,m.to);
+  if(m.t==null)tr.innerHTML=DOTS;else tr.textContent=m.t;
+  d.append(who,tr,or,say);return d;
+}
+function renderChat(){
+  const box=$("chat"); box.querySelectorAll(".bub").forEach(b=>b.remove());
+  $("chat-empty").hidden=chat.length>0;
+  chat.forEach(m=>box.append(bubble(m)));
+}
+async function chatSend(side){
+  const f=$("c-in"), text=f.value.trim(); if(!text){f.focus();return}
   const from=side==="vi"?"vi":other, to=side==="vi"?other:"vi";
-  const target=$(side==="vi"?"c-other-out":"c-vi-out"); const targetKey=side==="vi"?"other":"vi";
-  btn.disabled=true; target.className="out"; target.innerHTML=DOTS;
-  try{
-    const t=await translate(text,from,to);
-    target.className="out fade"; target.textContent=t; convoLast[targetKey]=t; input.value="";
-    speak(t,to);
-  }catch(e){
-    const m=offlineMatch(text,from);
-    if(m.length){target.className="out";target.textContent=m[0].p[to];convoLast[targetKey]=m[0].p[to]}
-    else{target.className="out empty";target.textContent=errText(e)}
-  }finally{btn.disabled=false}
+  const m={side,from,to,src:text,t:null}; f.value="";
+  $("chat-empty").hidden=true; const el=bubble(m); $("chat").append(el); el.scrollIntoView({behavior:"smooth",block:"end"});
+  try{m.t=await translate(text,from,to)}
+  catch(e){const o=offlineMatch(text,from);m.t=o.length?o[0].p[to]:"⚠ "+errText(e)}
+  el.replaceWith(bubble(m)); chat.push(m); chat=chat.slice(-40); store.set("tien.chat",chat);
+  if(!m.t.startsWith("⚠")){speak(m.t,to);addHist(text,m.t,from,to)}
+  $("chat").lastElementChild.scrollIntoView({behavior:"smooth",block:"end"});
+}
+document.querySelectorAll("[data-csend]").forEach(b=>b.onclick=()=>chatSend(b.dataset.csend));
+document.querySelectorAll("[data-cmic]").forEach(b=>b.onclick=()=>{
+  const side=b.dataset.cmic; listen(side==="vi"?"vi":other,b,$("c-in"),()=>chatSend(side));
 });
-document.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{const k=b.dataset.speak;speak(convoLast[k],k==="vi"?"vi":other)});
+$("chat-new").onclick=()=>{chat=[];store.set("tien.chat",chat);renderChat()};
+
+// ---------- Startbildschirm ----------
+(function(){
+  const sp=$("splash"); if(!sp) return;
+  let seen=false; try{seen=sessionStorage.getItem("tien.splash")==="1";sessionStorage.setItem("tien.splash","1")}catch(e){}
+  if(seen){sp.remove();return}
+  const go=()=>{sp.classList.add("gone");setTimeout(()=>sp.remove(),500)};
+  sp.onclick=go; setTimeout(go,1300);
+})();
 
 let cat=PHRASES[0].c;
 function renderPhrases(){
@@ -350,7 +432,7 @@ async function photoGo(file){
       body:JSON.stringify({image:dataUrl.split(",")[1],mediaType:"image/jpeg",to:pTo})})}catch(e){throw {code:"offline"}}
     const d=await r.json().catch(()=>({}));
     if(!r.ok) throw {code:d.error||"upstream"};
-    o.className="out fade"; o.textContent=d.translation; pLast={text:d.translation,src:d.original||""};
+    o.className="out fade"; o.textContent=d.translation; pLast={text:d.translation,src:d.original||""}; addHist((d.original||"📷").slice(0,300),d.translation,"photo",pTo);
     if(d.original){$("p-orig").textContent=d.original;$("p-orig-box").hidden=false}
   }catch(e){
     o.className="out empty"; o.textContent="…";
@@ -363,7 +445,7 @@ $("p-big").onclick=()=>{if(pLast.text)showBig(pLast.text,"",pTo)};
 
 const savedView=store.get("tien.view","translate");
 const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
-renderPair(); setStatus(); setupMic(); loadPackFromCache();
+renderPair(); renderChat(); setStatus(); setupMic(); loadPackFromCache();
 if(!appCode) $("settings").hidden=false;
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 if("speechSynthesis" in window){speechSynthesis.getVoices();}
