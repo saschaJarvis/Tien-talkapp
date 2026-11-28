@@ -207,17 +207,24 @@ function renderPhrases(){
 
 function setupMic(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR) return;
   $("mic").hidden=false; $("kbd-hint").hidden=true;
+  const tip=()=>{const n=$("note");n.className="note warn";n.hidden=false;
+    n.textContent=srcLang()==="vi"
+      ?"Mikrofon: unten links auf der Tastatur die Weltkugel antippen, bis Tiếng Việt erscheint, dann das Tastatur-Mikrofon. · Chạm quả địa cầu chọn bàn phím Tiếng Việt, rồi bấm micro."
+      :"Mikrofon: auf der Tastatur die Weltkugel antippen, bis Deutsch/English erscheint, dann das Tastatur-Mikrofon.";
+    $("src").focus()};
   let base="";
   $("mic").onclick=()=>{
+    if(!SR){tip();return}
     if(recog){recog.stop();return}
-    recog=new SR(); recog.lang=SPEECH[srcLang()]; recog.interimResults=true; recog.continuous=false;
-    base=$("src").value?$("src").value+" ":"";
-    recog.onresult=e=>{let t="";for(const r of e.results)t+=r[0].transcript;$("src").value=(base+t).trimStart()};
-    recog.onend=()=>{recog=null;$("mic").classList.remove("live");if($("src").value.trim())$("go").click()};
-    recog.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("mic").hidden=true;$("kbd-hint").hidden=false}};
-    $("mic").classList.add("live"); recog.start();
+    try{
+      recog=new SR(); recog.lang=SPEECH[srcLang()]; recog.interimResults=true; recog.continuous=false;
+      base=$("src").value?$("src").value+" ":"";
+      recog.onresult=e=>{let t="";for(const r of e.results)t+=r[0].transcript;$("src").value=(base+t).trimStart()};
+      recog.onend=()=>{recog=null;$("mic").classList.remove("live");if($("src").value.trim())$("go").click()};
+      recog.onerror=e=>{recog=null;$("mic").classList.remove("live");tip()};
+      $("mic").classList.add("live"); recog.start();
+    }catch(e){recog=null;$("mic").classList.remove("live");tip()}
   };
 }
 
