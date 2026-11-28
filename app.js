@@ -581,13 +581,15 @@ function lBubble(m){
       const fl={de:"🇩🇪",en:"🇬🇧",vi:"🇻🇳"}[lMode==="vi"?"vi":tgt[0].lang]||"";
       rp.textContent="🔁 "+fl+(lMode==="vi"?" Nochmal hören":" Nghe lại · Nochmal");
       rp.onclick=()=>speakQueue(tgt.map(p=>({...p,slow:true})));d.append(rp)}
-    const say=document.createElement("button");say.className="say";say.innerHTML=SAY;say.setAttribute("aria-label","Vorlesen");say.onclick=()=>speakQueue(parts);d.append(say)}
+    const say=document.createElement("button");say.className="say";say.innerHTML=SAY;say.setAttribute("aria-label","Vorlesen");say.onclick=()=>speakQueue(lTarget(parts).length?lTarget(parts):parts);d.append(say)}
   return d;
 }
 // Fortschrittsbalken rechts an Tiens eigener Antwort (Punkte aus der nächsten Lehrer-Nachricht)
 function scoreBar(p){const col=p>=85?"#6FD39B":p>=60?"#D9A646":"#E2675A";const w=document.createElement("div");w.className="sbar";
   w.innerHTML=`<div class="track"><i style="background:${col}"></i></div><b style="color:${col}">${p}%</b>`;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{w.querySelector("i").style.width=p+"%"}));return w}
+// Beim Lernen nur die Fremdsprache vorlesen, die Erklärung nur anzeigen (Saschas Wunsch)
+const lTarget=parts=>parts.filter(p=>lMode==="vi"?p.lang==="vi":p.lang!=="vi");
 function renderLesson(){const box=$("lchat");box.replaceChildren();lHist.forEach((m,k)=>{const el=lBubble(m);
   if(m.role==="user"&&lHist[k+1]){const sc=scoreOf(lHist[k+1].text);if(sc!=null)el.append(scoreBar(sc))}box.append(el)})}
 async function lessonTurn(){
@@ -596,7 +598,7 @@ async function lessonTurn(){
     const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}]);
     lHist.push({role:"assistant",text:t}); store.set("tien.lesson."+lMode,lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null) saveScore(lMode,sc);}
     {const sc=scoreOf(t),mine=[...box.querySelectorAll(".bub.tien")].pop(); if(sc!=null&&mine&&!mine.querySelector(".sbar")) mine.append(scoreBar(sc));}
-    wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",true)) speakQueue(parseTagged(t)); markLearned();
+    wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",true)) speakQueue(lTarget(parseTagged(t))); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
   box.lastElementChild.scrollIntoView({behavior:"smooth",block:"end"});
 }
