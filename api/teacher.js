@@ -1,0 +1,57 @@
+// KI-Lehrer "Sascha": kurzer Dialog zum Deutsch- oder Englischlernen, oder freies Gespräch.
+// Antwortet in Zeilen mit Sprachkennung (VI:/DE:/EN:), damit die App jede Zeile in der richtigen Stimme vorliest.
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic();
+const MODES = { de: "German", en: "English", chat: null };
+const MAX_TURNS = 24, MAX_CHARS = 1200;
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
+  if (!process.env.APP_CODE || req.headers["x-app-code"] !== process.env.APP_CODE) {
+    console.warn("teacher: wrong_code", { codeSet: !!process.env.APP_CODE, codeSent: !!req.headers["x-app-code"] });
+    return res.status(401).json({ error: "wrong_code" });
+  }
+  const { mode, history } = req.body || {};
+  if (!(mode in MODES) || !Array.isArray(history) || !history.length) return res.status(400).json({ error: "bad_request" });
+  const msgs = history.slice(-MAX_TURNS).map((m) => ({
+    role: m.role === "assistant" ? "assistant" : "user",
+    content: String(m.text || "").slice(0, MAX_CHARS) || "…",
+  }));
+  if (msgs[0].role !== "user") msgs.unshift({ role: "user", content: "Xin chào" });
+  console.log("teacher: request", { mode, turns: msgs.length });
+
+  const who =
+    `You are "Sascha", speaking to Tien, a Vietnamese woman living in Germany. Sascha is her German partner and built this app for her. ` +
+    `Speak warmly and encouragingly, use the Vietnamese pronouns anh (you, Sascha) and em (Tien). Keep every reply short: at most 4 lines. ` +
+    `Write every line with a language tag at the start: "VI: " for Vietnamese, "DE: " for German, "EN: " for English. Never mix languages in one line. No markdown, no emojis except at most one.`;
+  const system = MODES[mode]
+    ? `${who}\nYou are her ${MODES[mode]} teacher in a short daily spoken lesson. Assume she is a beginner unless her answers show more. ` +
+      `Each turn: if she answered, react in one short VI line (praise, or a gentle correction showing the right ${MODES[mode]} sentence), ` +
+      `then give ONE new small task: a short, useful everyday ${MODES[mode]} sentence on its own tagged line, plus one VI line telling her what to do ` +
+      `(repeat it, answer a question, or translate a short Vietnamese sentence). Build up slowly around one everyday topic per lesson ` +
+      `(greetings, shopping, doctor, restaurant, family, directions, work). If she writes in Vietnamese with a question about the language, answer it simply in VI.`
+    : `${who}\nShe is talking to you freely by voice. Answer kindly in Vietnamese. If she seems to want to learn, translate or use the camera, ` +
+      `suggest she say "học tiếng Đức", "học tiếng Anh", "dịch" or "chụp ảnh".`;
+
+  try {
+    const response = await client.beta.messages.create({
+      model: "claude-opus-5-5",
+      max_tokens: 2000,
+      output_config: { effort: "low" },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system,
+      messages: msgs,
+    });
+    if (response.stop_reason === "refusal") return res.status(422).json({ error: "refused" });
+    const text = response.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+    if (!text) return res.status(502).json({ error: "empty" });
+    return res.status(200).json({ text });
+  } catch (error) {
+    console.error("teacher: upstream", error?.status, error?.name, error?.message);
+    if (error instanceof Anthropic.RateLimitError) return res.status(429).json({ error: "rate_limited" });
+    if (error instanceof Anthropic.AuthenticationError) return res.status(500).json({ error: "server_key" });
+    return res.status(502).json({ error: "upstream" });
+  }
+}

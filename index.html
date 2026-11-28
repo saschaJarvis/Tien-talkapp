@@ -237,11 +237,43 @@ header{position:relative;z-index:1}
 .wbubble .vi span{opacity:0;display:inline-block;animation:rise .4s ease forwards}
 .wbubble .de{font-size:.92rem;color:var(--muted);margin:12px 0 0;font-family:var(--serif);font-style:italic;opacity:0;animation:rise .6s ease forwards}
 .welcome .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.welcome #w-music[aria-pressed="true"]{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff}
 .welcome .sig{font-family:var(--serif);font-style:italic;font-size:1.6rem;color:var(--egg);margin-top:-6px}
+
+/* Startseite Sascha + Lehrer */
+.home{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;padding-top:4px}
+.home .ava-ring .ava{width:150px;height:150px;border-width:3px}
+.streak{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;color:var(--gold);border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:rgba(22,15,13,.5)}
+.say-bubble{position:relative;max-width:440px;width:100%;box-sizing:border-box;background:linear-gradient(180deg,rgba(194,57,45,.3),rgba(34,24,21,.92));border:1px solid rgba(226,103,90,.5);border-radius:22px;padding:16px 18px;min-height:64px}
+.say-bubble::before{content:"";position:absolute;top:-9px;left:50%;width:16px;height:16px;margin-left:-8px;transform:rotate(45deg);background:#5A2620;border-left:1px solid rgba(226,103,90,.5);border-top:1px solid rgba(226,103,90,.5)}
+.say-bubble .vi{font-size:1.2rem;font-weight:600;line-height:1.4}
+.say-bubble .sub{font-size:.88rem;color:var(--muted);margin-top:6px;font-family:var(--serif);font-style:italic}
+.you-said{font-size:.9rem;color:var(--gold);min-height:1.2em}
+.home .micdot{width:92px;height:92px;border:0;cursor:pointer}
+.home .micdot svg{width:38px;height:38px}
+.home .hint2{font-size:.85rem;color:var(--muted);margin-top:-6px}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:440px}
+.quick button{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel-2),var(--panel));color:var(--egg);border-radius:18px;padding:12px 6px;font:inherit;font-weight:600;font-size:.9rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.quick button small{font-weight:400;font-size:.72rem;color:var(--muted)}
+.quick button .em{font-size:1.4rem;line-height:1.2}
+.home-type{display:flex;gap:8px;width:100%;max-width:440px}
+.home-type input{flex:1}
+.learn-head{display:flex;align-items:center;gap:10px}
+.learn-head .ava-ring .ava{width:44px;height:44px}
+.lchat{display:flex;flex-direction:column;gap:10px;min-height:calc(100vh - 440px)}
+.bub .ln{display:block}
+.bub .ln.t{font-size:1.2rem;font-weight:700;color:#FFE3A8}
+.bub.teach{align-self:flex-start;border-bottom-left-radius:6px;background:linear-gradient(180deg,rgba(217,166,70,.24),rgba(34,24,21,.9));border:1px solid rgba(217,166,70,.45);max-width:90%}
+.bub.tien{align-self:flex-end;border-bottom-right-radius:6px;background:linear-gradient(180deg,rgba(194,57,45,.38),rgba(194,57,45,.18));border:1px solid rgba(226,103,90,.45)}
+.lcomp{position:sticky;bottom:96px;display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:24px;padding:10px}
+.lcomp input{flex:1;min-width:0}
+.lcomp .micdot{width:52px;height:52px;border:0;flex:none;cursor:pointer}
+.lcomp .micdot svg{width:24px;height:24px}
+.tabbar button{font-size:.64rem}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;
   padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
   background:linear-gradient(180deg,rgba(22,15,13,0),rgba(22,15,13,.92) 35%)}
-.tabbar nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%;max-width:520px;background:rgba(44,32,28,.92);border:1px solid var(--line);border-radius:26px;padding:6px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tabbar nav{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;width:100%;max-width:520px;background:rgba(44,32,28,.92);border:1px solid var(--line);border-radius:26px;padding:6px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .tabbar button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:.7rem;font-weight:600;padding:8px 2px 7px;border-radius:20px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.15}
 .tabbar button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .tabbar button span{font-weight:500;font-size:.62rem;opacity:.8}
@@ -311,8 +343,39 @@ header{position:relative;z-index:1}
     <span class="hdr-right"><span id="status" class="status">…</span><button class="gear" id="open-settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></span>
   </header>
 
+  <!-- Sascha -->
+  <section id="view-home" class="view" hidden>
+    <div class="home">
+      <span class="streak" id="streak">🔥 0 ngày học</span>
+      <span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
+      <div class="say-bubble"><div class="vi" id="h-say">Chào em! Hôm nay em muốn làm gì?</div><div class="sub" id="h-sub">Hallo! Was möchtest du heute machen?</div></div>
+      <div class="you-said" id="h-heard"></div>
+      <button class="micdot" id="h-mic" aria-label="Mit Sascha sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div class="hint2">Nhấn và nói với anh · Antippen und mit mir sprechen</div>
+      <div class="quick">
+        <button data-go="learn-de"><span class="em">🇩🇪</span>Tiếng Đức<small>Deutsch lernen</small></button>
+        <button data-go="learn-en"><span class="em">🇬🇧</span>Tiếng Anh<small>Englisch lernen</small></button>
+        <button data-go="photo"><span class="em">📷</span>Chụp ảnh<small>Foto</small></button>
+        <button data-go="translate"><span class="em">🔁</span>Dịch<small>Übersetzen</small></button>
+        <button data-go="convo"><span class="em">💬</span>Trò chuyện<small>Gespräch</small></button>
+        <button data-go="phrases"><span class="em">📖</span>Câu mẫu<small>Sätze</small></button>
+      </div>
+      <div class="home-type"><input class="field" id="h-in" placeholder="Hoặc viết ở đây… · Oder schreiben…" autocomplete="off"><button class="cta" id="h-send" style="padding:10px 16px">➤</button></div>
+    </div>
+  </section>
+
+  <!-- Lernen -->
+  <section id="view-learn" class="view" hidden>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="learn-head"><span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><div style="flex:1;min-width:0"><h2 class="section-title" style="font-size:1.1rem" id="l-title">Học tiếng Đức</h2><div class="note" style="margin:0" id="l-sub">Deutsch lernen mit Sascha</div></div>
+        <button class="chip" id="l-new">Bài mới · Neu</button></div>
+      <div class="lchat" id="lchat"></div>
+      <div class="lcomp"><button class="micdot" id="l-mic" aria-label="Antworten"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" id="l-in" placeholder="Trả lời… · Antworten…" autocomplete="off"><button class="cta" id="l-send" style="padding:10px 16px">➤</button></div>
+    </div>
+  </section>
+
   <!-- Übersetzen -->
-  <section id="view-translate" class="view" style="display:flex;flex-direction:column;gap:14px">
+  <section id="view-translate" class="view" hidden style="display:flex;flex-direction:column;gap:14px">
     <div class="langbar">
       <div class="lang-pill vi">Tiếng Việt<small>Vietnamesisch</small></div>
       <button class="swapbtn" id="swap" aria-label="Richtung tauschen"><svg viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
@@ -417,7 +480,9 @@ header{position:relative;z-index:1}
 
 <div class="tabbar">
   <nav role="tablist">
-    <button role="tab" id="tab-translate" aria-selected="true" data-view="translate">
+    <button role="tab" id="tab-home" aria-selected="false" data-view="home">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Sascha<span>Start</span></button>
+    <button role="tab" id="tab-translate" aria-selected="false" data-view="translate">
       <svg viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c0 4 3 7 6 8M11 5c0 4-3 7-7 9"/><path d="M13 21l4-10 4 10M14.5 17.5h5"/></svg>Dịch<span>Übersetzen</span></button>
     <button role="tab" id="tab-convo" aria-selected="false" data-view="convo">
       <svg viewBox="0 0 24 24"><path d="M4 5h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2h-6v-2"/></svg>Trò chuyện<span>Gespräch</span></button>
@@ -440,7 +505,9 @@ header{position:relative;z-index:1}
 
 
 <div class="welcome" id="welcome" hidden>
-  <span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
+  <button class="chip" id="w-music" style="position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:16px">🎵 Nhạc · Musik</button>
+  <!-- Platz für den späteren 3D-Kopf von Sascha (wird hier statt des Fotos eingesetzt) -->
+  <span class="ava-ring avatar-slot" id="w-avatar"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
   <div class="from">Lời nhắn từ Sascha · Eine Nachricht von Sascha</div>
   <div class="wbubble">
     <p class="vi" id="w-vi"></p>

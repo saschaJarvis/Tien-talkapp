@@ -262,6 +262,46 @@ document.querySelectorAll("[data-cmic]").forEach(b=>b.onclick=()=>{
 $("chat-new").onclick=()=>{chat=[];store.set("tien.chat",chat);renderChat()};
 
 
+
+// ---------- Leise Hintergrundmusik (selbst erzeugt, im Stil einer Đàn tranh, pentatonisch, keine Lizenz nötig) ----------
+const Music=(()=>{
+  let ctx=null, master=null, timer=null, on=false, duck=1;
+  const scale=[293.66,329.63,369.99,440,493.88]; // D E F# A H
+  function pluck(f,t,vol){
+    const o=ctx.createOscillator(), o2=ctx.createOscillator(), g=ctx.createGain(), lp=ctx.createBiquadFilter();
+    o.type="triangle"; o2.type="sine"; o.frequency.value=f; o2.frequency.value=f*2.01;
+    lp.type="lowpass"; lp.frequency.setValueAtTime(2600,t); lp.frequency.exponentialRampToValueAtTime(700,t+1.2);
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.012); g.gain.exponentialRampToValueAtTime(.0008,t+2.6);
+    // kleines Biegen am Ende, typisch für die Đàn tranh
+    o.frequency.setValueAtTime(f,t+.35); o.frequency.linearRampToValueAtTime(f*1.03,t+.55); o.frequency.linearRampToValueAtTime(f,t+.8);
+    o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(master); o.start(t); o2.start(t); o.stop(t+2.7); o2.stop(t+2.7);
+  }
+  function drone(){
+    const o=ctx.createOscillator(), g=ctx.createGain(); o.type="sine"; o.frequency.value=73.42;
+    g.gain.value=.05; o.connect(g); g.connect(master); o.start(); return o;
+  }
+  let idx=2, d=null;
+  function step(){
+    if(!on) return; const t=ctx.currentTime+.05;
+    idx=Math.max(0,Math.min(9,idx+[-2,-1,-1,1,1,2,0][Math.floor(Math.random()*7)]));
+    const f=scale[idx%5]*(idx>=5?2:1)/ (idx<2?1:1);
+    pluck(f,t,.11*duck); if(Math.random()<.3) pluck(f/2,t+.02,.06*duck);
+    timer=setTimeout(step,[600,900,900,1200,1800][Math.floor(Math.random()*5)]);
+  }
+  return {
+    start(){ if(on) return; try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();}catch(e){return}
+      ctx.resume&&ctx.resume(); master=master||ctx.createGain(); master.gain.value=.55; master.connect(ctx.destination);
+      on=true; d=drone(); step(); },
+    stop(){ on=false; clearTimeout(timer); if(d){try{d.stop()}catch(e){} d=null} },
+    duck(x){ duck=x; if(master) master.gain.setTargetAtTime(.55*x,ctx.currentTime,.3) },
+    get on(){return on}
+  };
+})();
+function setMusicBtn(){$("w-music").setAttribute("aria-pressed",Music.on)}
+$("w-music").onclick=e=>{e.stopPropagation(); if(Music.on){Music.stop();store.set("tien.music",false)}else{Music.start();store.set("tien.music",true)} setMusicBtn()};
+// iPhone erlaubt Ton erst nach einem Antippen: Musik startet beim ersten Tippen auf die Begrüßung
+$("welcome").addEventListener("pointerdown",e=>{if(e.target.closest("#w-music"))return;if(!Music.on&&store.get("tien.music",true)){Music.start();setMusicBtn()}},{once:false});
+
 // ---------- Begrüßung von Sascha ----------
 const W_VI="Chào em Tien! Anh làm ứng dụng này chỉ dành riêng cho em. Mỗi ngày hai đứa mình cùng học một chút tiếng Đức và tiếng Anh nhé. Anh sẽ chỉnh mọi thứ trong ứng dụng cho thật hợp với em. Em làm được mà! Anh luôn ở bên em, em yêu của anh.";
 const W_DE="Hallo Tien, diese App habe ich nur für dich gebaut. Jeden Tag lernen wir beide zusammen ein bisschen Deutsch und Englisch. Ich passe alles in der App genau auf dich an. Du schaffst das. Ich bin immer an deiner Seite, mein Schatz.";
@@ -271,16 +311,145 @@ function showWelcome(){
   const de=$("w-de"); de.textContent=W_DE; de.style.animationDelay=(0.7+W_VI.split(" ").length*0.09)+"s";
   w.hidden=false;
 }
-function hideWelcome(){$("welcome").hidden=true;store.set("tien.welcomed",true);const a=$("w-audio");try{a.pause()}catch(e){};speechSynthesis&&speechSynthesis.cancel()}
+function hideWelcome(){Music.stop();setMusicBtn();$("welcome").hidden=true;store.set("tien.welcomed",true);const a=$("w-audio");try{a.pause()}catch(e){};speechSynthesis&&speechSynthesis.cancel()}
 const wTalk=on=>document.querySelectorAll('#welcome .ava-ring').forEach(a=>a.classList.toggle('talking',on));
 $("w-play").onclick=()=>{
   const a=$("w-audio");
   a.onplay=()=>wTalk(true); a.onended=a.onpause=()=>wTalk(false);
-  a.play().catch(()=>speak(W_VI,"vi"));
+  Music.duck(.35); a.onended=()=>{wTalk(false);Music.duck(1)};
+  a.play().catch(()=>{speak(W_VI,"vi");setTimeout(()=>Music.duck(1),15000)});
 };
-$("w-go").onclick=hideWelcome;
+$("w-go").onclick=()=>{hideWelcome();goView("home");hSay("Chào em! Hôm nay em muốn làm gì? Học tiếng Đức, tiếng Anh, hay chụp ảnh?","Hallo! Was möchtest du heute machen? Deutsch, Englisch oder ein Foto?")};
 $("w-again").onclick=()=>{$("settings").hidden=true;showWelcome()};
 if(!store.get("tien.welcomed",false)) setTimeout(showWelcome,50);
+
+
+// ---------- Sascha: Startseite mit Sprachsteuerung ----------
+function speakQueue(parts){
+  if(!("speechSynthesis" in window)||!parts.length) return;
+  speechSynthesis.cancel();
+  const talk=on=>document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));
+  parts.forEach((p,i)=>{
+    const u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]; u.rate=.95;
+    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(p.lang)); if(v)u.voice=v;
+    if(i===0)u.onstart=()=>talk(true);
+    if(i===parts.length-1)u.onend=u.onerror=()=>talk(false);
+    speechSynthesis.speak(u);
+  });
+}
+function goView(v){
+  const b=document.querySelector(`.tabbar button[data-view="${v}"]`);
+  if(b){b.click();return}
+  document.querySelectorAll(".tabbar button").forEach(x=>x.setAttribute("aria-selected","false"));
+  document.querySelectorAll(".view").forEach(x=>{const on=x.id==="view-"+v;x.hidden=!on;if(on){x.classList.remove("fade");void x.offsetWidth;x.classList.add("fade")}});
+  window.scrollTo(0,0);
+}
+function hSay(vi,de,speakIt=true){$("h-say").textContent=vi;$("h-sub").textContent=de;if(speakIt)speakQueue([{t:vi,lang:"vi"}])}
+
+// Lerntage (Flamme)
+function today(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function renderStreak(){
+  const st=store.get("tien.streak",{n:0,last:""}); const y=new Date(Date.now()-864e5);
+  const yk=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
+  const n=(st.last===today()||st.last===yk)?st.n:0;
+  $("streak").textContent="🔥 "+n+" ngày học · "+n+" Lerntage";
+}
+function markLearned(){
+  const st=store.get("tien.streak",{n:0,last:""}); if(st.last===today())return;
+  const y=new Date(Date.now()-864e5), yk=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
+  store.set("tien.streak",{n:st.last===yk?st.n+1:1,last:today()}); renderStreak();
+}
+
+// Was hat Tien gesagt? (Vietnamesisch, Deutsch oder Englisch)
+function intent(raw){
+  const t=" "+(raw||"").toLowerCase()+" ";
+  if(/tiếng anh|anh văn|english|englisch/.test(t)) return "learn-en";
+  if(/tiếng đức| đức[ .,!?]|deutsch|german/.test(t)) return "learn-de";
+  if(/ảnh|hình|chụp|foto|photo|kamera|camera/.test(t)) return "photo";
+  if(/học|lernen|learn|lehrer|unterricht/.test(t)) return "learn";
+  if(/dịch|übersetz|translat/.test(t)) return "translate";
+  if(/trò chuyện|nói chuyện|gespräch|unterhalt/.test(t)) return "convo";
+  if(/câu mẫu|sätze|phrases/.test(t)) return "phrases";
+  return null;
+}
+let homeChat=[];
+async function homeHandle(text){
+  text=(text||"").trim(); if(!text) return;
+  $("h-heard").textContent="„"+text+"“";
+  const it=intent(text);
+  if(it==="learn"){hSay("Em muốn học tiếng Đức hay tiếng Anh?","Möchtest du Deutsch oder Englisch lernen?");return}
+  if(it==="learn-de"||it==="learn-en"){startLesson(it.slice(6));return}
+  if(it){
+    const say={photo:["Được rồi, mình chụp ảnh nhé!","Okay, wir machen ein Foto!"],translate:["Được, anh dịch cho em.","Gut, ich übersetze für dich."],
+      convo:["Mình nói chuyện với người khác nhé.","Wir unterhalten uns mit jemandem."],phrases:["Đây là những câu mẫu.","Hier sind die Beispielsätze."]}[it];
+    hSay(say[0],say[1]); setTimeout(()=>{goView(it); if(it==="photo")$("p-cam").focus()},900); return;
+  }
+  // sonst: freies Gespräch mit Sascha
+  $("h-say").innerHTML=DOTS; $("h-sub").textContent="";
+  homeChat.push({role:"user",text}); homeChat=homeChat.slice(-12);
+  try{
+    const r=await teacherCall("chat",homeChat); homeChat.push({role:"assistant",text:r});
+    const parts=parseTagged(r); $("h-say").textContent=parts.map(p=>p.t).join(" "); $("h-sub").textContent="";
+    speakQueue(parts);
+  }catch(e){hSay("Em nói lại được không? Anh chưa nghe rõ.",errText(e),false)}
+}
+$("h-mic").onclick=()=>{$("h-in").value="";listen("vi",$("h-mic"),$("h-in"),()=>{const v=$("h-in").value;$("h-in").value="";homeHandle(v)})};
+$("h-send").onclick=()=>{const v=$("h-in").value;$("h-in").value="";homeHandle(v)};
+$("h-in").onkeydown=e=>{if(e.key==="Enter")$("h-send").click()};
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g.startsWith("learn-"))startLesson(g.slice(6));else goView(g)});
+document.getElementById("tab-home").addEventListener("click",()=>{renderStreak()});
+
+// ---------- Lehrer ----------
+async function teacherCall(mode,history){
+  if(navigator.onLine===false) throw {code:"offline"};
+  if(!appCode) throw {code:"no_code"};
+  let r; try{r=await fetch("/api/teacher",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({mode,history})})}catch(e){throw {code:"offline"}}
+  const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"}; return d.text;
+}
+function parseTagged(text){
+  const out=[]; text.split(/\n+/).forEach(l=>{const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
+    if(m&&m[2].trim())out.push({lang:m[1].toLowerCase(),t:m[2].trim()}); else if(l.trim())out.push({lang:"vi",t:l.trim()})});
+  return out;
+}
+let lMode="de", lHist=[];
+function lBubble(m){
+  const d=document.createElement("div"); d.className="bub "+(m.role==="assistant"?"teach":"tien");
+  const who=document.createElement("div");who.className="who";who.textContent=m.role==="assistant"?"Sascha":"Tien";d.append(who);
+  if(m.text==null){const x=document.createElement("div");x.innerHTML=DOTS;d.append(x);return d}
+  const parts=m.role==="assistant"?parseTagged(m.text):[{lang:"vi",t:m.text}];
+  parts.forEach(p=>{const s=document.createElement("span");s.className="ln"+(p.lang!=="vi"&&m.role==="assistant"?" t":"");s.textContent=p.t;d.append(s)});
+  if(m.role==="assistant"){const say=document.createElement("button");say.className="say";say.innerHTML=SAY;say.setAttribute("aria-label","Vorlesen");say.onclick=()=>speakQueue(parts);d.append(say)}
+  return d;
+}
+function renderLesson(){const box=$("lchat");box.replaceChildren();lHist.forEach(m=>box.append(lBubble(m)))}
+async function lessonTurn(){
+  const box=$("lchat"), wait=lBubble({role:"assistant",text:null}); box.append(wait); wait.scrollIntoView({behavior:"smooth",block:"end"});
+  try{
+    const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:"Bắt đầu bài học hôm nay nhé."}]);
+    lHist.push({role:"assistant",text:t}); store.set("tien.lesson."+lMode,lHist.slice(-30));
+    wait.replaceWith(lBubble(lHist[lHist.length-1])); speakQueue(parseTagged(t)); markLearned();
+  }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
+  box.lastElementChild.scrollIntoView({behavior:"smooth",block:"end"});
+}
+function startLesson(lang){
+  lMode=lang; lHist=store.get("tien.lesson."+lMode,[]);
+  $("l-title").textContent=lang==="de"?"Học tiếng Đức":"Học tiếng Anh";
+  $("l-sub").textContent=lang==="de"?"Deutsch lernen mit Sascha":"Englisch lernen mit Sascha";
+  goView("learn"); renderLesson();
+  if(!lHist.length) lessonTurn();
+  else $("lchat").lastElementChild&&$("lchat").lastElementChild.scrollIntoView({block:"end"});
+}
+function lessonSend(){
+  const f=$("l-in"), v=f.value.trim(); if(!v){f.focus();return} f.value="";
+  if(!lHist.length) lHist.push({role:"user",text:"Bắt đầu bài học hôm nay nhé."});
+  if(lHist[lHist.length-1].role==="user") lHist[lHist.length-1].text+="\n"+v; else lHist.push({role:"user",text:v});
+  $("lchat").append(lBubble({role:"user",text:v})); lessonTurn();
+}
+$("l-send").onclick=lessonSend;
+$("l-in").onkeydown=e=>{if(e.key==="Enter")lessonSend()};
+$("l-mic").onclick=()=>listen(lMode,$("l-mic"),$("l-in"),lessonSend);
+$("l-new").onclick=()=>{lHist=[];store.set("tien.lesson."+lMode,[]);renderLesson();lessonTurn()};
+renderStreak();
 
 // ---------- Startbildschirm ----------
 (function(){
@@ -464,7 +633,7 @@ async function photoGo(file){
 $("p-speak").onclick=()=>speak(pLast.text,pTo);
 $("p-big").onclick=()=>{if(pLast.text)showBig(pLast.text,"",pTo)};
 
-const savedView=store.get("tien.view","translate");
+const savedView=store.get("tien.view","home")==="learn"?"home":store.get("tien.view","home");
 const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
 renderPair(); renderChat(); setStatus(); setupMic(); loadPackFromCache();
 if(!appCode) $("settings").hidden=false;
