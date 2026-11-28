@@ -142,10 +142,10 @@ const ink = new THREE.ShaderMaterial({
     }`,
   fragmentShader: `uniform vec3 color; void main(){ gl_FragColor = vec4(color, 1.0); }`,
 });
-const skin = M(0xd9a07c, 0.55), hairM = M(0x9c958c, 0.95), shirt = M(0x1e1f23, 0.8),
-      pants = M(0x3b3a35, 0.9), shoe = M(0xeeeae2, 0.6), cap = M(0x2a2a30, 0.65), beardM = M(0xb3aca2, 1),
+const skin = M(0xe6ad8f, 0.55), hairM = M(0xb3a996, 0.95), shirt = M(0x1e1f23, 0.8),
+      pants = M(0x3b3a35, 0.9), shoe = M(0xeeeae2, 0.6), cap = M(0x2a2a30, 0.65), beardM = M(0xd2bf98, 1), beardTip = M(0xe3d6b8, 1), wrinkle = M(0xc98a70),
       goldM = M(0xd9a646, 0.35, { metalness: 0.8 }), lens = M(0x15130f, 0.1, { metalness: 0.5 }), white = M(0xf6f1ea, 0.3),
-      iris = M(0x4a3526, 0.3), dark = M(0x3a1414, 0.9), lip = M(0xb8705e, 0.5);
+      iris = M(0x6f8aa0, 0.3), dark = M(0x3a1414, 0.9), lip = M(0xc27c6a, 0.5);
 const noInk = new Set();
 const kanduraM = M(0xf4f1ea);
 const mesh = (geo, mat, parent, pos = [0, 0, 0], scale) => {
@@ -185,7 +185,7 @@ for (const s of [-1, 1]) {
 // Hals und Kopf
 mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 16), skin, body, [0, 1.55, 0]);
 const head = new THREE.Group(); head.position.set(0, 1.68, 0); body.add(head);
-mesh(new THREE.SphereGeometry(0.115, 32, 24), skin, head, [0, 0, 0], [0.9, 1.1, 1]);
+mesh(new THREE.SphereGeometry(0.115, 32, 24), skin, head, [0, 0.008, 0], [0.88, 1.16, 1]);
 mesh(new THREE.SphereGeometry(0.07, 24, 16), skin, head, [0, -0.065, 0.012], [1.0, 0.8, 0.95]); // Kinn/Kiefer
 // Graue Haare an Seiten und hinten
 mesh(new THREE.SphereGeometry(0.116, 32, 16), hairM, head, [0, 0.004, -0.024], [0.93, 1.02, 1]);
@@ -196,8 +196,8 @@ const brim = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 32, 1, false, -Math
 brim.rotation.x = 0.12;
 mesh(new THREE.CircleGeometry(0.018, 24), goldM, capG, [0, 0.055, 0.112]).rotation.x = -0.5;
 // Ohne Kappe: kurze graue Haare, oben etwas lichter
-const hairTop = mesh(new THREE.SphereGeometry(0.121, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.4), hairM, head, [0, 0.006, -0.008], [0.93, 1.08, 1.0]);
-hairTop.rotation.x = -0.3;
+const hairTop = mesh(new THREE.SphereGeometry(0.121, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.4), hairM, head, [0, 0.01, -0.012], [0.91, 1.12, 1.0]);
+hairTop.rotation.x = -0.5; // Geheimratsecken: vorne frei
 // Sonnenbrille (Pilotenbrille, Goldrahmen): auf den Augen oder hochgeschoben
 const glassesG = new THREE.Group(), temples = []; head.add(glassesG);
 for (const s of [-1, 1]) {
@@ -206,19 +206,22 @@ for (const s of [-1, 1]) {
 }
 mesh(new THREE.BoxGeometry(0.026, 0.003, 0.003), goldM, glassesG, [0, 0.012, 0.004]);
 // Ohren, Nase
-for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.025, 12, 10), skin, head, [s * 0.103, 0, 0], [0.5, 1, 0.8]);
-mesh(new THREE.SphereGeometry(0.018, 16, 12), skin, head, [0, -0.012, 0.115], [0.9, 1.3, 1]);
+for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.03, 12, 10), skin, head, [s * 0.1, 0.002, -0.005], [0.45, 1.05, 0.8]);
+mesh(new THREE.CapsuleGeometry(0.009, 0.03, 4, 10), skin, head, [0, 0.004, 0.112]).rotation.x = -0.35; // Nasenrücken
+mesh(new THREE.SphereGeometry(0.019, 16, 12), skin, head, [0, -0.018, 0.12], [1.05, 1.0, 1.05]); // Nasenspitze
+for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.011, 12, 10), skin, head, [s * 0.016, -0.022, 0.111]); // Nasenflügel
+
 // Augen mit Lidern zum Blinzeln
 const eyes = [];
 for (const s of [-1, 1]) {
-  const g = new THREE.Group(); g.position.set(s * 0.038, 0.018, 0.088); head.add(g);
+  const g = new THREE.Group(); g.position.set(s * 0.037, 0.02, 0.09); head.add(g);
   mesh(new THREE.SphereGeometry(0.019, 16, 12), white, g);
   const ir = mesh(new THREE.SphereGeometry(0.011, 16, 12), iris, g, [0, 0, 0.012]);
   mesh(new THREE.SphereGeometry(0.0045, 12, 8), M(0x0a0705, 0.2), ir, [0, 0, 0.007]);
   const lid = mesh(new THREE.SphereGeometry(0.0205, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), skin, g);
   lid.rotation.x = -0.25;
-  const brow = mesh(new THREE.BoxGeometry(0.036, 0.007, 0.01), hairM, head, [s * 0.04, 0.046, 0.101]);
-  brow.rotation.z = -s * 0.12;
+  const brow = mesh(new THREE.CapsuleGeometry(0.0055, 0.03, 4, 8), hairM, head, [s * 0.04, 0.045, 0.104]);
+  brow.rotation.z = Math.PI / 2 + s * 0.18; // buschig, leicht schräg
   eyes.push({ g, ir, lid, brow, s });
 }
 // Mund: Innenraum, Zähne, Lippen
@@ -231,14 +234,16 @@ const lower = mesh(new THREE.CapsuleGeometry(0.0065, 0.026, 4, 10), lip, mouth, 
 lower.rotation.z = Math.PI / 2;
 const chin = head.children[1];
 for (const m of [inner, teeth, upper, lower]) noInk.add(m);
-// Grauer Vollbart (bewegt sich mit dem Kiefer) und Schnurrbart
+// Langer, spitz zulaufender blond-grauer Bart (bewegt sich mit dem Kiefer) und Schnurrbart
 const beard = new THREE.Group(); head.add(beard);
-mesh(new THREE.SphereGeometry(0.085, 24, 16), beardM, beard, [0, -0.115, 0.035], [1.0, 1.25, 0.82]);
-mesh(new THREE.SphereGeometry(0.06, 20, 12), beardM, beard, [0, -0.19, 0.05], [0.9, 1.1, 0.7]);
-for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.05, 20, 12), beardM, beard, [s * 0.068, -0.055, 0.035], [0.6, 1.2, 0.9]);
+mesh(new THREE.SphereGeometry(0.075, 24, 16), beardM, beard, [0, -0.1, 0.04], [1.05, 0.95, 0.85]);       // Kinn
+const point = mesh(new THREE.ConeGeometry(0.068, 0.2, 24), beardM, beard, [0, -0.2, 0.045], [1, 1, 0.7]); // Spitze nach unten
+point.rotation.x = Math.PI + 0.12;
+mesh(new THREE.ConeGeometry(0.03, 0.07, 16), beardTip, beard, [0, -0.29, 0.055], [1, 1, 0.7]).rotation.x = Math.PI + 0.12;
+for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.042, 20, 12), beardM, beard, [s * 0.07, -0.05, 0.03], [0.55, 1.25, 0.95]); // Wangen
 for (const s of [-1, 1]) {
-  const m = mesh(new THREE.CapsuleGeometry(0.008, 0.026, 4, 10), beardM, head, [s * 0.015, -0.041, 0.111]);
-  m.rotation.z = Math.PI / 2 + s * 0.35;
+  const m = mesh(new THREE.CapsuleGeometry(0.0062, 0.03, 4, 10), beardM, head, [s * 0.018, -0.04, 0.114]);
+  m.rotation.z = Math.PI / 2 + s * 0.45;   // Schnurrbart hängt seitlich runter
 }
 
 // Umrisslinien an alle Teile hängen (außer Mund-Innenleben und Pupillen)
@@ -433,9 +438,8 @@ function frame() {
   if (blinkT >= 0) { blinkT += dt; lidClose = Math.sin(Math.min(1, blinkT / 0.16) * Math.PI); if (blinkT > 0.16) blinkT = -1; }
   for (const e of eyes) {
     e.ir.position.x = pointer.x * 0.004; e.ir.position.y = -pointer.y * 0.003;
-    e.lid.rotation.x = -0.25 - lidClose * 1.5;
-    e.lid.visible = lidClose > 0.02;
-    e.brow.position.y = 0.046 + (talking ? Math.max(0, Math.sin(t * 3.1)) * 0.004 : 0);
+    e.lid.rotation.x = -0.75 - lidClose * 1.0; // etwas schwere Lider wie auf den Fotos
+    e.brow.position.y = 0.045 + (talking ? Math.max(0, Math.sin(t * 3.1)) * 0.004 : 0);
   }
 
   // Mund
