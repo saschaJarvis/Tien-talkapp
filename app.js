@@ -609,7 +609,7 @@ async function lessonTurn(){
   const box=$("lchat"), wait=lBubble({role:"assistant",text:null}); box.append(wait); wait.scrollIntoView({behavior:"smooth",block:"end"});
   try{
     const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}],lScen()?SCEN[lScen()].en:"");
-    lHist.push({role:"assistant",text:t}); store.set(LKEY(),lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null) saveScore(lMode,sc);} if(/^\s*DONE\s*:/im.test(t)&&lScen()){const dk="tien.done."+lMode+"."+lScen();store.set(dk,store.get(dk,0)+1)}
+    lHist.push({role:"assistant",text:t}); store.set(LKEY(),lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null){saveScore(lMode,sc);vbar(sc,false)}} if(/^\s*DONE\s*:/im.test(t)&&lScen()){const dk="tien.done."+lMode+"."+lScen();store.set(dk,store.get(dk,0)+1)}
     {const sc=scoreOf(t),mine=[...box.querySelectorAll(".bub.tien")].pop(); if(sc!=null&&mine&&!mine.querySelector(".sbar")) mine.append(scoreBar(sc));}
     wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",true)) speakQueue(lTarget(parseTagged(t))); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
@@ -629,7 +629,7 @@ const SCEN={
 const lScen=()=>store.get("tien.scen."+lMode,"");
 const LKEY=()=>"tien.lesson."+lMode+(lScen()?"."+lScen():"");
 // Nächste Ebene: Alltagssituationen als Kacheln, dann die Stunde zur gewählten Situation
-function showPick(on){$("l-pick").hidden=!on;["lchat","l-scen"].forEach(id=>$(id).hidden=on);document.querySelector("#view-learn .lcomp").hidden=on;$("l-new").hidden=on;if(on)renderPick()}
+function showPick(on){$("l-pick").hidden=!on;$("l-vbar").hidden=on;if(!on)vbarLast();["lchat","l-scen"].forEach(id=>$(id).hidden=on);document.querySelector("#view-learn .lcomp").hidden=on;$("l-new").hidden=on;if(on)renderPick()}
 function renderPick(){
   const box=$("l-pick"); box.replaceChildren();
   const h=document.createElement("h3"); h.textContent=lMode==="vi"?"Alltagssituationen":"Tình huống hằng ngày · Alltagssituationen"; box.append(h);
@@ -680,13 +680,19 @@ function matchPct(said,target){
 }
 function lessonTargetNow(){const last=[...lHist].reverse().find(m=>m.role==="assistant");if(!last)return "";const t=lTarget(parseTagged(last.text));return t.length?t[0].t:""}
 let liveEl=null;
+// Senkrechter Balken fest am rechten Rand: läuft beim Sprechen live mit, sonst zeigt er die letzte Bewertung
+function vbar(p,live){const w=$("l-vbar");if(!w)return;const v=p==null?0:p,col=v>=85?"#6FD39B":v>=60?"#D9A646":"#E2675A";
+  const f=w.querySelector("i");f.style.height=v+"%";f.style.background=col;const b=w.querySelector("b");b.textContent=p==null?"–":(v>=85?"✓":"")+v+"%";b.style.color=p==null?"":col;
+  w.classList.toggle("live",!!live)}
+function vbarLast(){const last=[...lHist].reverse().find(m=>m.role==="assistant"&&scoreOf(m.text)!=null);vbar(last?scoreOf(last.text):null,false)}
 function liveBar(v){
   const target=lessonTargetNow();
-  if(v===null){if(liveEl){liveEl.remove();liveEl=null}return false}
+  if(v===null){if(liveEl){liveEl.remove();liveEl=null}vbarLast();return false}
   if(!liveEl){liveEl=document.createElement("div");liveEl.className="bub tien live";
     liveEl.innerHTML=`<div class="who">${lMode==="vi"?"Sascha":"Tien"} · 🎙</div><div class="ltx"></div><div class="sbar"><div class="track"><i></i></div><b></b></div>`;
     $("lchat").append(liveEl)}
   const p=target?matchPct(v,target):null;
+  vbar(p,true);
   liveEl.querySelector(".ltx").textContent=v;
   const bar=liveEl.querySelector(".sbar"); bar.hidden=p==null;
   if(p!=null){const col=p>=85?"#6FD39B":p>=60?"#D9A646":"#E2675A";const i=bar.querySelector("i");i.style.width=p+"%";i.style.background=col;const b=bar.querySelector("b");b.textContent=p>=85?"✓ "+p+"%":p+"%";b.style.color=col}
