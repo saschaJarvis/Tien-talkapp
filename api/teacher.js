@@ -3,7 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 const client = new Anthropic();
-const MODES = { de: "German", en: "English", vi: "Vietnamese", chat: null };
+const MODES = { de: "German", en: "English", vi: "Vietnamese", chat: null, story: null };
 const MAX_TURNS = 24, MAX_CHARS = 1200;
 
 export default async function handler(req, res) {
@@ -58,7 +58,7 @@ export default async function handler(req, res) {
 
   // Beispielsätze für Vokabeln: mehrere Wörter auf einmal
   const examples = Array.isArray((req.body || {}).examples) ? req.body.examples.slice(0, 25).map((w) => String(w).slice(0, 80)) : null;
-  if (examples && mode !== "chat") {
+  if (examples && mode !== "chat" && mode !== "story") {
     const pronStyle = mode === "vi"
       ? "German spelling so a German reader says it right"
       : "the casual way young Vietnamese people jot down how foreign words sound (everyday Vietnamese syllables with tone marks, hyphens inside words, e.g. Thank you -> xanh kiu, Ich hätte gern -> ích hét-tơ ghen)";
@@ -82,7 +82,7 @@ export default async function handler(req, res) {
     }
   }
 
-  if (mode !== "chat") {
+  if (mode !== "chat" && mode !== "story") {
     try {
       const response = await client.beta.messages.create({
         model: "claude-opus-5-5", max_tokens: 1500, output_config: { effort: "low" },
@@ -121,7 +121,20 @@ export default async function handler(req, res) {
     }
   }
 
-  const system =
+  // Erzählungen: lockeres Kennenlernen, kein Score, keine Aufgaben
+  const storyLang = { vi: "Vietnamese", de: "German", en: "English" }[(req.body || {}).lang] || "Vietnamese";
+  const storyTag = { Vietnamese: "VI", German: "DE", English: "EN" }[storyLang];
+  const topic = String((req.body || {}).topic || "").slice(0, 80);
+  const storySystem =
+    `${who}\nThis is "Erzählungen" (stories): a relaxed chat to get to know each other better. No lessons, no grading, no corrections unless she asks. ` +
+    `Show real curiosity about her life: childhood, family, her home town in Vietnam, food, festivals like Tết, friends, work, dreams, little everyday moments, how she feels in Germany. ` +
+    `React warmly to what she tells (remember details from earlier in the chat), share a small matching thought, then ask ONE open follow-up question. ` +
+    `You are an AI voice of Sascha: never invent concrete facts about the real Sascha's life, past or family. If she asks about him, answer lightly and invite her to ask him in person (e.g. "Hỏi anh trực tiếp tối nay nhé"). ` +
+    `Reply in ${storyLang}, 2-4 short sentences.` +
+    (storyTag !== "VI" ? ` Write each ${storyLang} sentence on its own line tagged "${storyTag}: ", and directly after it a line "VI: " with its Vietnamese translation. Use simple words, she is a beginner.` : ` Every line tagged "VI: ".`) +
+    (topic ? ` Today's topic she picked: ${topic}. If the chat just started, open with a warm, personal question about it.` : "");
+
+  const system = mode === "story" ? storySystem :
     `${who}\nShe is talking to you freely by voice. Answer kindly in Vietnamese. If she seems to want to learn, translate or use the camera, ` +
     `suggest she say "học tiếng Đức", "học tiếng Anh", "dịch" or "chụp ảnh".`;
 

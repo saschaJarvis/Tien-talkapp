@@ -1192,6 +1192,62 @@ async function wCheck(btn,cv,res){
   else {wStreak=0;wStrokes=[];wDraw(cv)}
 }
 $("tab-write").addEventListener("click",()=>{wTask=null;requestAnimationFrame(renderWrite)});
+// ---------- 9. Reiter: Erzählungen (lockeres Kennenlernen, ohne Score) ----------
+const STORY_TOPICS=[["child","🧒","Tuổi thơ","Kindheit","her childhood"],["home","🏡","Quê hương","Heimat Vietnam","her home town in Vietnam"],["family","👨‍👩‍👧","Gia đình","Familie","her family"],
+  ["food","🍜","Món ăn","Essen","her favourite food and cooking"],["tet","🧧","Lễ Tết","Feste","Tết and other festivals"],["dream","🌟","Ước mơ","Träume","her dreams and wishes"],
+  ["day","☀️","Hôm nay","Mein Tag","how her day was today"],["love","❤️","Chúng mình","Wir zwei","the two of them as a couple, nice memories together"],["de","🇩🇪","Ở Đức","Leben in DE","her life in Germany, what is new or strange"]];
+let sLang=store.get("tien.slang","vi"), sTopic=store.get("tien.stopic",""), sHist=store.get("tien.story",[]), sBusy=false;
+function sSave(){store.set("tien.story",sHist.slice(-120))}
+function sBubble(m){
+  const d=document.createElement("div");d.className="bub "+(m.role==="assistant"?"teach":"tien");
+  const who=document.createElement("div");who.className="who";who.textContent=m.role==="assistant"?"💛 Sascha":"🌸 Tien";d.append(who);
+  if(m.text==null){const x=document.createElement("div");x.innerHTML=DOTS;d.append(x);return d}
+  if(m.role!=="assistant"){const t=document.createElement("div");t.className="tr";t.textContent=m.text;d.append(t);return d}
+  const parts=parseTagged(m.text), fg=parts.filter(p=>p.lang!=="vi");
+  parts.forEach(p=>{const t=document.createElement("div");t.className=p.lang==="vi"&&fg.length?"orig":"tr";t.textContent=p.t;d.append(t)});
+  const say=document.createElement("button");say.className="say";say.setAttribute("aria-label","Vorlesen");
+  say.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>';
+  say.onclick=()=>speakQueue(fg.length?fg:parts);d.append(say);
+  return d;
+}
+function renderStory(){
+  const box=$("s-box");box.replaceChildren();
+  const h=document.createElement("h2");h.className="gtitle";h.textContent="Kể chuyện · Erzählungen";
+  const n=document.createElement("p");n.className="note";n.style.margin="0";n.textContent="Mình kể cho nhau nghe, không chấm điểm 💛 · Einfach erzählen, ohne Punkte";
+  const lg=document.createElement("div");lg.className="vlang";
+  [["vi","🇻🇳 Tiếng Việt"],["de","🇩🇪 Deutsch"],["en","🇬🇧 English"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(sLang===k?" on":"");b.textContent=l;b.onclick=()=>{sLang=k;store.set("tien.slang",k);renderStory()};lg.append(b)});
+  const tiles=document.createElement("div");tiles.className="stiles"+(sHist.length?" mini":"");
+  STORY_TOPICS.forEach(([k,em,vi,de,en])=>{const b=document.createElement("button");b.className="stile"+(sTopic===k?" on":"");b.innerHTML=`<span>${em}</span><b></b><small></small>`;
+    b.querySelector("b").textContent=vi;b.querySelector("small").textContent=de;b.onclick=()=>sStart(k);tiles.append(b)});
+  const chat=document.createElement("div");chat.className="chat";chat.id="s-chat";chat.style.minHeight="120px";
+  if(!sHist.length){const e=document.createElement("p");e.className="empty-chat";e.textContent="Chọn một chủ đề ở trên, hoặc cứ viết cho anh 💛 · Thema wählen oder einfach losschreiben";chat.append(e)}
+  sHist.forEach(m=>chat.append(sBubble(m)));
+  const row=document.createElement("div");row.className="lcomp";
+  row.innerHTML=`<button class="micdot" aria-label="Sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" id="s-in" autocomplete="off" placeholder="Kể cho anh nghe… · Erzähl…"><button class="cta" style="padding:10px 16px">➤</button>`;
+  const [mic,inp,send]=row.children;
+  send.onclick=()=>sSend(inp.value); inp.onkeydown=e=>{if(e.key==="Enter")sSend(inp.value)};
+  mic.onclick=()=>listen(sLang,mic,inp,()=>sSend(inp.value),()=>{},null,{silence:2200});
+  const tools=document.createElement("div");tools.className="row";tools.style.justifyContent="flex-end";
+  if(sHist.length){const c=document.createElement("button");c.className="chip";c.textContent="🧹 Cuộc trò chuyện mới · Neu";c.onclick=()=>{sHist=[];sTopic="";store.set("tien.stopic","");sSave();renderStory()};tools.append(c)}
+  box.append(h,n,lg,tiles,chat,tools,row);
+  if(sHist.length) requestAnimationFrame(()=>chat.lastElementChild&&chat.lastElementChild.scrollIntoView({block:"end"}));
+}
+function sStart(k){sTopic=k;store.set("tien.stopic",k);sHist=[];sSave();renderStory();sAsk()}
+function sSend(v){v=String(v||"").trim();if(!v||sBusy)return;sHist.push({role:"user",text:v});sSave();renderStory();sAsk()}
+async function sAsk(){
+  sBusy=true;const chat=$("s-chat");const e=chat.querySelector(".empty-chat");if(e)e.remove();
+  const wait=sBubble({role:"assistant",text:null});chat.append(wait);wait.scrollIntoView({behavior:"smooth",block:"end"});
+  const T=STORY_TOPICS.find(x=>x[0]===sTopic);
+  const history=sHist.length?sHist.slice(-24):[{role:"user",text:"Xin chào anh"}];
+  try{
+    if(!appCode) throw {code:"no_code"}; if(navigator.onLine===false) throw {code:"offline"};
+    const r=await fetch("/api/teacher",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({mode:"story",history,lang:sLang,topic:T?T[4]:""})});
+    const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"};
+    sHist.push({role:"assistant",text:d.text});sSave();sBusy=false;renderStory();
+    if(store.get("tien.autospeak",true)){const P=parseTagged(d.text),fg=P.filter(p=>p.lang!=="vi");speakQueue(fg.length?fg:P)}
+  }catch(err){sBusy=false;wait.remove();const n=document.createElement("p");n.className="note warn";n.textContent=errText(err&&err.code?err:{code:"offline"});chat.append(n)}
+}
+$("tab-story").addEventListener("click",()=>requestAnimationFrame(renderStory));
 const savedView=["learn","vocab"].includes(store.get("tien.view","home"))?"home":store.get("tien.view","home");
 const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
 renderPair(); renderChat(); setStatus(); setupMic(); loadPackFromCache();
