@@ -653,6 +653,9 @@ function saveVocab(t){
 }
 const vLang=()=>lMode;  // Sprache des Wortes = Lernsprache
 function renderVocab(box){
+  const lg=document.createElement("div"); lg.className="vlang";
+  [["de","🇩🇪 Đức · Deutsch"],["en","🇬🇧 Anh · Englisch"],["vi","🇻🇳 Sascha"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(lMode===k?" on":"");b.textContent=l;b.onclick=()=>openVocab(k);lg.append(b)});
+  box.append(lg);
   const L=vocabList();
   const head=document.createElement("div"); head.className="vhead";
   const tr=document.createElement("button"); tr.className="cta"; tr.textContent=lMode==="vi"?"🎯 Vokabeln üben":"🎯 Luyện từ · Vokabeln üben"; tr.disabled=!L.length; tr.onclick=()=>vocabTrain(box);
@@ -734,7 +737,7 @@ function startLesson(lang){
   $("l-title").textContent=lang==="vi"?"👩‍🏫 Cô giáo":"👨‍🏫 Thầy Sascha";
   $("l-sub").textContent=lang==="de"?"Tiếng Đức · Deutsch":lang==="en"?"Tiếng Anh · Englisch":"Tiếng Việt · Vietnamesisch für Sascha";
   $("l-in").placeholder=lang==="vi"?"Antworten… · Trả lời…":"Trả lời… · Antworten…";
-  goView("learn"); renderAvg(); showPick(true);
+  goView("learn"); pickTab="scen"; renderAvg(); showPick(true);
 }
 function lessonSend(){
   const f=$("l-in"), v=f.value.trim(); if(!v){f.focus();return} f.value="";
@@ -954,6 +957,16 @@ async function photoGo(file){
 $("p-speak").onclick=()=>speak(pLast.text,pTo);
 $("p-big").onclick=()=>{if(pLast.text)showBig(pLast.text,"",pTo)};
 
+// 6. Reiter: Vokabeln (öffnet die Lernseite direkt im Vokabel-Teil)
+function openVocab(lang){
+  lang=lang||store.get("tien.vlang","de"); store.set("tien.vlang",lang);
+  lMode=lang; lHist=[];
+  $("l-title").textContent=lang==="vi"?"👩‍🏫 Cô giáo":"👨‍🏫 Thầy Sascha";
+  $("l-sub").textContent=lang==="de"?"Tiếng Đức · Deutsch":lang==="en"?"Tiếng Anh · Englisch":"Tiếng Việt · Vietnamesisch für Sascha";
+  document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-learn");
+  pickTab="vocab"; renderAvg(); showPick(true); window.scrollTo(0,0);
+}
+$("tab-vocab").addEventListener("click",()=>openVocab());
 const savedView=store.get("tien.view","home")==="learn"?"home":store.get("tien.view","home");
 const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
 renderPair(); renderChat(); setStatus(); setupMic(); loadPackFromCache();
