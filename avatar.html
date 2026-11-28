@@ -26,7 +26,13 @@ header a{color:var(--gold);text-decoration:none;font-weight:600;font-size:.9rem}
 h1{margin:0;font-family:var(--serif);font-style:italic;font-weight:600;font-size:1.4rem;line-height:1}
 h1 small{display:block;font-family:var(--font);font-style:normal;font-size:.66rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-top:4px}
 .badge{font-size:.7rem;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
-#stage{position:relative;flex:1 1 auto;min-height:58dvh}
+#stage{position:relative;flex:1 1 auto;min-height:58dvh;overflow:hidden;
+  background:radial-gradient(circle at 50% 38%,rgba(217,166,70,.30),rgba(194,57,45,.12) 38%,transparent 70%),var(--lacquer)}
+#stage::before{content:"";position:absolute;inset:-50%;opacity:.16;
+  background:repeating-conic-gradient(from 0deg at 50% 44%,#D9A646 0 4deg,transparent 4deg 12deg);
+  -webkit-mask:radial-gradient(circle at 50% 44%,#000 10%,transparent 55%);mask:radial-gradient(circle at 50% 44%,#000 10%,transparent 55%)}
+#stage::after{content:"";position:absolute;inset:0;opacity:.10;pointer-events:none;
+  background:radial-gradient(#F4EADA 1px,transparent 1.4px) 0 0/7px 7px}
 #stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:pan-y}
 #say{position:absolute;left:16px;right:16px;bottom:12px;text-align:center;font-size:1.15rem;font-weight:500;line-height:1.35;
   text-shadow:0 2px 12px rgba(0,0,0,.8);pointer-events:none;min-height:1.4em}
@@ -106,10 +112,27 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(0.88, 0.9, 64),
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
 
 /* ---------- Figur (einfach, aus Grundformen) ---------- */
-const M = (color, rough = 0.6, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
-const skin = M(0xe0ac8a, 0.55), hairM = M(0x3a2a20, 0.8), shirt = M(0x3d6a80, 0.75),
-      pants = M(0x22252b, 0.85), shoe = M(0x1a1412, 0.5), white = M(0xf6f1ea, 0.3),
+// Comic-Look: wenige harte Farbstufen (Toon) und schwarze Umrisslinien
+const toonSteps = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 160, 160, 160, 255, 255, 255, 255, 255]), 3, 1);
+toonSteps.minFilter = toonSteps.magFilter = THREE.NearestFilter; toonSteps.needsUpdate = true;
+const M = (color) => new THREE.MeshToonMaterial({ color, gradientMap: toonSteps });
+const ink = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  uniforms: { color: { value: new THREE.Color(0x120c0a) }, k: { value: 0.0045 } },
+  vertexShader: `uniform float k;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vec3 n = normalize(normalMatrix * normal);
+      mv.xyz += n * k * -mv.z;   // gleich dicke Linie, egal wie weit weg
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `uniform vec3 color; void main(){ gl_FragColor = vec4(color, 1.0); }`,
+});
+const skin = M(0xd9a07c, 0.55), hairM = M(0x9c958c, 0.95), shirt = M(0x1e1f23, 0.8),
+      pants = M(0x3b3a35, 0.9), shoe = M(0xeeeae2, 0.6), cap = M(0x2a2a30, 0.65), beardM = M(0xb3aca2, 1),
+      goldM = M(0xd9a646, 0.35, { metalness: 0.8 }), lens = M(0x15130f, 0.1, { metalness: 0.5 }), white = M(0xf6f1ea, 0.3),
       iris = M(0x4a3526, 0.3), dark = M(0x3a1414, 0.9), lip = M(0xb8705e, 0.5);
+const noInk = new Set();
 const mesh = (geo, mat, parent, pos = [0, 0, 0], scale) => {
   const m = new THREE.Mesh(geo, mat); m.position.set(...pos);
   if (scale) m.scale.set(...scale);
@@ -119,10 +142,11 @@ const mesh = (geo, mat, parent, pos = [0, 0, 0], scale) => {
 const root = new THREE.Group(); scene.add(root);
 const body = new THREE.Group(); root.add(body);
 
-// Beine und Schuhe
+// Beine: Shorts, Waden, weiße Sneaker
 for (const s of [-1, 1]) {
-  mesh(new THREE.CapsuleGeometry(0.075, 0.72, 6, 16), pants, body, [s * 0.1, 0.47, 0]);
-  mesh(new THREE.CapsuleGeometry(0.055, 0.12, 4, 12), shoe, body, [s * 0.1, 0.055, 0.05], [1, 1, 1]).rotation.x = Math.PI / 2;
+  mesh(new THREE.CapsuleGeometry(0.085, 0.3, 6, 16), pants, body, [s * 0.1, 0.74, 0]);
+  mesh(new THREE.CapsuleGeometry(0.058, 0.36, 6, 16), skin, body, [s * 0.1, 0.34, 0]);
+  mesh(new THREE.CapsuleGeometry(0.05, 0.13, 4, 12), shoe, body, [s * 0.1, 0.05, 0.04]).rotation.x = Math.PI / 2;
 }
 // Oberkörper
 mesh(new THREE.CapsuleGeometry(0.17, 0.42, 8, 24), shirt, body, [0, 1.2, 0], [1.15, 1, 0.68]);
@@ -134,7 +158,7 @@ for (const s of [-1, 1]) {
   mesh(new THREE.SphereGeometry(0.062, 16, 12), shirt, shoulder);
   mesh(new THREE.CapsuleGeometry(0.055, 0.24, 6, 12), shirt, shoulder, [0, -0.16, 0]);
   const elbow = new THREE.Group(); elbow.position.set(0, -0.32, 0); shoulder.add(elbow);
-  mesh(new THREE.CapsuleGeometry(0.045, 0.22, 6, 12), skin, elbow, [0, -0.13, 0]);
+  mesh(new THREE.CapsuleGeometry(0.047, 0.22, 6, 12), shirt, elbow, [0, -0.13, 0]);
   mesh(new THREE.SphereGeometry(0.05, 16, 12), skin, elbow, [0, -0.29, 0.01], [0.8, 1.1, 0.6]);
   arms.push({ s, shoulder, elbow });
 }
@@ -143,9 +167,17 @@ mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 16), skin, body, [0, 1.55, 0])
 const head = new THREE.Group(); head.position.set(0, 1.68, 0); body.add(head);
 mesh(new THREE.SphereGeometry(0.115, 32, 24), skin, head, [0, 0, 0], [0.9, 1.1, 1]);
 mesh(new THREE.SphereGeometry(0.07, 24, 16), skin, head, [0, -0.065, 0.012], [1.0, 0.8, 0.95]); // Kinn/Kiefer
-// Haare: kurze Kappe oben und hinten
-mesh(new THREE.SphereGeometry(0.122, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.36), hairM, head, [0, 0.012, -0.012], [0.93, 1.1, 1.03]).rotation.x = -0.45;
-mesh(new THREE.SphereGeometry(0.116, 32, 16), hairM, head, [0, 0.008, -0.024], [0.93, 1.05, 1]); // Hinterkopf
+// Graue Haare an Seiten und hinten
+mesh(new THREE.SphereGeometry(0.116, 32, 16), hairM, head, [0, 0.004, -0.024], [0.93, 1.02, 1]);
+// Schwarze Kappe mit Schirm und goldenem Abzeichen
+const capG = new THREE.Group(); capG.position.set(0, 0.045, -0.004); capG.rotation.x = -0.12; head.add(capG);
+mesh(new THREE.SphereGeometry(0.127, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), cap, capG, [0, 0, 0], [0.95, 0.85, 1.02]);
+const brim = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 32, 1, false, -Math.PI / 2, Math.PI), cap, capG, [0, 0.002, 0.105], [0.95, 1, 1.05]);
+brim.rotation.x = 0.12;
+mesh(new THREE.CircleGeometry(0.018, 24), goldM, capG, [0, 0.055, 0.112]).rotation.x = -0.5;
+// Sonnenbrille hochgeschoben auf der Kappe
+for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.022, 20, 12), lens, capG, [s * 0.034, 0.07, 0.093], [1, 0.8, 0.3]).rotation.x = -0.75;
+mesh(new THREE.BoxGeometry(0.02, 0.003, 0.003), goldM, capG, [0, 0.077, 0.1]).rotation.x = -0.75;
 // Ohren, Nase
 for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.025, 12, 10), skin, head, [s * 0.103, 0, 0], [0.5, 1, 0.8]);
 mesh(new THREE.SphereGeometry(0.018, 16, 12), skin, head, [0, -0.012, 0.115], [0.9, 1.3, 1]);
@@ -153,12 +185,12 @@ mesh(new THREE.SphereGeometry(0.018, 16, 12), skin, head, [0, -0.012, 0.115], [0
 const eyes = [];
 for (const s of [-1, 1]) {
   const g = new THREE.Group(); g.position.set(s * 0.038, 0.018, 0.088); head.add(g);
-  mesh(new THREE.SphereGeometry(0.017, 16, 12), white, g);
-  const ir = mesh(new THREE.SphereGeometry(0.0095, 16, 12), iris, g, [0, 0, 0.011]);
+  mesh(new THREE.SphereGeometry(0.019, 16, 12), white, g);
+  const ir = mesh(new THREE.SphereGeometry(0.011, 16, 12), iris, g, [0, 0, 0.012]);
   mesh(new THREE.SphereGeometry(0.0045, 12, 8), M(0x0a0705, 0.2), ir, [0, 0, 0.007]);
-  const lid = mesh(new THREE.SphereGeometry(0.0185, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), skin, g);
+  const lid = mesh(new THREE.SphereGeometry(0.0205, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), skin, g);
   lid.rotation.x = -0.25;
-  const brow = mesh(new THREE.BoxGeometry(0.036, 0.006, 0.01), hairM, head, [s * 0.04, 0.046, 0.101]);
+  const brow = mesh(new THREE.BoxGeometry(0.036, 0.007, 0.01), hairM, head, [s * 0.04, 0.046, 0.101]);
   brow.rotation.z = -s * 0.12;
   eyes.push({ g, ir, lid, brow, s });
 }
@@ -171,6 +203,21 @@ upper.rotation.z = Math.PI / 2;
 const lower = mesh(new THREE.CapsuleGeometry(0.0065, 0.026, 4, 10), lip, mouth, [0, -0.004, 0.002]);
 lower.rotation.z = Math.PI / 2;
 const chin = head.children[1];
+for (const m of [inner, teeth, upper, lower]) noInk.add(m);
+// Grauer Vollbart (bewegt sich mit dem Kiefer) und Schnurrbart
+const beard = new THREE.Group(); head.add(beard);
+mesh(new THREE.SphereGeometry(0.085, 24, 16), beardM, beard, [0, -0.115, 0.035], [1.0, 1.25, 0.82]);
+mesh(new THREE.SphereGeometry(0.06, 20, 12), beardM, beard, [0, -0.19, 0.05], [0.9, 1.1, 0.7]);
+for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.05, 20, 12), beardM, beard, [s * 0.068, -0.055, 0.035], [0.6, 1.2, 0.9]);
+for (const s of [-1, 1]) {
+  const m = mesh(new THREE.CapsuleGeometry(0.008, 0.026, 4, 10), beardM, head, [s * 0.015, -0.041, 0.111]);
+  m.rotation.z = Math.PI / 2 + s * 0.35;
+}
+
+// Umrisslinien an alle Teile hängen (außer Mund-Innenleben und Pupillen)
+const inked = [];
+root.traverse((o) => { if (o.isMesh && !noInk.has(o) && o.material !== iris && o.material !== dark) inked.push(o); });
+for (const o of inked) { const l = new THREE.Mesh(o.geometry, ink); l.castShadow = false; o.add(l); }
 
 /* ---------- Kamera: nah oder ganze Figur ---------- */
 const VIEWS = { near: { pos: [0, 1.64, 1.3], look: [0, 1.58, 0] }, full: { pos: [0, 1.15, 4.1], look: [0, 0.95, 0] } };
@@ -306,6 +353,7 @@ function frame() {
   lower.position.y = -0.004 - op * 0.02;
   teeth.visible = op > 0.25;
   chin.position.y = -0.065 - op * 0.012;
+  beard.position.y = -op * 0.014;
 
   // Arme: locker hängen, beim Sprechen kleine Gesten
   for (const a of arms) {
