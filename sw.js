@@ -1,5 +1,5 @@
 // App-Hülle speichern, damit die App auch ohne Internet startet.
-const SHELL = "tien-shell-v5";
+const SHELL = "tien-shell-v6";
 const FILES = ["./", "index.html", "app.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg"];
 
 self.addEventListener("install", (e) => {

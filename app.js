@@ -116,6 +116,7 @@ function errText(e){
     case "rate_limited": return "Gerade zu viele Anfragen. Bitte kurz warten und noch einmal tippen.";
     case "refused": return "Diesen Text kann Claude nicht übersetzen. Bitte anders formulieren.";
     case "server_key": return "Der Claude-Schlüssel auf dem Server fehlt oder ist ungültig. Sascha muss ihn bei Vercel prüfen.";
+    case "not_configured": return "Die Spracherkennung ist auf dem Server noch nicht eingerichtet.";
     case "too_long": return "Der Text ist zu lang. Bitte kürzer.";
     case "offline": return "Kein Internet. Passende Offline-Sätze · Không có mạng.";
     default: return "Verbindung unterbrochen. Bitte noch einmal tippen.";
@@ -205,26 +206,58 @@ function renderPhrases(){
   });
 }
 
+let serverStt=false;
+fetch("/api/transcribe").then(r=>r.json()).then(d=>{serverStt=!!d.configured}).catch(()=>{});
+
 function setupMic(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   $("mic").hidden=false; $("kbd-hint").hidden=true;
-  const tip=()=>{const n=$("note");n.className="note warn";n.hidden=false;
-    n.textContent=srcLang()==="vi"
-      ?"Mikrofon: unten links auf der Tastatur die Weltkugel antippen, bis Tiếng Việt erscheint, dann das Tastatur-Mikrofon. · Chạm quả địa cầu chọn bàn phím Tiếng Việt, rồi bấm micro."
-      :"Mikrofon: auf der Tastatur die Weltkugel antippen, bis Deutsch/English erscheint, dann das Tastatur-Mikrofon.";
-    $("src").focus()};
-  let base="";
-  $("mic").onclick=()=>{
-    if(!SR){tip();return}
+  const note=(t)=>{const n=$("note");n.className="note warn";n.hidden=!t;n.textContent=t||""};
+  const tip=()=>note(srcLang()==="vi"
+      ?"Mikrofon geht hier nicht. Bitte auf der Tastatur die Weltkugel antippen (Tiếng Việt) und das Tastatur-Mikrofon nutzen."
+      :"Mikrofon geht hier nicht. Bitte das Mikrofon der Tastatur nutzen.");
+  const setLive=on=>$("mic").classList.toggle("live",on);
+  let rec=null, chunks=[], stream=null;
+
+  async function startRecording(){
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const type=["audio/mp4","audio/webm"].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||"";
+    rec=new MediaRecorder(stream,type?{mimeType:type}:undefined); chunks=[];
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.onstop=async()=>{
+      stream.getTracks().forEach(t=>t.stop()); setLive(false);
+      const blob=new Blob(chunks,{type:rec.mimeType||"audio/mp4"}); rec=null;
+      if(blob.size<1500){note("Nichts gehört. Bitte den Knopf antippen, sprechen und dann noch einmal tippen.");return}
+      const o=$("out"); o.className="out"; o.innerHTML=DOTS; note("");
+      try{
+        const r=await fetch("/api/transcribe?lang="+srcLang(),{method:"POST",headers:{"Content-Type":blob.type,"x-app-code":appCode},body:blob});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok) throw {code:d.error||"upstream"};
+        if(!d.text){clearOut();note("Nichts verstanden. Bitte noch einmal.");return}
+        const base=$("src").value.trim(); $("src").value=(base?base+" ":"")+d.text; $("go").click();
+      }catch(e){clearOut();note(errText(e))}
+    };
+    rec.start(); setLive(true);
+    setTimeout(()=>{if(rec&&rec.state==="recording")rec.stop()},120000);
+  }
+
+  function startSR(){
+    let base=$("src").value?$("src").value+" ":"";
+    recog=new SR(); recog.lang=SPEECH[srcLang()]; recog.interimResults=true; recog.continuous=false;
+    recog.onresult=e=>{let t="";for(const r of e.results)t+=r[0].transcript;$("src").value=(base+t).trimStart()};
+    recog.onend=()=>{recog=null;setLive(false);if($("src").value.trim())$("go").click()};
+    recog.onerror=()=>{recog=null;setLive(false);tip()};
+    setLive(true); recog.start();
+  }
+
+  $("mic").onclick=async()=>{
+    if(rec){rec.stop();return}
     if(recog){recog.stop();return}
-    try{
-      recog=new SR(); recog.lang=SPEECH[srcLang()]; recog.interimResults=true; recog.continuous=false;
-      base=$("src").value?$("src").value+" ":"";
-      recog.onresult=e=>{let t="";for(const r of e.results)t+=r[0].transcript;$("src").value=(base+t).trimStart()};
-      recog.onend=()=>{recog=null;$("mic").classList.remove("live");if($("src").value.trim())$("go").click()};
-      recog.onerror=e=>{recog=null;$("mic").classList.remove("live");tip()};
-      $("mic").classList.add("live"); recog.start();
-    }catch(e){recog=null;$("mic").classList.remove("live");tip()}
+    if(serverStt&&appCode&&navigator.mediaDevices&&window.MediaRecorder){
+      try{await startRecording();return}catch(e){setLive(false);note("Bitte den Zugriff aufs Mikrofon erlauben (Einstellungen → Safari → Mikrofon).");return}
+    }
+    if(SR){try{startSR();return}catch(e){recog=null;setLive(false)}}
+    tip();
   };
 }
 

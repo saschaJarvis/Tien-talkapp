@@ -12,3 +12,4 @@ offline nutzt die App ein Sprachpaket (`packs/vi-de-en-v1.json`, 180 Sätze, 120
 ## Einstellungen auf Vercel (Umgebungsvariablen)
 - `ANTHROPIC_API_KEY`: der Claude-Schlüssel (aus console.anthropic.com, mit monatlichem Ausgabenlimit)
 - `APP_CODE`: ein frei gewähltes Passwort; Tien gibt es einmal in der App ein
+- `ELEVENLABS_API_KEY` (optional): Spracherkennung über ElevenLabs; ohne ihn nutzt die App die iPhone-Erkennung
