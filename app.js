@@ -1077,7 +1077,8 @@ function gTrain(box,g){
 }
 $("tab-grammar").addEventListener("click",()=>{gOpen=null;renderGrammar()});
 // ---------- 8. Reiter: Schreiben (Handschrift mit Finger oder Stift) ----------
-let wLang=store.get("tien.wlang","de"), wKind=store.get("tien.wkind","w"), wTask=null, wStrokes=[], wStreak=0;
+let wLang=store.get("tien.wlang","de"), wKind=store.get("tien.wkind","w"), wTask=null, wStrokes=[], wStreak=0, wGhost="";
+const W_HAND='"Bradley Hand","Noteworthy","Segoe Print","Comic Sans MS",cursive';
 function wVocab(){const keep=lMode;lMode=wLang;const L=vocabList();lMode=keep;return L}
 function wPool(){const L=wVocab();
   return wKind==="s"?L.filter(x=>x.ex&&x.exm).map(x=>({t:x.ex,p:x.exp||"",m:x.exm,eg:[[x.w,x.p||"",x.m]]})):L.map(x=>({t:x.w,p:x.p||"",m:x.m,eg:x.ex?[[x.ex,x.exp||"",x.exm||""]]:[]}))}
@@ -1087,7 +1088,7 @@ function wNext(){if(wKind==="f"){const K=Object.keys(SCEN).filter(k=>!wTask||k!=
   const P=wPool();if(!P.length){wTask=null;return}let n;do{n=P[Math.floor(Math.random()*P.length)]}while(P.length>1&&wTask&&n.t===wTask.t);wTask=n}
 const wBare=t=>String(t).replace(/^\s*(der|die|das|the|a|an|to)\s+/i,"");
 function renderWrite(){
-  const box=$("w-box"); box.replaceChildren(); const vi=wLang==="vi";
+  const box=$("w-box"); box.replaceChildren(); const vi=wLang==="vi"; wGhost="";
   const h=document.createElement("h2");h.className="gtitle";h.textContent=vi?"Schreiben":"Viết · Schreiben";box.append(h);
   const lg=document.createElement("div");lg.className="vlang";
   [["de","🇩🇪 Đức · Deutsch"],["en","🇬🇧 Anh · Englisch"],["vi","🇻🇳 Sascha"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(wLang===k?" on":"");b.textContent=l;b.onclick=()=>{wLang=k;store.set("tien.wlang",k);wTask=null;renderWrite()};lg.append(b)});
@@ -1103,8 +1104,9 @@ function renderWrite(){
   c.querySelector('[data-a="hint"]').onclick=()=>{const e=c.querySelector(".whint");e.hidden=false;e.textContent=wTask.t.split(/\s+/).map(w=>w[0]+"·".repeat(Math.max(0,w.length-1))).join("  ")+(wTask.p?"   🗣 "+wTask.p:"")};
   const egb=c.querySelector('[data-a="eg"]');
   if(egb) egb.onclick=()=>{const e=c.querySelector(".weg");e.hidden=!e.hidden;if(e.hidden)return;e.replaceChildren();
-    wTask.eg.forEach(([s0,p0,m0])=>{const r=document.createElement("div");r.className="gex";r.innerHTML=`<div><b></b><i></i><span></span></div><button aria-label="Vorlesen">🔊</button>`;
-      r.querySelector("b").textContent=s0;r.querySelector("i").textContent=p0?"🗣 "+p0:"";r.querySelector("span").textContent=m0;r.querySelector("button").onclick=()=>speakQueue([{t:s0,lang:wLang}]);e.append(r)})};
+    wTask.eg.forEach(([s0,p0,m0])=>{const r=document.createElement("div");r.className="gex";r.innerHTML=`<div><b></b><em class="hand"></em><i></i><span></span><button class="chip trace">✍️ ${vi?"Zum Nachschreiben aufs Blatt":"Tô theo trên giấy · Nachschreiben"}</button></div><button aria-label="Vorlesen">🔊</button>`;
+      r.querySelector("b").textContent=s0;r.querySelector(".hand").textContent=s0;
+      const tb=r.querySelector(".trace");tb.onclick=()=>{wGhost=wGhost===s0?"":s0;e.querySelectorAll(".trace").forEach(x=>x.classList.toggle("on",wGhost&&x===tb));wDraw($("w-canvas"))};r.querySelector("i").textContent=p0?"🗣 "+p0:"";r.querySelector("span").textContent=m0;r.querySelector('[aria-label="Vorlesen"]').onclick=()=>speakQueue([{t:s0,lang:wLang}]);e.append(r)})};
   const pad=document.createElement("div");pad.className="wpad";
   const cv=document.createElement("canvas");cv.id="w-canvas";pad.append(cv);
   const tools=document.createElement("div");tools.className="wtools";
@@ -1128,7 +1130,11 @@ function wDraw(cv,plain){
   const g=cv.getContext("2d"),d=cv._dpr||1,W=cv.width/d,H=cv.height/d;
   g.setTransform(d,0,0,d,0,0);g.fillStyle="#FBF4E6";g.fillRect(0,0,W,H);
   if(!plain){g.strokeStyle="rgba(194,57,45,.18)";g.lineWidth=1;for(let y=H/2+18;y<H;y+=56){g.beginPath();g.moveTo(14,y);g.lineTo(W-14,y);g.stroke()}
-    if(!wStrokes.length){g.fillStyle="rgba(60,40,30,.28)";g.font="italic 17px Georgia,serif";g.textAlign="center";g.fillText(wLang==="vi"?"Hier mit dem Finger schreiben ✍️":"Viết ở đây bằng ngón tay ✍️",W/2,H/2)}}
+    if(wGhost){g.fillStyle="rgba(60,40,30,.22)";g.textAlign="left";let fs=44;g.font=fs+"px "+W_HAND;
+      const lines=t=>{const out=[];let cur="";t.split(/\s+/).forEach(w=>{const n=cur?cur+" "+w:w;if(g.measureText(n).width>W-36&&cur){out.push(cur);cur=w}else cur=n});if(cur)out.push(cur);return out};
+      let L=lines(wGhost);while(L.length*fs*1.3>H-20&&fs>22){fs-=4;g.font=fs+"px "+W_HAND;L=lines(wGhost)}
+      L.forEach((l,i)=>g.fillText(l,18,H/2-(L.length-1)*fs*.65+i*fs*1.3+fs*.35))}
+    else if(!wStrokes.length){g.fillStyle="rgba(60,40,30,.28)";g.font="italic 17px Georgia,serif";g.textAlign="center";g.fillText(wLang==="vi"?"Hier mit dem Finger schreiben ✍️":"Viết ở đây bằng ngón tay ✍️",W/2,H/2)}}
   g.strokeStyle="#1F1612";g.lineCap="round";g.lineJoin="round";
   wStrokes.forEach(s=>{if(s.length===1){g.beginPath();g.arc(s[0][0],s[0][1],2.4,0,7);g.fillStyle="#1F1612";g.fill();return}
     for(let i=1;i<s.length;i++){g.lineWidth=3.2+(s[i][2]-.5)*2;g.beginPath();g.moveTo(s[i-1][0],s[i-1][1]);g.lineTo(s[i][0],s[i][1]);g.stroke()}});
