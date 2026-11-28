@@ -37,6 +37,9 @@ h1 small{display:block;font-family:var(--font);font-style:normal;font-size:.66re
 #say{position:absolute;left:16px;right:16px;bottom:12px;text-align:center;font-size:1.15rem;font-weight:500;line-height:1.35;
   text-shadow:0 2px 12px rgba(0,0,0,.8);pointer-events:none;min-height:1.4em}
 #cam{position:absolute;top:8px;right:16px;z-index:2}
+#scanbtn{position:absolute;top:8px;left:16px;z-index:2}
+#scanbtn[aria-pressed="true"]{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff}
+body.headonly #scanbtn{display:none}
 .chip{border:1px solid var(--line);background:rgba(22,15,13,.6);color:var(--egg);border-radius:999px;font:inherit;font-size:.82rem;font-weight:500;padding:8px 13px;cursor:pointer}
 .chip:active{background:rgba(217,166,70,.2)}
 .panel{background:var(--panel);border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
@@ -65,6 +68,7 @@ textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);bor
 </header>
 
 <div id="stage">
+  <button class="chip" id="scanbtn">Dein Scan</button>
   <button class="chip" id="cam">Ganze Figur</button>
   <div id="say"></div>
 </div>
@@ -88,7 +92,7 @@ textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);bor
   <p class="note">Das ist eine Platzhalter-Figur zum Ausprobieren. Hier kommt später Saschas echte MetaHuman-Figur hin, mit seiner eigenen Stimme. Figur mit dem Finger drehen.</p>
 </div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from "three";
 
@@ -273,6 +277,33 @@ document.querySelectorAll(".wardrobe .chip").forEach((b) => {
 });
 applyLook();
 
+/* ---------- Saschas echter Kopf-Scan (Test, noch ohne Mundbewegung) ---------- */
+const scanG = new THREE.Group(); scene.add(scanG); scanG.visible = false;
+let scanLoaded = false;
+async function showScan(on) {
+  document.getElementById("scanbtn").setAttribute("aria-pressed", String(on));
+  document.getElementById("scanbtn").textContent = on ? "Comic-Figur" : "Dein Scan";
+  root.visible = !on; scanG.visible = on;
+  if (on) { view = "near"; camPos.set(...VIEWS.near.pos); camLook.set(...VIEWS.near.look); document.getElementById("cam").hidden = true; }
+  else document.getElementById("cam").hidden = false;
+  if (!on || scanLoaded) return;
+  scanLoaded = true; sayEl.textContent = "Scan wird geladen …";
+  try {
+    const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+    const g = await new GLTFLoader().loadAsync("sascha-scan.glb");
+    const o = g.scene;
+    o.traverse((m) => { if (m.isMesh) { m.material.side = THREE.DoubleSide; m.material.metalness = 0; m.material.roughness = 0.8;
+      // eigenes, neutrales Licht aus der Fototextur, damit die Hautfarbe stimmt
+      m.material.emissive = new THREE.Color(0xffffff); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 0.55; } });
+    o.rotation.set(-0.2, Math.PI, 0); // Gesicht zeigt im Scan nach hinten und etwas nach unten
+    const box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    const k = 0.5 / size.y; o.scale.setScalar(k);
+    o.position.set(-c.x * k, 1.58 - c.y * k, -c.z * k);
+    scanG.add(o); sayEl.textContent = "";
+  } catch (e) { scanLoaded = false; sayEl.textContent = "Scan konnte nicht geladen werden."; }
+}
+document.getElementById("scanbtn").onclick = () => showScan(!scanG.visible);
+
 /* ---------- Kamera: nah oder ganze Figur ---------- */
 const VIEWS = { near: { pos: [0, 1.64, 1.3], look: [0, 1.58, 0] }, full: { pos: [0, 1.15, 4.1], look: [0, 0.95, 0] } };
 // Nur-Kopf-Modus für den Kreis in der Begrüßung: avatar.html?kopf=1
@@ -383,7 +414,7 @@ function frame() {
   // Drehen mit dem Finger, sonst langsam zurück nach vorne
   if (!drag) spinTarget *= 1 - Math.min(1, dt * 0.8);
   spin += (spinTarget - spin) * Math.min(1, dt * 8);
-  root.rotation.y = spin;
+  root.rotation.y = spin; scanG.rotation.y = spin;
 
   // Atmen und leichtes Wiegen
   body.position.y = Math.sin(t * 1.6) * 0.004;
