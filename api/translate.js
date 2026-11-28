@@ -11,10 +11,12 @@ export default async function handler(req, res) {
 
   // Zugangscode, damit Fremde den Vermittler nicht auf deine Kosten benutzen.
   if (!process.env.APP_CODE || req.headers["x-app-code"] !== process.env.APP_CODE) {
+    console.warn("translate: wrong_code", { codeSet: !!process.env.APP_CODE, codeSent: !!req.headers["x-app-code"] });
     return res.status(401).json({ error: "wrong_code" });
   }
 
   const { text, from, to } = req.body || {};
+  console.log("translate: request", { from, to, chars: typeof text === "string" ? text.length : -1 });
   if (typeof text !== "string" || !text.trim() || !LANGS[from] || !LANGS[to] || from === to) {
     return res.status(400).json({ error: "bad_request" });
   }
@@ -48,6 +50,7 @@ export default async function handler(req, res) {
     if (!translation) return res.status(502).json({ error: "empty" });
     return res.status(200).json({ translation });
   } catch (error) {
+    console.error("translate: upstream", error?.status, error?.name, error?.message);
     if (error instanceof Anthropic.RateLimitError) return res.status(429).json({ error: "rate_limited" });
     if (error instanceof Anthropic.AuthenticationError) return res.status(500).json({ error: "server_key" });
     if (error instanceof Anthropic.APIError) return res.status(502).json({ error: "upstream", status: error.status });
