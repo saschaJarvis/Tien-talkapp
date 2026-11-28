@@ -361,7 +361,7 @@ $("song-pick").onclick=()=>$("song-file").click();
 $("song-file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;await Song.save(f);$("song-pick").textContent="🎵 Bài hát đã lưu · Lied gespeichert";$("settings").hidden=true;showWelcome();BG.start()};
 $("w-again").onclick=()=>{$("settings").hidden=true;showWelcome()};
 if(!store.get("tien.welcomed",false)) setTimeout(()=>{const sp=document.getElementById("splash");if(!sp){showWelcome();return}
-  const t=setTimeout(showWelcome,9700); sp.addEventListener("transitionstart",()=>{if(sp.classList.contains("gone")){clearTimeout(t);setTimeout(showWelcome,300)}},{once:true})},0);
+  sp.addEventListener("splashdone",()=>setTimeout(showWelcome,300),{once:true})},0);
 
 
 // ---------- Sascha: Startseite mit Sprachsteuerung ----------
@@ -518,16 +518,19 @@ renderStreak();
   if(seen){sp.remove();return}
   const wantMusic=store.get("tien.music",true);
   const fadeOut=()=>{ if(!BG.on) return; let v=1; const t=setInterval(()=>{v-=.1; BG.duck(Math.max(v,0)); if(v<=0){clearInterval(t); BG.stop(); BG.duck(1)}},120) };
-  const go=()=>{sp.classList.add("gone");setTimeout(()=>sp.remove(),900);
+  let done=false;
+  const go=()=>{ if(done) return; done=true; sp.classList.add("gone"); sp.dispatchEvent(new Event("splashdone")); setTimeout(()=>sp.remove(),900);
     // Läuft danach die Begrüßung, spielt das Lied weiter; sonst leise ausblenden
-    if(store.get("tien.welcomed",false)) fadeOut()};
-  // iPhone spielt Ton erst nach einem Antippen: erst versuchen, sonst Hinweis zeigen
-  const hint=$("splash-tap");
-  if(wantMusic){ BG.start().then(()=>{ if(!BG.on&&hint) hint.hidden=false }) }
-  sp.onclick=e=>{ if(e.target.closest("#splash-skip")){go();return}
-    if(wantMusic&&!BG.on){BG.start(); if(hint) hint.hidden=true; return}
-    go() };
-  setTimeout(go,9600);
+    if(store.get("tien.welcomed",false)) fadeOut() };
+  // Wie ein Geschenk: erst ein Tippen öffnet den Start. Das iPhone erlaubt Musik nur nach einem Tippen.
+  let started=false;
+  sp.onclick=e=>{
+    if(e.target.closest("#splash-skip")){go();return}
+    if(started) return;
+    started=true; if(wantMusic) BG.start();
+    sp.classList.remove("gate"); $("splash-skip").hidden=false;
+    setTimeout(go,10000);
+  };
 })();
 
 let cat=PHRASES[0].c;

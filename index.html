@@ -152,6 +152,14 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .splash{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#3A1F19,var(--lacquer) 70%);transition:opacity .9s,visibility .9s}
 .splash::before{content:"";position:absolute;width:520px;height:520px;left:50%;top:50%;margin:-300px 0 0 -260px;background:url(icons/trongdong.svg) center/contain no-repeat;opacity:.1;animation:drumspin 60s linear infinite}
 .splash .inner{position:relative}
+.splash.gate .petal,.splash.gate .hello,.splash.gate .sub,.splash.gate .love,.splash.gate svg{animation-play-state:paused}
+.splash.gate .petal{transform:scale(.35)}
+.splash.gate svg{transform:scale(1.25);transition:transform .8s}
+.splash svg{transition:transform .8s}
+.gate-txt{display:none;margin-top:18px;font-family:var(--serif);font-style:italic;font-size:1.5rem;color:var(--egg);animation:breathe 2.2s ease-in-out infinite}
+.gate-txt small{display:block;font-family:var(--font);font-style:normal;font-size:.75rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-top:6px}
+.splash.gate .gate-txt{display:block}
+@keyframes breathe{0%,100%{opacity:.55;transform:scale(.98)}50%{opacity:1;transform:scale(1.02)}}
 .splash.gone{opacity:0;visibility:hidden}
 .splash .inner{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
 .splash svg{width:120px;height:120px;overflow:visible}
@@ -328,7 +336,7 @@ header{position:relative;z-index:1}
 </style>
 </head>
 <body>
-<div class="splash" id="splash">
+<div class="splash gate" id="splash">
   <div class="inner">
     <svg viewBox="0 0 48 48" aria-hidden="true">
       <circle cx="24" cy="24" r="23" fill="#221815" stroke="#D9A646" stroke-opacity=".5"/>
@@ -340,9 +348,9 @@ header{position:relative;z-index:1}
     <div class="hello">Xin chào Tien</div>
     <div class="sub">Phiên dịch · Übersetzer</div>
     <div class="love">Làm riêng cho em, với tình yêu · Mit Liebe nur für dich</div>
-    <button class="chip" id="splash-tap" hidden style="margin-top:14px;animation:rise 1s ease both">🎵 Chạm để nghe nhạc · Tippen für Musik</button>
+    <div class="gate-txt" id="gate-txt">Chạm vào để bắt đầu<small>Tippen zum Starten</small></div>
   </div>
-  <button class="chip" id="splash-skip" style="position:absolute;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));opacity:.7">Bỏ qua · Überspringen ›</button>
+  <button class="chip" id="splash-skip" hidden style="position:absolute;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));opacity:.7">Bỏ qua · Überspringen ›</button>
 </div>
 <div class="app" id="app">
   <div class="lanterns" aria-hidden="true"><span class="lantern"><svg viewBox="0 0 24 52"><line x1="12" y1="0" x2="12" y2="9" stroke="#D9A646" stroke-width="1"/><rect x="7" y="8" width="10" height="3" rx="1" fill="#D9A646"/><ellipse cx="12" cy="24" rx="11" ry="13" fill="#C2392D"/><path d="M12 11c-5 4-5 22 0 26M12 11c5 4 5 22 0 26M4 18c5 2 11 2 16 0M4 30c5-2 11-2 16 0" stroke="#F2A093" stroke-opacity=".55" stroke-width=".8" fill="none"/><ellipse cx="9" cy="20" rx="3" ry="5" fill="#fff" opacity=".15"/><rect x="7" y="36" width="10" height="3" rx="1" fill="#D9A646"/><path d="M12 39v4M10 43h4l-1 9h-2z" fill="#D9A646" stroke="#D9A646" stroke-width=".6"/></svg></span><span class="lantern"><svg viewBox="0 0 24 52"><line x1="12" y1="0" x2="12" y2="9" stroke="#D9A646" stroke-width="1"/><rect x="7" y="8" width="10" height="3" rx="1" fill="#D9A646"/><ellipse cx="12" cy="24" rx="11" ry="13" fill="#C2392D"/><path d="M12 11c-5 4-5 22 0 26M12 11c5 4 5 22 0 26M4 18c5 2 11 2 16 0M4 30c5-2 11-2 16 0" stroke="#F2A093" stroke-opacity=".55" stroke-width=".8" fill="none"/><ellipse cx="9" cy="20" rx="3" ry="5" fill="#fff" opacity=".15"/><rect x="7" y="36" width="10" height="3" rx="1" fill="#D9A646"/><path d="M12 39v4M10 43h4l-1 9h-2z" fill="#D9A646" stroke="#D9A646" stroke-width=".6"/></svg></span></div>
