@@ -393,6 +393,18 @@ header{position:relative;z-index:1}
 .vex span{color:var(--muted);font-size:.8rem}
 .vex.wait q{color:var(--muted)}
 .vex .exsay{position:absolute;top:4px;right:4px;border:0;background:none;font-size:.95rem;cursor:pointer}
+.gtiles{display:flex;flex-direction:column;gap:8px}
+.gtile{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:linear-gradient(180deg,var(--panel-2),var(--panel));color:var(--egg);font:inherit;text-align:left;cursor:pointer}
+.gtile .em{font-size:1.6rem}
+.gtile div{flex:1;display:flex;flex-direction:column;gap:2px}
+.gtile b{font-size:.98rem}.gtile small{color:var(--muted);font-size:.78rem}
+.gtile em{font-style:normal;font-weight:700;font-size:.85rem}
+.gexp{border:1px dashed rgba(217,166,70,.6);background:rgba(217,166,70,.08);border-radius:16px;padding:12px 14px;line-height:1.5}
+.gex{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(22,15,13,.45)}
+.gex div{flex:1;display:flex;flex-direction:column;gap:1px}
+.gex b{color:#F3D58E;font-size:1.02rem}.gex i{color:#E9C98A;font-size:.85rem}.gex span{color:var(--muted);font-size:.85rem}
+.gex button{border:1px solid var(--line);background:rgba(22,15,13,.5);color:var(--egg);border-radius:50%;width:34px;height:34px;cursor:pointer;flex:none}
+.gtitle{font-family:var(--serif);font-style:italic;font-size:1.25rem;margin:0}
 .calleg{display:flex;gap:10px;flex-wrap:wrap;font-size:.7rem;color:var(--muted)}
 .calleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .sheet .card{max-height:92vh;overflow:auto}
@@ -410,7 +422,8 @@ header{position:relative;z-index:1}
 .lcomp input{flex:1;min-width:0}
 .lcomp .micdot{width:52px;height:52px;border:0;flex:none;cursor:pointer}
 .lcomp .micdot svg{width:24px;height:24px}
-.tabbar button{font-size:.6rem;white-space:nowrap;overflow:hidden}
+.tabbar button{font-size:.54rem;white-space:nowrap;overflow:hidden;padding-left:0;padding-right:0;border-radius:16px}
+.tabbar nav{gap:0;padding:5px 4px}
 
 .ring{position:relative;display:grid;place-items:center;flex:none}
 .ring svg{position:absolute;inset:0;width:100%;height:100%}
@@ -422,10 +435,10 @@ header{position:relative;z-index:1}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;
   padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
   background:linear-gradient(180deg,rgba(22,15,13,0),rgba(22,15,13,.92) 35%)}
-.tabbar nav{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;width:100%;max-width:520px;background:rgba(44,32,28,.92);border:1px solid var(--line);border-radius:26px;padding:6px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tabbar nav{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;width:100%;max-width:520px;background:rgba(44,32,28,.92);border:1px solid var(--line);border-radius:26px;padding:6px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .tabbar button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:.7rem;font-weight:600;padding:8px 2px 7px;border-radius:20px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.15}
 .tabbar button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.tabbar button span{font-weight:500;font-size:.56rem;opacity:.8}
+.tabbar button span{font-weight:500;font-size:.5rem;opacity:.8}
 .tabbar button[aria-selected="true"]{color:var(--egg);background:linear-gradient(180deg,rgba(194,57,45,.55),rgba(194,57,45,.25))}
 .tabbar button[aria-selected="true"] svg{color:var(--gold)}
 
@@ -609,6 +622,11 @@ header{position:relative;z-index:1}
     </div>
   </section>
   <!-- Foto -->
+  <!-- Grammatik -->
+  <section id="view-grammar" class="view" hidden>
+    <div id="g-box" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+
   <section id="view-photo" class="view" hidden>
     <div style="display:flex;flex-direction:column;gap:14px">
       <div>
@@ -648,13 +666,15 @@ header{position:relative;z-index:1}
     <button role="tab" id="tab-translate" aria-selected="false" data-view="translate">
       <svg viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c0 4 3 7 6 8M11 5c0 4-3 7-7 9"/><path d="M13 21l4-10 4 10M14.5 17.5h5"/></svg>Dịch<span>Übersetzen</span></button>
     <button role="tab" id="tab-convo" aria-selected="false" data-view="convo">
-      <svg viewBox="0 0 24 24"><path d="M4 5h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2h-6v-2"/></svg>Trò chuyện<span>Gespräch</span></button>
+      <svg viewBox="0 0 24 24"><path d="M4 5h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2h-6v-2"/></svg>Chat<span>Gespräch</span></button>
     <button role="tab" id="tab-phrases" aria-selected="false" data-view="phrases">
       <svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>Câu mẫu<span>Sätze</span></button>
     <button role="tab" id="tab-photo" aria-selected="false" data-view="photo">
       <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Ảnh<span>Foto</span></button>
       <button role="tab" id="tab-vocab" aria-selected="false" data-view="vocab">
       <svg viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/><path d="M9 8h5"/></svg>Từ vựng<span>Vokabeln</span></button>
+    <button role="tab" id="tab-grammar" aria-selected="false" data-view="grammar">
+      <svg viewBox="0 0 24 24"><path d="M4 19h4l8-14h-4z"/><path d="M14 13h6M17 10v6"/></svg>Ngữ pháp<span>Grammatik</span></button>
   </nav>
 </div>
 
@@ -704,12 +724,13 @@ header{position:relative;z-index:1}
     <button class="chip" id="song-pick" style="align-self:flex-start">🎵 Bài hát chào mừng · Begrüßungslied wählen</button>
     <input type="file" id="song-file" accept="audio/*,.m4a,.mp3" hidden>
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
-    <p class="note" style="margin:0">Phiên bản · Version 53 (Beispiele fest)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 54 (Grammatik)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
 <script src="vocab-base.js"></script>
 <script src="vocab-ex.js"></script>
+<script src="grammar.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

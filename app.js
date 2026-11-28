@@ -1018,7 +1018,64 @@ function openVocab(lang){
   pickTab="vocab"; renderAvg(); showPick(true); window.scrollTo(0,0);
 }
 $("tab-vocab").addEventListener("click",()=>openVocab());
-const savedView=store.get("tien.view","home")==="learn"?"home":store.get("tien.view","home");
+
+// ---------- 7. Reiter: Grammatik ----------
+let gLang=store.get("tien.glang","de"), gOpen=null;
+const gBest=id=>store.get("tien.gram."+gLang+"."+id,null);
+function renderGrammar(){
+  const box=$("g-box"); box.replaceChildren(); if(typeof GRAMMAR==="undefined") return;
+  const L=GRAMMAR[gLang]||[];
+  if(gOpen){const g=L.find(x=>x.id===gOpen); if(g){gLesson(box,g);return}}
+  const h=document.createElement("h2");h.className="gtitle";h.textContent=gLang==="vi"?"Grammatik":"Ngữ pháp · Grammatik";box.append(h);
+  const lg=document.createElement("div"); lg.className="vlang";
+  [["de","🇩🇪 Đức · Deutsch"],["en","🇬🇧 Anh · Englisch"],["vi","🇻🇳 Sascha"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(gLang===k?" on":"");b.textContent=l;b.onclick=()=>{gLang=k;store.set("tien.glang",k);gOpen=null;renderGrammar()};lg.append(b)});
+  box.append(lg);
+  const t=document.createElement("div");t.className="gtiles";
+  L.forEach(g=>{const b=document.createElement("button");b.className="gtile";const best=gBest(g.id),col=best==null?"":best>=85?"#6FD39B":best>=60?"#D9A646":"#E2675A";
+    b.innerHTML=`<span class="em">${g.em}</span><div><b></b><small></small></div><em style="color:${col}">${best==null?"":(best>=85?"✓ ":"")+best+"%"}</em>`;
+    b.querySelector("b").textContent=g.t; b.querySelector("small").textContent=g.d; b.onclick=()=>{gOpen=g.id;renderGrammar();window.scrollTo(0,0)}; t.append(b)});
+  box.append(t);
+}
+function gLesson(box,g){
+  const back=document.createElement("button");back.className="chip";back.style.alignSelf="flex-start";back.textContent=gLang==="vi"?"‹ Alle Themen":"‹ Ngữ pháp · Grammatik";back.onclick=()=>{gOpen=null;renderGrammar()};
+  const h=document.createElement("h2");h.className="gtitle";h.textContent=g.em+" "+g.t;
+  const x=document.createElement("div");x.className="gexp";x.textContent=g.x;
+  box.append(back,h,x);
+  g.ex.forEach(([s,p,m])=>{const r=document.createElement("div");r.className="gex";r.innerHTML=`<div><b></b><i></i><span></span></div><button aria-label="Vorlesen">🔊</button>`;
+    r.querySelector("b").textContent=s;r.querySelector("i").textContent="🗣 "+p;r.querySelector("span").textContent=m;r.querySelector("button").onclick=()=>speakQueue([{t:s,lang:gLang}]);box.append(r)});
+  const go=document.createElement("button");go.className="cta";go.textContent=gLang==="vi"?"🎯 Üben":"🎯 Luyện tập · Üben";go.onclick=()=>gTrain(box,g);box.append(go);
+}
+function gTrain(box,g){
+  let i=0; const res=[];
+  const draw=(r)=>{
+    box.replaceChildren();
+    const back=document.createElement("button");back.className="chip";back.style.alignSelf="flex-start";back.textContent="‹ "+g.t;back.onclick=()=>renderGrammar();
+    const [q,a]=g.q[i];
+    const c=document.createElement("div");c.className="vcard";
+    c.innerHTML=`<small>${gLang==="vi"?"Aufgabe":"Bài"} ${i+1}/${g.q.length}</small><b class="vm"></b><div class="vres"></div>`;
+    c.querySelector(".vm").textContent=q;
+    if(r){const rb=c.querySelector(".vres");rb.append(ring(r.p,64));const t=document.createElement("div");t.className="vsol";
+      t.innerHTML=`<span>${r.p>=85?(gLang==="vi"?"Richtig! 🌸":"Đúng rồi! 🌸"):(gLang==="vi"?"Nochmal – ab 85 % weiter":"Thử lại nhé ❤ · ab 85 % weiter")}</span><b></b>`;t.querySelector("b").textContent=a;rb.append(t)}
+    const row=document.createElement("div");row.className="lcomp";
+    row.innerHTML=`<button class="micdot" aria-label="Sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" autocomplete="off" placeholder="${gLang==="vi"?"Antwort…":"Trả lời… · Antwort…"}"><button class="cta" style="padding:10px 16px">➤</button>`;
+    const [mic,inp,send]=row.children;
+    const check=()=>{const v=inp.value.trim();if(!v){inp.focus();return}
+      const p=matchPct(v,a); saveScore(gLang,p); if(gLang!=="vi") markDay();
+      speakQueue([{t:a,lang:gLang}]);
+      if(p>=85){res.push(p);draw({p});setTimeout(()=>{i++;if(i<g.q.length)draw();else done()},1600)} else draw({p})};
+    send.onclick=check; inp.onkeydown=e=>{if(e.key==="Enter")check()};
+    mic.onclick=()=>listen(gLang,mic,inp,check,()=>{},v=>v!=null&&matchPct(v,a)>=85,{target:a,silence:2200});
+    box.append(back,c,row);
+  };
+  const done=()=>{const avg=Math.round(res.reduce((x,y)=>x+y,0)/res.length);const k="tien.gram."+gLang+"."+g.id;store.set(k,Math.max(avg,store.get(k,0)));
+    box.replaceChildren();const c=document.createElement("div");c.className="vcard";
+    c.innerHTML=`<small>${gLang==="vi"?"Geschafft!":"Hoàn thành! · Geschafft!"}</small><b class="vm">🎉 ${g.t}</b>`;c.append(ring(avg,80));
+    const b=document.createElement("button");b.className="cta";b.textContent=gLang==="vi"?"Zurück zu den Themen":"Quay lại · Zurück";b.onclick=()=>{gOpen=null;renderGrammar()};
+    box.append(c,b)};
+  draw();
+}
+$("tab-grammar").addEventListener("click",()=>{gOpen=null;renderGrammar()});
+const savedView=["learn","vocab"].includes(store.get("tien.view","home"))?"home":store.get("tien.view","home");
 const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
 renderPair(); renderChat(); setStatus(); setupMic(); loadPackFromCache();
 if(!appCode) $("settings").hidden=false;
