@@ -407,6 +407,7 @@ const dkey=d=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
 let calM=new Date(), calSel=today();
 function calData(){
   const days={}; store.get("tien.days",[]).forEach(k=>{days[k]=days[k]||{s:[]}});
+  Object.entries(store.get("tien.time",{})).forEach(([k,v])=>{if(v>=30)days[k]=days[k]||{s:[]}});
   const sc=store.get("tien.scores",{}); ["de","en"].forEach(m=>(sc[m]||[]).forEach(x=>{const k=dkey(new Date(x.ts));(days[k]=days[k]||{s:[]}).s.push(x.p)}));
   return days;
 }
@@ -436,10 +437,21 @@ function renderCal(){
   let lern="Chưa học · Nicht gelernt";
   if(info){ if(info.s.length){const a=Math.round(info.s.reduce((x,z)=>x+z,0)/info.s.length); lern=`Đã học ✓ · Điểm TB ${a}% (${info.s.length} câu) · Gelernt, Schnitt ${a}%`} else lern="Đã học ✓ · Gelernt 🔥" }
   h.textContent=datum+" — "+lern; box.append(h);
+  const tm=store.get("tien.time",{}), sumOf=f=>Object.keys(tm).filter(f).reduce((a,k)=>a+tm[k],0);
+  const mPre=y+"-"+(m+1)+"-", tt=document.createElement("div"); tt.className="timebox";
+  tt.innerHTML=`<div><small>⏱ Hôm đó · Dieser Tag</small><b>${hms(tm[calSel])}</b></div><div><small>Tháng này · Monat</small><b>${hms(sumOf(k=>k.startsWith(mPre)))}</b></div><div><small>Tổng cộng · Gesamt</small><b>${hms(sumOf(()=>true))}</b></div>`;
+  box.append(tt);
   (ev[calSel]||[]).forEach((t,i)=>{const r=document.createElement("div");r.className="evr";const s=document.createElement("span");s.textContent="📌 "+t;const x=document.createElement("button");x.textContent="✕";x.setAttribute("aria-label","Löschen");
     x.onclick=()=>{const e=store.get("tien.cal",{});e[calSel].splice(i,1);if(!e[calSel].length)delete e[calSel];store.set("tien.cal",e);renderCal()};r.append(s,x);box.append(r)});
 }
-function openCal(){calM=new Date();calSel=today();renderCal();$("cal").hidden=false}
+// Lernzeit messen: jede Sekunde, in der Tien sichtbar im Lernen ist (nicht Saschas Vietnamesisch)
+let tBuf=0;
+function flushTime(){if(!tBuf)return;const t=store.get("tien.time",{});t[today()]=(t[today()]||0)+tBuf;tBuf=0;store.set("tien.time",t)}
+setInterval(()=>{const v=$("view-learn");if(v&&!v.hidden&&lMode!=="vi"&&document.visibilityState==="visible"){tBuf++;if(tBuf>=10)flushTime()}},1000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")flushTime()});
+addEventListener("pagehide",flushTime);
+function hms(sec){sec=Math.round(sec||0);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;return `${h} h ${m} min ${x} s`}
+function openCal(){flushTime();calM=new Date();calSel=today();renderCal();$("cal").hidden=false}
 $("cal-prev").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderCal()};
 $("cal-next").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal()};
 $("cal-close").onclick=()=>{$("cal").hidden=true};
