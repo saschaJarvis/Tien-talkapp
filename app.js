@@ -306,6 +306,7 @@ const Music=(()=>{
       on=true; d=drone(); step(); },
     stop(){ on=false; clearTimeout(timer); if(d){try{d.stop()}catch(e){} d=null} },
     duck(x){ duck=x; if(master) master.gain.setTargetAtTime(.55*x,ctx.currentTime,.3) },
+    get running(){return !!ctx&&ctx.state==="running"},
     get on(){return on}
   };
 })();
@@ -331,7 +332,7 @@ const Song=(()=>{
   };
 })();
 
-const BG={async start(){ if(await Song.start()) {setMusicBtn();return} Music.start(); setMusicBtn() },
+const BG={async start(){ if(await Song.start()) {setMusicBtn();return} Music.start(); await new Promise(r=>setTimeout(r,150)); if(!Music.running) Music.stop(); setMusicBtn() },
   stop(){Song.stop();Music.stop();setMusicBtn()}, duck(x){Song.duck(x);Music.duck(x)}, get on(){return Song.on||Music.on}};
 function setMusicBtn(){$("w-music").setAttribute("aria-pressed",BG.on)}
 $("w-music").onclick=e=>{e.stopPropagation(); if(BG.on){BG.stop();store.set("tien.music",false)}else{BG.start();store.set("tien.music",true)} setMusicBtn()};
@@ -360,7 +361,7 @@ $("song-pick").onclick=()=>$("song-file").click();
 $("song-file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;await Song.save(f);$("song-pick").textContent="🎵 Bài hát đã lưu · Lied gespeichert";$("settings").hidden=true;showWelcome();BG.start()};
 $("w-again").onclick=()=>{$("settings").hidden=true;showWelcome()};
 if(!store.get("tien.welcomed",false)) setTimeout(()=>{const sp=document.getElementById("splash");if(!sp){showWelcome();return}
-  const t=setTimeout(showWelcome,9700); sp.addEventListener("click",()=>{clearTimeout(t);setTimeout(showWelcome,300)},{once:true})},0);
+  const t=setTimeout(showWelcome,9700); sp.addEventListener("transitionstart",()=>{if(sp.classList.contains("gone")){clearTimeout(t);setTimeout(showWelcome,300)}},{once:true})},0);
 
 
 // ---------- Sascha: Startseite mit Sprachsteuerung ----------
@@ -515,8 +516,18 @@ renderStreak();
   const sp=$("splash"); if(!sp) return;
   let seen=false; try{seen=sessionStorage.getItem("tien.splash")==="1";sessionStorage.setItem("tien.splash","1")}catch(e){}
   if(seen){sp.remove();return}
-  const go=()=>{sp.classList.add("gone");setTimeout(()=>sp.remove(),900)};
-  sp.onclick=go; setTimeout(go,9600);
+  const wantMusic=store.get("tien.music",true);
+  const fadeOut=()=>{ if(!BG.on) return; let v=1; const t=setInterval(()=>{v-=.1; BG.duck(Math.max(v,0)); if(v<=0){clearInterval(t); BG.stop(); BG.duck(1)}},120) };
+  const go=()=>{sp.classList.add("gone");setTimeout(()=>sp.remove(),900);
+    // Läuft danach die Begrüßung, spielt das Lied weiter; sonst leise ausblenden
+    if(store.get("tien.welcomed",false)) fadeOut()};
+  // iPhone spielt Ton erst nach einem Antippen: erst versuchen, sonst Hinweis zeigen
+  const hint=$("splash-tap");
+  if(wantMusic){ BG.start().then(()=>{ if(!BG.on&&hint) hint.hidden=false }) }
+  sp.onclick=e=>{ if(e.target.closest("#splash-skip")){go();return}
+    if(wantMusic&&!BG.on){BG.start(); if(hint) hint.hidden=true; return}
+    go() };
+  setTimeout(go,9600);
 })();
 
 let cat=PHRASES[0].c;
