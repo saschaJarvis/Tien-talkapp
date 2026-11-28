@@ -217,6 +217,7 @@ body::after{content:"";position:fixed;z-index:-1;pointer-events:none;width:300px
 header{position:relative;z-index:1}
 .card::after{content:"";position:absolute;inset:5px;border-radius:19px;border:1px solid rgba(217,166,70,.13);pointer-events:none}
 .section-title{display:flex;align-items:center;gap:10px}
+#l-title::before{display:none}
 .section-title::before{content:"";width:18px;height:18px;flex:none;background:url(icons/lotus-line.svg) center/contain no-repeat}
 .orn{display:flex;align-items:center;gap:10px;color:var(--gold);opacity:.55;margin:2px 0 -4px}
 .orn::before,.orn::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
@@ -275,6 +276,14 @@ header{position:relative;z-index:1}
 .lcomp .micdot{width:52px;height:52px;border:0;flex:none;cursor:pointer}
 .lcomp .micdot svg{width:24px;height:24px}
 .tabbar button{font-size:.64rem}
+
+.ring{position:relative;display:grid;place-items:center;flex:none}
+.ring svg{position:absolute;inset:0;width:100%;height:100%}
+.ring .arc{transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)}
+.ring b{font-size:.92rem;font-weight:700;line-height:1;position:relative}
+.ring small{position:absolute;top:4px;font-size:.55rem;color:var(--muted)}
+.score-row{display:flex;align-items:center;gap:12px;margin:4px 0 6px}
+.score-row .praise{font-weight:600;color:var(--egg)}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;
   padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
   background:linear-gradient(180deg,rgba(22,15,13,0),rgba(22,15,13,.92) 35%)}
@@ -359,8 +368,8 @@ header{position:relative;z-index:1}
       <button class="micdot" id="h-mic" aria-label="Mit Sascha sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <div class="hint2">Nhấn và nói với anh · Antippen und mit mir sprechen</div>
       <div class="quick">
-        <button data-go="learn-de"><span class="em">🇩🇪</span>Tiếng Đức<small>Deutsch lernen</small></button>
-        <button data-go="learn-en"><span class="em">🇬🇧</span>Tiếng Anh<small>Englisch lernen</small></button>
+        <button data-go="learn-de"><span class="em">👨‍🏫🇩🇪</span>Học tiếng Đức<small>Deutsch lernen</small></button>
+        <button data-go="learn-en"><span class="em">👨‍🏫🇬🇧</span>Học tiếng Anh<small>Englisch lernen</small></button>
         <button data-go="photo"><span class="em">📷</span>Chụp ảnh<small>Foto</small></button>
         <button data-go="translate"><span class="em">🔁</span>Dịch<small>Übersetzen</small></button>
         <button data-go="convo"><span class="em">💬</span>Trò chuyện<small>Gespräch</small></button>
@@ -373,8 +382,8 @@ header{position:relative;z-index:1}
   <!-- Lernen -->
   <section id="view-learn" class="view" hidden>
     <div style="display:flex;flex-direction:column;gap:12px">
-      <div class="learn-head"><span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><div style="flex:1;min-width:0"><h2 class="section-title" style="font-size:1.1rem" id="l-title">Học tiếng Đức</h2><div class="note" style="margin:0" id="l-sub">Deutsch lernen mit Sascha</div></div>
-        <button class="chip" id="l-new">Bài mới · Neu</button></div>
+      <div class="learn-head"><span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><div style="flex:1;min-width:0"><h2 class="section-title" style="font-size:1.05rem" id="l-title">👨‍🏫 Thầy Sascha</h2><div class="note" style="margin:0" id="l-sub">Tiếng Đức · Deutsch</div></div>
+        <div id="l-avg"></div><button class="chip" id="l-new">Bài mới</button></div>
       <div class="lchat" id="lchat"></div>
       <div class="lcomp"><button class="micdot" id="l-mic" aria-label="Antworten"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" id="l-in" placeholder="Trả lời… · Antworten…" autocomplete="off"><button class="cta" id="l-send" style="padding:10px 16px">➤</button></div>
     </div>

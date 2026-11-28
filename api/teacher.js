@@ -27,7 +27,7 @@ export default async function handler(req, res) {
     `Write every line with a language tag at the start: "VI: " for Vietnamese, "DE: " for German, "EN: " for English. Never mix languages in one line. No markdown, no emojis except at most one.`;
   const system = MODES[mode]
     ? `${who}\nYou are her ${MODES[mode]} teacher in a short daily spoken lesson. Assume she is a beginner unless her answers show more. ` +
-      `Each turn: if she answered, react in one short VI line (praise, or a gentle correction showing the right ${MODES[mode]} sentence), ` +
+      `Whenever her message answers your previous task, start your reply with a line "SCORE: N" where N is 0-100 for how correct and natural her answer was (spelling, grammar, word choice; be fair but encouraging, small typos cost little). No SCORE line when she did not answer a task. Each turn: if she answered, react in one short, loving VI line (praise, or a gentle correction showing the right ${MODES[mode]} sentence), ` +
       `then give ONE new small task: a short, useful everyday ${MODES[mode]} sentence on its own tagged line, plus one VI line telling her what to do ` +
       `(repeat it, answer a question, or translate a short Vietnamese sentence). Build up slowly around one everyday topic per lesson ` +
       `(greetings, shopping, doctor, restaurant, family, directions, work). If she writes in Vietnamese with a question about the language, answer it simply in VI.`

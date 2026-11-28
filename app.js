@@ -446,16 +446,36 @@ async function teacherCall(mode,history){
   const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"}; return d.text;
 }
 function parseTagged(text){
-  const out=[]; text.split(/\n+/).forEach(l=>{const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
+  const out=[]; text.split(/\n+/).forEach(l=>{if(/^\s*SCORE\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
     if(m&&m[2].trim())out.push({lang:m[1].toLowerCase(),t:m[2].trim()}); else if(l.trim())out.push({lang:"vi",t:l.trim()})});
   return out;
+}
+
+function scoreOf(text){const m=String(text||"").match(/^\s*SCORE\s*:\s*(\d{1,3})/im);return m?Math.max(0,Math.min(100,+m[1])):null}
+function ring(p,size=58,label=""){
+  const r=(size-8)/2, c=2*Math.PI*r, col=p>=85?"#6FD39B":p>=60?"#D9A646":"#E2675A";
+  const d=document.createElement("div"); d.className="ring"; d.style.width=d.style.height=size+"px";
+  d.innerHTML=`<svg viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="rgba(244,234,218,.12)" stroke-width="5"/>`+
+    `<circle class="arc" cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c}" transform="rotate(-90 ${size/2} ${size/2})"/></svg>`+
+    `<b>${p}%</b>${label?`<small>${label}</small>`:""}`;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{d.querySelector(".arc").style.strokeDashoffset=c*(1-p/100)}));
+  return d;
+}
+function praise(p){return p>=95?"Tuyệt vời! 🌸":p>=85?"Giỏi lắm em! 💛":p>=70?"Tốt lắm, cố lên! 😊":p>=50?"Gần đúng rồi em!":"Không sao, mình thử lại nhé ❤"}
+function saveScore(mode,p){const all=store.get("tien.scores",{});(all[mode]=all[mode]||[]).push({p,ts:Date.now()});all[mode]=all[mode].slice(-200);store.set("tien.scores",all);renderAvg()}
+function renderAvg(){
+  const box=$("l-avg"); if(!box) return; box.replaceChildren();
+  const arr=(store.get("tien.scores",{})[lMode]||[]).slice(-20); if(!arr.length) return;
+  box.append(ring(Math.round(arr.reduce((a,b)=>a+b.p,0)/arr.length),50));box.title="Durchschnitt · Trung bình";
 }
 let lMode="de", lHist=[];
 function lBubble(m){
   const d=document.createElement("div"); d.className="bub "+(m.role==="assistant"?"teach":"tien");
-  const who=document.createElement("div");who.className="who";who.textContent=m.role==="assistant"?"Sascha":"Tien";d.append(who);
+  const who=document.createElement("div");who.className="who";who.textContent=m.role==="assistant"?"👨‍🏫 Thầy Sascha":"Tien";d.append(who);
   if(m.text==null){const x=document.createElement("div");x.innerHTML=DOTS;d.append(x);return d}
   const parts=m.role==="assistant"?parseTagged(m.text):[{lang:"vi",t:m.text}];
+  const sc=m.role==="assistant"?scoreOf(m.text):null;
+  if(sc!=null){const row=document.createElement("div");row.className="score-row";row.append(ring(sc));const t=document.createElement("span");t.className="praise";t.textContent=praise(sc);row.append(t);d.append(row)}
   parts.forEach(p=>{const s=document.createElement("span");s.className="ln"+(p.lang!=="vi"&&m.role==="assistant"?" t":"");s.textContent=p.t;d.append(s)});
   if(m.role==="assistant"){const say=document.createElement("button");say.className="say";say.innerHTML=SAY;say.setAttribute("aria-label","Vorlesen");say.onclick=()=>speakQueue(parts);d.append(say)}
   return d;
@@ -465,16 +485,16 @@ async function lessonTurn(){
   const box=$("lchat"), wait=lBubble({role:"assistant",text:null}); box.append(wait); wait.scrollIntoView({behavior:"smooth",block:"end"});
   try{
     const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:"Bắt đầu bài học hôm nay nhé."}]);
-    lHist.push({role:"assistant",text:t}); store.set("tien.lesson."+lMode,lHist.slice(-30));
+    lHist.push({role:"assistant",text:t}); store.set("tien.lesson."+lMode,lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null) saveScore(lMode,sc);}
     wait.replaceWith(lBubble(lHist[lHist.length-1])); speakQueue(parseTagged(t)); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
   box.lastElementChild.scrollIntoView({behavior:"smooth",block:"end"});
 }
 function startLesson(lang){
   lMode=lang; lHist=store.get("tien.lesson."+lMode,[]);
-  $("l-title").textContent=lang==="de"?"Học tiếng Đức":"Học tiếng Anh";
-  $("l-sub").textContent=lang==="de"?"Deutsch lernen mit Sascha":"Englisch lernen mit Sascha";
-  goView("learn"); renderLesson();
+  $("l-title").textContent="👨‍🏫 Thầy Sascha";
+  $("l-sub").textContent=lang==="de"?"Tiếng Đức · Deutsch":"Tiếng Anh · Englisch";
+  goView("learn"); renderLesson(); renderAvg();
   if(!lHist.length) lessonTurn();
   else $("lchat").lastElementChild&&$("lchat").lastElementChild.scrollIntoView({block:"end"});
 }
