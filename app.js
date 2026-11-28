@@ -85,6 +85,7 @@ document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".tabbar button").forEach(x=>x.setAttribute("aria-selected",x===b));
   document.querySelectorAll(".view").forEach(v=>{const on=v.id==="view-"+b.dataset.view;v.hidden=!on;if(on){v.classList.remove("fade");void v.offsetWidth;v.classList.add("fade")}});
   store.set("tien.view",b.dataset.view); window.scrollTo(0,0);
+  b.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"});
 });
 
 function norm(s){return (s||"").toLowerCase().replace(/đ/g,"d").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9äöüß\s]/g," ").replace(/\s+/g," ").trim()}
@@ -1075,6 +1076,80 @@ function gTrain(box,g){
   draw();
 }
 $("tab-grammar").addEventListener("click",()=>{gOpen=null;renderGrammar()});
+// ---------- 8. Reiter: Schreiben (Handschrift mit Finger oder Stift) ----------
+let wLang=store.get("tien.wlang","de"), wKind=store.get("tien.wkind","w"), wTask=null, wStrokes=[], wStreak=0;
+function wPool(){const keep=lMode;lMode=wLang;const L=vocabList();lMode=keep;
+  return wKind==="s"?L.filter(x=>x.ex&&x.exm).map(x=>({t:x.ex,p:x.exp||"",m:x.exm})):L.map(x=>({t:x.w,p:x.p||"",m:x.m}))}
+function wNext(){const P=wPool();if(!P.length){wTask=null;return}let n;do{n=P[Math.floor(Math.random()*P.length)]}while(P.length>1&&wTask&&n.t===wTask.t);wTask=n}
+const wBare=t=>String(t).replace(/^\s*(der|die|das|the|a|an|to)\s+/i,"");
+function renderWrite(){
+  const box=$("w-box"); box.replaceChildren(); const vi=wLang==="vi";
+  const h=document.createElement("h2");h.className="gtitle";h.textContent=vi?"Schreiben":"Viết · Schreiben";box.append(h);
+  const lg=document.createElement("div");lg.className="vlang";
+  [["de","🇩🇪 Đức · Deutsch"],["en","🇬🇧 Anh · Englisch"],["vi","🇻🇳 Sascha"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(wLang===k?" on":"");b.textContent=l;b.onclick=()=>{wLang=k;store.set("tien.wlang",k);wTask=null;renderWrite()};lg.append(b)});
+  const kd=document.createElement("div");kd.className="vlang";
+  [["w",vi?"✏️ Wörter":"✏️ Từ · Wörter"],["s",vi?"📝 Sätze":"📝 Câu · Sätze"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(wKind===k?" on":"");b.textContent=l;b.onclick=()=>{wKind=k;store.set("tien.wkind",k);wTask=null;renderWrite()};kd.append(b)});
+  box.append(lg,kd);
+  if(!wTask) wNext();
+  if(!wTask){const n=document.createElement("p");n.className="note";n.textContent=vi?"Noch keine Wörter.":"Chưa có từ nào · Noch keine Wörter";box.append(n);return}
+  const c=document.createElement("div");c.className="vcard";
+  c.innerHTML=`<small>${vi?"Schreib auf "+"Vietnamesisch":"Viết bằng tiếng "+(wLang==="de"?"Đức":"Anh")+" · Schreib es"}${wStreak?" · 🔥 "+wStreak:""}</small><b class="vm"></b><div class="row" style="gap:8px"><button class="chip" data-a="hear">🔊 ${vi?"Anhören":"Nghe · Anhören"}</button><button class="chip" data-a="hint">💡 ${vi?"Tipp":"Gợi ý · Tipp"}</button></div><div class="whint" hidden></div><div class="vres wres"></div>`;
+  c.querySelector(".vm").textContent=wTask.m;
+  c.querySelector('[data-a="hear"]').onclick=()=>speakQueue([{t:wTask.t,lang:wLang}]);
+  c.querySelector('[data-a="hint"]').onclick=()=>{const e=c.querySelector(".whint");e.hidden=false;e.textContent=wTask.t.split(/\s+/).map(w=>w[0]+"·".repeat(Math.max(0,w.length-1))).join("  ")+(wTask.p?"   🗣 "+wTask.p:"")};
+  const pad=document.createElement("div");pad.className="wpad";
+  const cv=document.createElement("canvas");cv.id="w-canvas";pad.append(cv);
+  const tools=document.createElement("div");tools.className="wtools";
+  tools.innerHTML=`<button class="chip" data-a="undo">↶ ${vi?"Zurück":"Hoàn tác"}</button><button class="chip" data-a="clear">🗑 ${vi?"Löschen":"Xoá"}</button><button class="cta" data-a="check">✅ ${vi?"Prüfen":"Kiểm tra · Prüfen"}</button>`;
+  box.append(c,pad,tools);
+  wStrokes=[]; wSetup(cv,wKind==="s"?260:200);
+  tools.querySelector('[data-a="undo"]').onclick=()=>{wStrokes.pop();wDraw(cv)};
+  tools.querySelector('[data-a="clear"]').onclick=()=>{wStrokes=[];wDraw(cv)};
+  tools.querySelector('[data-a="check"]').onclick=e=>wCheck(e.currentTarget,cv,c.querySelector(".vres"));
+}
+function wSetup(cv,hgt){
+  const dpr=Math.min(3,window.devicePixelRatio||1),w=cv.parentElement.clientWidth||340;
+  cv.style.height=hgt+"px";cv.width=Math.round(w*dpr);cv.height=Math.round(hgt*dpr);cv._dpr=dpr;wDraw(cv);
+  let cur=null;
+  const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top,e.pressure||.5]};
+  cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);cur=[pt(e)];wStrokes.push(cur);wDraw(cv)};
+  cv.onpointermove=e=>{if(!cur)return;e.preventDefault();(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(x=>cur.push(pt(x)));wDraw(cv)};
+  cv.onpointerup=cv.onpointercancel=()=>{cur=null};
+}
+function wDraw(cv,plain){
+  const g=cv.getContext("2d"),d=cv._dpr||1,W=cv.width/d,H=cv.height/d;
+  g.setTransform(d,0,0,d,0,0);g.fillStyle="#FBF4E6";g.fillRect(0,0,W,H);
+  if(!plain){g.strokeStyle="rgba(194,57,45,.18)";g.lineWidth=1;for(let y=H/2+18;y<H;y+=56){g.beginPath();g.moveTo(14,y);g.lineTo(W-14,y);g.stroke()}
+    if(!wStrokes.length){g.fillStyle="rgba(60,40,30,.28)";g.font="italic 17px Georgia,serif";g.textAlign="center";g.fillText(wLang==="vi"?"Hier mit dem Finger schreiben ✍️":"Viết ở đây bằng ngón tay ✍️",W/2,H/2)}}
+  g.strokeStyle="#1F1612";g.lineCap="round";g.lineJoin="round";
+  wStrokes.forEach(s=>{if(s.length===1){g.beginPath();g.arc(s[0][0],s[0][1],2.4,0,7);g.fillStyle="#1F1612";g.fill();return}
+    for(let i=1;i<s.length;i++){g.lineWidth=3.2+(s[i][2]-.5)*2;g.beginPath();g.moveTo(s[i-1][0],s[i-1][1]);g.lineTo(s[i][0],s[i][1]);g.stroke()}});
+}
+async function wCheck(btn,cv,res){
+  const vi=wLang==="vi";
+  if(!wStrokes.length){res.textContent=vi?"Erst schreiben ✍️":"Em viết trước nhé ✍️";return}
+  if(!appCode){res.textContent=vi?"Zugangscode fehlt (Einstellungen)":"Thiếu mã truy cập · Code in den Einstellungen";return}
+  wDraw(cv,true); const out=document.createElement("canvas"),k=Math.min(1,900/cv.width);out.width=Math.round(cv.width*k);out.height=Math.round(cv.height*k);
+  out.getContext("2d").drawImage(cv,0,0,out.width,out.height); wDraw(cv);
+  const image=out.toDataURL("image/png").split(",")[1];
+  btn.disabled=true;const old=btn.textContent;btn.textContent="⏳ "+(vi?"Lese…":"Đang đọc…");
+  let text="";
+  try{const r=await fetch("/api/write",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({image,lang:wLang})});
+    if(!r.ok) throw {code:r.status===401?"wrong_code":r.status===429?"rate_limited":"upstream"}; text=(await r.json()).text||""}
+  catch(e){btn.disabled=false;btn.textContent=old;res.textContent=errText(e&&e.code?e:{code:"offline"});return}
+  btn.disabled=false;btn.textContent=old;
+  const p=Math.max(matchPct(text,wTask.t),matchPct(wBare(text),wBare(wTask.t)));
+  saveScore(wLang,p); if(wLang!=="vi") markDay();
+  res.replaceChildren(ring(p,64));
+  const t=document.createElement("div");t.className="vsol";
+  t.innerHTML=`<small></small><span>${p>=85?(vi?"Richtig! 🌸":"Đúng rồi! 🌸"):(vi?"Nochmal – ab 85 % weiter":"Viết lại nhé ❤ · ab 85 % weiter")}</span><b></b><i></i>`;
+  t.querySelector("small").textContent=(vi?"Gelesen: ":"Đọc được · Gelesen: ")+(text||"–");
+  t.querySelector("b").textContent=wTask.t; t.querySelector("i").textContent=wTask.p?"🗣 "+wTask.p:""; res.append(t);
+  speakQueue([{t:wTask.t,lang:wLang}]);
+  if(p>=85){wStreak++;const n=document.createElement("button");n.className="cta";n.textContent=vi?"Weiter ➜":"Tiếp theo · Weiter ➜";n.onclick=()=>{wNext();renderWrite();window.scrollTo(0,0)};res.append(n)}
+  else {wStreak=0;wStrokes=[];wDraw(cv)}
+}
+$("tab-write").addEventListener("click",()=>{wTask=null;requestAnimationFrame(renderWrite)});
 const savedView=["learn","vocab"].includes(store.get("tien.view","home"))?"home":store.get("tien.view","home");
 const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
 renderPair(); renderChat(); setStatus(); setupMic(); loadPackFromCache();
