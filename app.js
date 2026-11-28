@@ -300,10 +300,34 @@ const Music=(()=>{
     get on(){return on}
   };
 })();
-function setMusicBtn(){$("w-music").setAttribute("aria-pressed",Music.on)}
-$("w-music").onclick=e=>{e.stopPropagation(); if(Music.on){Music.stop();store.set("tien.music",false)}else{Music.start();store.set("tien.music",true)} setMusicBtn()};
+
+// Saschas Lied für die Begrüßung: Tien wählt die Datei einmal auf ihrem Handy, sie bleibt nur dort gespeichert
+const Song=(()=>{
+  let audio=null, url=null, on=false;
+  async function load(){
+    if(url) return url;
+    try{const c=await caches.open("tien-packs");const r=await c.match("/private/begruessung.m4a");if(r){url=URL.createObjectURL(await r.blob());return url}}catch(e){}
+    return null;
+  }
+  return {
+    async start(){ if(on) return true; audio=audio||new Audio(); audio.loop=true; audio.volume=.6;
+      const u=await load(); if(!u) return false; if(audio.src!==u) audio.src=u;
+      try{await audio.play(); on=true; return true}catch(e){return false} },
+    stop(){ on=false; if(audio) audio.pause() },
+    duck(x){ if(audio) audio.volume=.6*x },
+    preload(){return load()},
+    async save(file){ try{const c=await caches.open("tien-packs");await c.put("/private/begruessung.m4a",new Response(file,{headers:{"Content-Type":file.type||"audio/mp4"}}))}catch(e){}
+      if(url)URL.revokeObjectURL(url); url=URL.createObjectURL(file); if(audio){audio.pause();audio.removeAttribute("src")} on=false; return url },
+    get on(){return on}
+  };
+})();
+
+const BG={async start(){ if(await Song.start()) {setMusicBtn();return} Music.start(); setMusicBtn() },
+  stop(){Song.stop();Music.stop();setMusicBtn()}, duck(x){Song.duck(x);Music.duck(x)}, get on(){return Song.on||Music.on}};
+function setMusicBtn(){$("w-music").setAttribute("aria-pressed",BG.on)}
+$("w-music").onclick=e=>{e.stopPropagation(); if(BG.on){BG.stop();store.set("tien.music",false)}else{BG.start();store.set("tien.music",true)} setMusicBtn()};
 // iPhone erlaubt Ton erst nach einem Antippen: Musik startet beim ersten Tippen auf die Begrüßung
-$("welcome").addEventListener("pointerdown",e=>{if(e.target.closest("#w-music"))return;if(!Music.on&&store.get("tien.music",true)){Music.start();setMusicBtn()}},{once:false});
+$("welcome").addEventListener("pointerdown",e=>{if(e.target.closest("#w-music"))return;if(!BG.on&&store.get("tien.music",true)){BG.start()}},{once:false});
 
 // ---------- Begrüßung von Sascha ----------
 const W_VI="Chào em Tien! Anh làm ứng dụng này chỉ dành riêng cho em. Mỗi ngày hai đứa mình cùng học một chút tiếng Đức và tiếng Anh nhé. Anh sẽ chỉnh mọi thứ trong ứng dụng cho thật hợp với em. Em làm được mà! Anh luôn ở bên em, em yêu của anh.";
@@ -312,17 +336,19 @@ function showWelcome(){
   const w=$("welcome"), vi=$("w-vi"); vi.replaceChildren();
   W_VI.split(" ").forEach((t,i)=>{const sp=document.createElement("span");sp.textContent=t;sp.style.animationDelay=(0.5+i*0.09)+"s";vi.append(sp,document.createTextNode(" "))});
   const de=$("w-de"); de.textContent=W_DE; de.style.animationDelay=(0.7+W_VI.split(" ").length*0.09)+"s";
-  w.hidden=false;
+  w.hidden=false; Song.preload();
 }
-function hideWelcome(){Music.stop();setMusicBtn();$("welcome").hidden=true;store.set("tien.welcomed",true);const a=$("w-audio");try{a.pause()}catch(e){};speechSynthesis&&speechSynthesis.cancel()}
+function hideWelcome(){BG.stop();$("welcome").hidden=true;store.set("tien.welcomed",true);const a=$("w-audio");try{a.pause()}catch(e){};speechSynthesis&&speechSynthesis.cancel()}
 const wTalk=on=>document.querySelectorAll('#welcome .ava-ring').forEach(a=>a.classList.toggle('talking',on));
 $("w-play").onclick=()=>{
   const a=$("w-audio");
   a.onplay=()=>wTalk(true); a.onended=a.onpause=()=>wTalk(false);
-  Music.duck(.35); a.onended=()=>{wTalk(false);Music.duck(1)};
-  a.play().catch(()=>{speak(W_VI,"vi");setTimeout(()=>Music.duck(1),15000)});
+  BG.duck(.35); a.onended=()=>{wTalk(false);BG.duck(1)};
+  a.play().catch(()=>{speak(W_VI,"vi");setTimeout(()=>BG.duck(1),15000)});
 };
 $("w-go").onclick=()=>{hideWelcome();goView("home");hSay("Chào em! Hôm nay em muốn làm gì? Học tiếng Đức, tiếng Anh, hay chụp ảnh?","Hallo! Was möchtest du heute machen? Deutsch, Englisch oder ein Foto?")};
+$("song-pick").onclick=()=>$("song-file").click();
+$("song-file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;await Song.save(f);$("song-pick").textContent="🎵 Bài hát đã lưu · Lied gespeichert";$("settings").hidden=true;showWelcome();BG.start()};
 $("w-again").onclick=()=>{$("settings").hidden=true;showWelcome()};
 if(!store.get("tien.welcomed",false)) setTimeout(showWelcome,50);
 
