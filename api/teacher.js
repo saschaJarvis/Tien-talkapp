@@ -46,6 +46,7 @@ export default async function handler(req, res) {
       ? `\nSCENARIO: "${scenario}". Choose ONE useful goal sentence for this real-life situation (6-10 words, natural everyday ${MODES[mode]}). ` +
         `Build it up in 3 or 4 steps: step 1 a key word or two, step 2 a short phrase, step 3 a longer part, last step the WHOLE goal sentence. Each NEXT is the next step (the learner repeats it). ` +
         `Also write these lines: GOAL: the goal sentence; STEP: k/N for the step given in NEXT. ` +
+        `Whenever STEP is 1 (a new goal sentence starts), also write INTRO: 2-3 short ${expl} sentences that set the scene in writing: where the learner is, what is happening, and which sentence they will be able to say at the end (with its meaning). ` +
         `When the learner has just produced the WHOLE goal sentence with SCORE 85 or more, write DONE: the goal sentence, then start a NEW goal sentence for the same scenario with STEP: 1/N.`
       : "");
 
@@ -71,7 +72,7 @@ export default async function handler(req, res) {
       } else if (next) {
         const done = get("DONE"), goal = get("GOAL"), step = get("STEP");
         text = (score != null ? `SCORE: ${score}\n` : "") + (done ? `DONE: ${done}\n` : "") +
-          (scenario && goal ? `GOAL: ${goal}\n` : "") + (scenario && step ? `STEP: ${step}\n` : "") +
+          (scenario && goal ? `GOAL: ${goal}\n` : "") + (scenario && get("INTRO") ? `INTRO: ${get("INTRO")}\n` : "") + (scenario && step ? `STEP: ${step}\n` : "") +
           `${T}: ${next}\n${E}: ${nextx || ""}`.trim();
       } else {
         text = raw;

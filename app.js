@@ -524,7 +524,7 @@ async function teacherCall(mode,history,scenario){
   const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"}; return d.text;
 }
 function parseTagged(text){
-  const out=[]; text.split(/\n+/).forEach(l=>{if(/^\s*(SCORE|GOAL|STEP|DONE)\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
+  const out=[]; text.split(/\n+/).forEach(l=>{if(/^\s*(SCORE|GOAL|STEP|DONE|INTRO)\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
     if(m&&m[2].trim())out.push({lang:m[1].toLowerCase(),t:m[2].trim()}); else if(l.trim())out.push({lang:"vi",t:l.trim()})});
   return out;
 }
@@ -576,6 +576,8 @@ function lBubble(m){
     const g=k=>{const x=String(m.text).match(new RegExp("^\\s*"+k+"\\s*:\\s*(.+)$","im"));return x?x[1].trim():""};
     const done=g("DONE"), step=g("STEP").match(/(\d+)\s*\/\s*(\d+)/);
     if(done){const c=document.createElement("div");c.className="done";c.innerHTML=`<small>${lMode==="vi"?"🎉 Satz geschafft!":"🎉 Câu hoàn chỉnh! · Satz geschafft!"}</small>`;const b=document.createElement("b");b.textContent=done;c.append(b);d.append(c)}
+    const intro=g("INTRO");
+    if(intro){const c=document.createElement("div");c.className="intro";const sm=document.createElement("small");sm.textContent=lMode==="vi"?"📜 Die Situation":"📜 Tình huống · Die Situation";const p=document.createElement("p");p.textContent=intro;c.append(sm,p);d.append(c)}
     if(step){const k=+step[1],n=Math.min(+step[2],8),w=document.createElement("div");w.className="steps";
       w.innerHTML=`<span>${lMode==="vi"?"Schritt":"Bước · Schritt"} ${k}/${n}</span>`+Array.from({length:n},(_,i)=>`<i class="${i<k?"on":""}"></i>`).join("");d.append(w)}
   }
