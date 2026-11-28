@@ -368,17 +368,26 @@ if(!store.get("tien.welcomed",false)) setTimeout(()=>{const sp=document.getEleme
 
 
 // ---------- Sascha: Startseite mit Sprachsteuerung ----------
+// Sauber nacheinander vorlesen: jeder Teil einmal, in seiner Sprache, erst wenn der vorige fertig ist (iPhone verschluckt sonst Teile oder doppelt)
+let sqToken=0;
 function speakQueue(parts){
-  if(!("speechSynthesis" in window)||!parts.length) return;
-  speechSynthesis.cancel();
+  if(!("speechSynthesis" in window)||!parts||!parts.length) return;
+  const my=++sqToken; speechSynthesis.cancel();
   const talk=on=>document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));
-  parts.forEach((p,i)=>{
-    const u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]; u.rate=.95;
-    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(p.lang)); if(v)u.voice=v;
-    if(i===0)u.onstart=()=>talk(true);
-    if(i===parts.length-1)u.onend=u.onerror=()=>talk(false);
+  const clean=t=>String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").trim();
+  const list=parts.map(p=>({t:clean(p.t),lang:p.lang})).filter(p=>p.t);
+  let i=0;
+  const next=()=>{
+    if(my!==sqToken) return;
+    if(i>=list.length){talk(false);return}
+    const p=list[i++], u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]; u.rate=.95;
+    const vs=speechSynthesis.getVoices(), want=(SPEECH[p.lang]||p.lang).toLowerCase();
+    const v=vs.find(v=>v.lang&&v.lang.toLowerCase().replace("_","-")===want)||vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith(p.lang)); if(v)u.voice=v;
+    let done=false; const go=()=>{if(done)return;done=true;setTimeout(next,250)};
+    u.onend=go; u.onerror=go; u.onstart=()=>talk(true);
     speechSynthesis.speak(u);
-  });
+  };
+  setTimeout(next,120);
 }
 function goView(v){
   const b=document.querySelector(`.tabbar button[data-view="${v}"]`);
@@ -387,7 +396,7 @@ function goView(v){
   document.querySelectorAll(".view").forEach(x=>{const on=x.id==="view-"+v;x.hidden=!on;if(on){x.classList.remove("fade");void x.offsetWidth;x.classList.add("fade")}});
   window.scrollTo(0,0);
 }
-function hSay(vi,de,speakIt=false){hParts=null;$("h-say").textContent=vi;$("h-sub").textContent=de;if(speakIt)speakQueue([{t:vi,lang:"vi"}])}
+function hSay(vi,de,speakIt=store.get("tien.autospeak",true)){hParts=null;$("h-say").textContent=vi;$("h-sub").textContent=de;if(speakIt)speakQueue([{t:vi,lang:"vi"}])}
 
 // Lerntage (Flamme)
 function today(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
@@ -498,7 +507,7 @@ async function homeHandle(text){
   try{
     const r=await teacherCall("chat",homeChat); homeChat.push({role:"assistant",text:r});
     const parts=parseTagged(r); $("h-say").textContent=parts.map(p=>p.t).join(" "); $("h-sub").textContent="";
-    hParts=parts; if(store.get("tien.autospeak",false)) speakQueue(parts);
+    hParts=parts; if(store.get("tien.autospeak",true)) speakQueue(parts);
   }catch(e){hSay("Em nói lại được không? Anh chưa nghe rõ.",errText(e),false)}
 }
 $("h-mic").onclick=()=>{$("h-in").value="";listen("vi",$("h-mic"),$("h-in"),()=>{const v=$("h-in").value;$("h-in").value="";homeHandle(v)},t=>{$("h-heard").textContent=t})};
@@ -559,7 +568,7 @@ async function lessonTurn(){
   try{
     const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}]);
     lHist.push({role:"assistant",text:t}); store.set("tien.lesson."+lMode,lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null) saveScore(lMode,sc);}
-    wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",false)) speakQueue(parseTagged(t)); markLearned();
+    wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",true)) speakQueue(parseTagged(t)); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
   box.lastElementChild.scrollIntoView({behavior:"smooth",block:"end"});
 }
@@ -696,7 +705,7 @@ $("search").addEventListener("input",renderPhrases);
 // ---------- settings ----------
 $("open-settings").onclick=()=>{$("code").value=appCode;$("settings").hidden=false};
 $("settings-close").onclick=()=>{$("settings").hidden=true};
-$("autospeak").checked=store.get("tien.autospeak",false);
+$("autospeak").checked=store.get("tien.autospeak",true);
 $("autospeak").onchange=e=>store.set("tien.autospeak",e.target.checked);
 $("settings-save").onclick=()=>{appCode=$("code").value.trim();store.set("tien.code",appCode);$("settings").hidden=true;setStatus()};
 if(window.navigator.standalone||matchMedia("(display-mode: standalone)").matches) $("install-hint").hidden=true;
