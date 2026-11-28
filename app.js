@@ -395,10 +395,58 @@ function renderStreak(){
   $("streak").textContent="🔥 "+n+" ngày học · "+n+" Lerntage";
 }
 function markLearned(){
+  if(lMode==="vi") return; markDay();
   const st=store.get("tien.streak",{n:0,last:""}); if(st.last===today())return;
   const y=new Date(Date.now()-864e5), yk=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
   store.set("tien.streak",{n:st.last===yk?st.n+1:1,last:today()}); renderStreak();
 }
+function markDay(){const d=store.get("tien.days",[]);if(!d.includes(today())){d.push(today());store.set("tien.days",d.slice(-800))}}
+
+// ---------- Lernkalender ----------
+const dkey=d=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+let calM=new Date(), calSel=today();
+function calData(){
+  const days={}; store.get("tien.days",[]).forEach(k=>{days[k]=days[k]||{s:[]}});
+  const sc=store.get("tien.scores",{}); ["de","en"].forEach(m=>(sc[m]||[]).forEach(x=>{const k=dkey(new Date(x.ts));(days[k]=days[k]||{s:[]}).s.push(x.p)}));
+  return days;
+}
+function renderCal(){
+  const days=calData(), ev=store.get("tien.cal",{});
+  const y=calM.getFullYear(), m=calM.getMonth();
+  const VIM=["Tháng 1","Tháng 2","Tháng 3","Tháng 4","Tháng 5","Tháng 6","Tháng 7","Tháng 8","Tháng 9","Tháng 10","Tháng 11","Tháng 12"];
+  $("cal-month").textContent=VIM[m]+" · "+new Date(y,m,1).toLocaleDateString("de-DE",{month:"long",year:"numeric"});
+  const g=$("cal-grid"); g.replaceChildren();
+  [["T2","Mo"],["T3","Di"],["T4","Mi"],["T5","Do"],["T6","Fr"],["T7","Sa"],["CN","So"]].forEach(([a,b])=>{const w=document.createElement("div");w.className="wd";w.innerHTML=a+"<br>"+b;g.append(w)});
+  const off=(new Date(y,m,1).getDay()+6)%7; for(let i=0;i<off;i++) g.append(document.createElement("span"));
+  const n=new Date(y,m+1,0).getDate();
+  for(let d=1;d<=n;d++){
+    const k=y+"-"+(m+1)+"-"+d, b=document.createElement("button"); b.className="d"; b.textContent=d;
+    const info=days[k];
+    if(info){ if(info.s.length){const a=Math.round(info.s.reduce((x,z)=>x+z,0)/info.s.length); b.classList.add(a>=85?"g":a>=60?"y":"r"); const sm=document.createElement("small");sm.textContent=a+"%";b.append(sm)}
+      else {b.classList.add("l");const sm=document.createElement("small");sm.textContent="🔥";b.append(sm)} }
+    if((ev[k]||[]).length){const e=document.createElement("i");e.className="ev";b.append(e)}
+    if(k===today()) b.classList.add("today"); if(k===calSel) b.classList.add("sel");
+    b.onclick=()=>{calSel=k;renderCal()}; g.append(b);
+  }
+  // gewählter Tag
+  const box=$("cal-day"); box.replaceChildren();
+  const [sy,sm_,sd]=calSel.split("-").map(Number), sel=new Date(sy,sm_-1,sd), info=days[calSel];
+  const h=document.createElement("div"); h.className="note"; h.style.margin="0";
+  const datum=sel.toLocaleDateString("vi-VN",{weekday:"long",day:"numeric",month:"numeric"})+" · "+sel.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
+  let lern="Chưa học · Nicht gelernt";
+  if(info){ if(info.s.length){const a=Math.round(info.s.reduce((x,z)=>x+z,0)/info.s.length); lern=`Đã học ✓ · Điểm TB ${a}% (${info.s.length} câu) · Gelernt, Schnitt ${a}%`} else lern="Đã học ✓ · Gelernt 🔥" }
+  h.textContent=datum+" — "+lern; box.append(h);
+  (ev[calSel]||[]).forEach((t,i)=>{const r=document.createElement("div");r.className="evr";const s=document.createElement("span");s.textContent="📌 "+t;const x=document.createElement("button");x.textContent="✕";x.setAttribute("aria-label","Löschen");
+    x.onclick=()=>{const e=store.get("tien.cal",{});e[calSel].splice(i,1);if(!e[calSel].length)delete e[calSel];store.set("tien.cal",e);renderCal()};r.append(s,x);box.append(r)});
+}
+function openCal(){calM=new Date();calSel=today();renderCal();$("cal").hidden=false}
+$("cal-prev").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderCal()};
+$("cal-next").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal()};
+$("cal-close").onclick=()=>{$("cal").hidden=true};
+$("cal").onclick=e=>{if(e.target.id==="cal")$("cal").hidden=true};
+$("cal-add").onclick=()=>{const v=$("cal-in").value.trim();if(!v){$("cal-in").focus();return}const e=store.get("tien.cal",{});(e[calSel]=e[calSel]||[]).push(v.slice(0,200));store.set("tien.cal",e);$("cal-in").value="";renderCal()};
+$("cal-in").onkeydown=e=>{if(e.key==="Enter")$("cal-add").click()};
+$("streak").onclick=openCal;
 
 // Was hat Tien gesagt? (Vietnamesisch, Deutsch oder Englisch)
 function intent(raw){
@@ -407,6 +455,7 @@ function intent(raw){
   if(/tiếng anh|anh văn|english|englisch/.test(t)) return "learn-en";
   if(/tiếng đức| đức[ .,!?]|deutsch|german/.test(t)) return "learn-de";
   if(/ảnh|hình|chụp|foto|photo|kamera|camera/.test(t)) return "photo";
+  if(/lịch|kalender|calendar|termin/.test(t)) return "calendar";
   if(/học|lernen|learn|lehrer|unterricht/.test(t)) return "learn";
   if(/dịch|übersetz|translat/.test(t)) return "translate";
   if(/trò chuyện|nói chuyện|gespräch|unterhalt/.test(t)) return "convo";
@@ -420,6 +469,7 @@ async function homeHandle(text){
   const it=intent(text);
   if(it==="learn"){hSay("Em muốn học tiếng Đức hay tiếng Anh?","Möchtest du Deutsch oder Englisch lernen?");return}
   if(it==="learn-de"||it==="learn-en"||it==="learn-vi"){startLesson(it.slice(6));return}
+  if(it==="calendar"){hSay("Đây là lịch học của em.","Hier ist dein Lernkalender.");openCal();return}
   if(it){
     const say={photo:["Được rồi, mình chụp ảnh nhé!","Okay, wir machen ein Foto!"],translate:["Được, anh dịch cho em.","Gut, ich übersetze für dich."],
       convo:["Mình nói chuyện với người khác nhé.","Wir unterhalten uns mit jemandem."],phrases:["Đây là những câu mẫu.","Hier sind die Beispielsätze."]}[it];
@@ -437,7 +487,7 @@ async function homeHandle(text){
 $("h-mic").onclick=()=>{$("h-in").value="";listen("vi",$("h-mic"),$("h-in"),()=>{const v=$("h-in").value;$("h-in").value="";homeHandle(v)},t=>{$("h-heard").textContent=t})};
 $("h-send").onclick=()=>{const v=$("h-in").value;$("h-in").value="";homeHandle(v)};
 $("h-in").onkeydown=e=>{if(e.key==="Enter")$("h-send").click()};
-document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g.startsWith("learn-"))startLesson(g.slice(6));else goView(g)});
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g.startsWith("learn-"))startLesson(g.slice(6));else if(g==="calendar")openCal();else goView(g)});
 document.getElementById("tab-home").addEventListener("click",()=>{renderStreak()});
 
 // ---------- Lehrer ----------
@@ -467,8 +517,12 @@ function praise(p){if(lMode==="vi")return p>=95?"Großartig! 🌸":p>=85?"Sehr g
 function saveScore(mode,p){const all=store.get("tien.scores",{});(all[mode]=all[mode]||[]).push({p,ts:Date.now()});all[mode]=all[mode].slice(-200);store.set("tien.scores",all);renderAvg()}
 function renderAvg(){
   const box=$("l-avg"); if(!box) return; box.replaceChildren();
-  const arr=(store.get("tien.scores",{})[lMode]||[]).slice(-20); if(!arr.length) return;
-  box.append(ring(Math.round(arr.reduce((a,b)=>a+b.p,0)/arr.length),50));box.title="Durchschnitt · Trung bình";
+  const all=store.get("tien.scores",{})[lMode]||[]; if(!all.length) return;
+  const avg=a=>Math.round(a.reduce((x,b)=>x+b.p,0)/a.length), now=avg(all.slice(-20));
+  box.append(ring(now,50));box.title="Durchschnitt · Trung bình";
+  if(all.length>1){const d=now-avg(all.slice(-21,-1)), t=document.createElement("div");
+    t.className="trend "+(d>0?"up":d<0?"down":"same"); t.innerHTML=`<i>${d>0?"▲":d<0?"▼":"●"}</i>${d>0?"+":""}${d}`;
+    t.title=d>0?"Steigt · Đang tăng":d<0?"Fällt · Đang giảm":"Gleich · Không đổi"; box.append(t)}
 }
 let lMode="de", lHist=[];
 function lBubble(m){

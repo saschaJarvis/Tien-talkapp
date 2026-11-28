@@ -270,6 +270,31 @@ header{position:relative;z-index:1}
 .quick button{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel-2),var(--panel));color:var(--egg);border-radius:18px;padding:12px 6px;font:inherit;font-weight:600;font-size:.9rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 .quick button small{font-weight:400;font-size:.72rem;color:var(--muted)}
 .quick button.wide{grid-column:1/-1;flex-direction:row;justify-content:center;gap:8px}
+#l-avg{display:flex;align-items:center;gap:4px}
+.trend{display:flex;flex-direction:column;align-items:center;font-weight:700;font-size:.72rem;line-height:1.05}
+.trend i{font-style:normal;font-size:1.15rem}
+.trend.up{color:#6FD39B}.trend.down{color:#E2675A}.trend.same{color:var(--muted)}
+#streak{cursor:pointer}
+.calhead{display:flex;align-items:center;gap:8px}
+.calhead b{flex:1;text-align:center;font-family:var(--serif);font-style:italic;font-size:1.15rem}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.calgrid .wd{font-size:.66rem;color:var(--muted);text-align:center;line-height:1.15}
+.calgrid .d{position:relative;aspect-ratio:1;border-radius:12px;border:1px solid var(--line);background:rgba(244,234,218,.03);color:var(--egg);font:inherit;font-size:.85rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:0}
+.calgrid .d small{font-size:.58rem;font-weight:700;line-height:1}
+.calgrid .d.g{background:rgba(111,211,155,.22);border-color:rgba(111,211,155,.6)}
+.calgrid .d.y{background:rgba(217,166,70,.22);border-color:rgba(217,166,70,.6)}
+.calgrid .d.r{background:rgba(226,103,90,.22);border-color:rgba(226,103,90,.6)}
+.calgrid .d.l{background:rgba(217,166,70,.12)}
+.calgrid .d.today{outline:2px solid var(--gold,#D9A646);outline-offset:1px}
+.calgrid .d.sel{box-shadow:0 0 0 2px var(--egg) inset}
+.calgrid .d .ev{position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:#E2675A}
+.calday{display:flex;flex-direction:column;gap:8px}
+.calday .evr{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.calday .evr span{flex:1}
+.calday .evr button{background:none;border:0;color:var(--muted);font-size:1.1rem;cursor:pointer}
+.calleg{display:flex;gap:10px;flex-wrap:wrap;font-size:.7rem;color:var(--muted)}
+.calleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.sheet .card{max-height:92vh;overflow:auto}
 .quick button .em{font-size:1.4rem;line-height:1.2}
 .home-type{display:flex;gap:8px;width:100%;max-width:440px}
 .home-type input{flex:1}
@@ -372,7 +397,7 @@ header{position:relative;z-index:1}
   <!-- Sascha -->
   <section id="view-home" class="view" hidden>
     <div class="home">
-      <span class="streak" id="streak">🔥 0 ngày học</span>
+      <span class="streak" id="streak" role="button" tabindex="0">🔥 0 ngày học</span>
       <span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
       <div class="say-bubble"><div class="vi" id="h-say">Chào em! Hôm nay em muốn làm gì?</div><div class="sub" id="h-sub">Hallo! Was möchtest du heute machen?</div></div>
       <div class="you-said" id="h-heard"></div>
@@ -385,6 +410,7 @@ header{position:relative;z-index:1}
         <button data-go="translate"><span class="em">🔁</span>Dịch<small>Übersetzen</small></button>
         <button data-go="convo"><span class="em">💬</span>Trò chuyện<small>Gespräch</small></button>
         <button data-go="phrases"><span class="em">📖</span>Câu mẫu<small>Sätze</small></button>
+        <button data-go="calendar" class="wide"><span class="em">📅</span>Lịch học<small>Kalender</small></button>
         <button data-go="learn-vi" class="wide"><span class="em">👩‍🏫🇻🇳</span>Học tiếng Việt<small>Vietnamesisch lernen (Sascha)</small></button>
       </div>
       <div class="home-type"><input class="field" id="h-in" placeholder="Hoặc viết ở đây… · Oder schreiben…" autocomplete="off"><button class="cta" id="h-send" style="padding:10px 16px">➤</button></div>
@@ -551,6 +577,15 @@ header{position:relative;z-index:1}
     <button class="cta" id="w-go">Bắt đầu thôi! · Los geht's</button>
   </div>
   <audio id="w-audio" preload="none" src="audio/ansage.m4a"></audio>
+</div>
+<div class="sheet" id="cal" hidden>
+  <div class="card">
+    <div class="calhead"><button class="chip" id="cal-prev" aria-label="Vorheriger Monat">‹</button><b id="cal-month"></b><button class="chip" id="cal-next" aria-label="Nächster Monat">›</button><button class="chip" id="cal-close">✕</button></div>
+    <div class="calgrid" id="cal-grid"></div>
+    <div class="calleg"><span><i style="background:#6FD39B"></i>≥ 85%</span><span><i style="background:#D9A646"></i>60–84%</span><span><i style="background:#E2675A"></i>&lt; 60%</span><span><i style="background:#E2675A;border-radius:50%"></i>Lịch hẹn · Termin</span></div>
+    <div class="calday" id="cal-day"></div>
+    <div class="row"><input class="field" id="cal-in" placeholder="Thêm lịch hẹn… · Termin eintragen…" autocomplete="off" style="flex:1"><button class="cta" id="cal-add" style="padding:10px 16px">＋</button></div>
+  </div>
 </div>
 <div class="sheet" id="settings" hidden>
   <div class="card">
