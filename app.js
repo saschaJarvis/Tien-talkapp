@@ -359,7 +359,8 @@ $("w-go").onclick=()=>{hideWelcome();goView("home");hSay("Chào em! Hôm nay em 
 $("song-pick").onclick=()=>$("song-file").click();
 $("song-file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;await Song.save(f);$("song-pick").textContent="🎵 Bài hát đã lưu · Lied gespeichert";$("settings").hidden=true;showWelcome();BG.start()};
 $("w-again").onclick=()=>{$("settings").hidden=true;showWelcome()};
-if(!store.get("tien.welcomed",false)) setTimeout(showWelcome,50);
+if(!store.get("tien.welcomed",false)) setTimeout(()=>{const sp=document.getElementById("splash");if(!sp){showWelcome();return}
+  const t=setTimeout(showWelcome,5700); sp.addEventListener("click",()=>{clearTimeout(t);setTimeout(showWelcome,300)},{once:true})},0);
 
 
 // ---------- Sascha: Startseite mit Sprachsteuerung ----------
@@ -494,8 +495,8 @@ renderStreak();
   const sp=$("splash"); if(!sp) return;
   let seen=false; try{seen=sessionStorage.getItem("tien.splash")==="1";sessionStorage.setItem("tien.splash","1")}catch(e){}
   if(seen){sp.remove();return}
-  const go=()=>{sp.classList.add("gone");setTimeout(()=>sp.remove(),500)};
-  sp.onclick=go; setTimeout(go,1300);
+  const go=()=>{sp.classList.add("gone");setTimeout(()=>sp.remove(),900)};
+  sp.onclick=go; setTimeout(go,5600);
 })();
 
 let cat=PHRASES[0].c;
