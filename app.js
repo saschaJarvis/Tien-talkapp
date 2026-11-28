@@ -375,12 +375,12 @@ function speakQueue(parts){
   const my=++sqToken; speechSynthesis.cancel();
   const talk=on=>document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));
   const clean=t=>String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").trim();
-  const list=parts.map(p=>({t:clean(p.t),lang:p.lang})).filter(p=>p.t);
+  const list=parts.map(p=>({t:clean(p.t),lang:p.lang,slow:p.slow})).filter(p=>p.t);
   let i=0;
   const next=()=>{
     if(my!==sqToken) return;
     if(i>=list.length){talk(false);return}
-    const p=list[i++], u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]; u.rate=.95;
+    const p=list[i++], u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]; u.rate=p.slow?.8:.95;
     const vs=speechSynthesis.getVoices(), want=(SPEECH[p.lang]||p.lang).toLowerCase();
     const v=vs.find(v=>v.lang&&v.lang.toLowerCase().replace("_","-")===want)||vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith(p.lang)); if(v)u.voice=v;
     let done=false; const go=()=>{if(done)return;done=true;setTimeout(next,250)};
@@ -559,7 +559,14 @@ function lBubble(m){
   const sc=m.role==="assistant"?scoreOf(m.text):null;
   if(sc!=null){const row=document.createElement("div");row.className="score-row";row.append(ring(sc));const t=document.createElement("span");t.className="praise";t.textContent=praise(sc);row.append(t);d.append(row)}
   parts.forEach(p=>{const s=document.createElement("span");s.className="ln"+(m.role==="assistant"&&(lMode==="vi"?p.lang==="vi":p.lang!=="vi")?" t":"");s.textContent=p.t;d.append(s)});
-  if(m.role==="assistant"){const say=document.createElement("button");say.className="say";say.innerHTML=SAY;say.setAttribute("aria-label","Vorlesen");say.onclick=()=>speakQueue(parts);d.append(say)}
+  if(m.role==="assistant"){
+    // Wiederholen-Knopf: nur der Satz in der Fremdsprache, etwas langsamer
+    const tgt=parts.filter(p=>lMode==="vi"?p.lang==="vi":p.lang!=="vi");
+    if(tgt.length){const rp=document.createElement("button");rp.className="rep";
+      const fl={de:"🇩🇪",en:"🇬🇧",vi:"🇻🇳"}[lMode==="vi"?"vi":tgt[0].lang]||"";
+      rp.textContent="🔁 "+fl+(lMode==="vi"?" Nochmal hören":" Nghe lại · Nochmal");
+      rp.onclick=()=>speakQueue(tgt.map(p=>({...p,slow:true})));d.append(rp)}
+    const say=document.createElement("button");say.className="say";say.innerHTML=SAY;say.setAttribute("aria-label","Vorlesen");say.onclick=()=>speakQueue(parts);d.append(say)}
   return d;
 }
 function renderLesson(){const box=$("lchat");box.replaceChildren();lHist.forEach(m=>box.append(lBubble(m)))}
