@@ -1,0 +1,259 @@
+
+(function(){
+const NAMES={vi:"Tiếng Việt",de:"Deutsch",en:"English"};
+const VI_NAMES={de:"Tiếng Đức",en:"Tiếng Anh"};
+const API_NAMES={vi:"Vietnamese",de:"German",en:"English"};
+const SPEECH={vi:"vi-VN",de:"de-DE",en:"en-US"};
+
+const BUILTIN=[
+ {c:"Chào hỏi · Begrüßung",vi:"Xin chào",de:"Hallo",en:"Hello"},
+ {c:"Chào hỏi · Begrüßung",vi:"Chào buổi sáng",de:"Guten Morgen",en:"Good morning"},
+ {c:"Chào hỏi · Begrüßung",vi:"Bạn có khỏe không?",de:"Wie geht es dir?",en:"How are you?"},
+ {c:"Chào hỏi · Begrüßung",vi:"Tôi khỏe, cảm ơn.",de:"Mir geht es gut, danke.",en:"I'm fine, thank you."},
+ {c:"Chào hỏi · Begrüßung",vi:"Tôi tên là Tien.",de:"Ich heiße Tien.",en:"My name is Tien."},
+ {c:"Chào hỏi · Begrüßung",vi:"Rất vui được gặp bạn.",de:"Freut mich, dich kennenzulernen.",en:"Nice to meet you."},
+ {c:"Chào hỏi · Begrüßung",vi:"Cảm ơn",de:"Danke",en:"Thank you"},
+ {c:"Chào hỏi · Begrüßung",vi:"Không có gì",de:"Gern geschehen",en:"You're welcome"},
+ {c:"Chào hỏi · Begrüßung",vi:"Xin lỗi",de:"Entschuldigung",en:"Excuse me"},
+ {c:"Chào hỏi · Begrüßung",vi:"Tạm biệt",de:"Auf Wiedersehen",en:"Goodbye"},
+ {c:"Chào hỏi · Begrüßung",vi:"Chúc ngủ ngon",de:"Gute Nacht",en:"Good night"},
+ {c:"Hiểu nhau · Verstehen",vi:"Vâng",de:"Ja",en:"Yes"},
+ {c:"Hiểu nhau · Verstehen",vi:"Không",de:"Nein",en:"No"},
+ {c:"Hiểu nhau · Verstehen",vi:"Tôi không hiểu.",de:"Ich verstehe nicht.",en:"I don't understand."},
+ {c:"Hiểu nhau · Verstehen",vi:"Xin hãy nói chậm hơn.",de:"Bitte sprich langsamer.",en:"Please speak more slowly."},
+ {c:"Hiểu nhau · Verstehen",vi:"Bạn có thể nhắc lại không?",de:"Kannst du das wiederholen?",en:"Can you repeat that?"},
+ {c:"Hiểu nhau · Verstehen",vi:"Tôi mệt.",de:"Ich bin müde.",en:"I am tired."},
+ {c:"Hiểu nhau · Verstehen",vi:"Tôi đói.",de:"Ich habe Hunger.",en:"I am hungry."},
+ {c:"Mua sắm · Einkaufen",vi:"Cái này bao nhiêu tiền?",de:"Wie viel kostet das?",en:"How much is this?"},
+ {c:"Mua sắm · Einkaufen",vi:"Tôi muốn mua cái này.",de:"Ich möchte das kaufen.",en:"I would like to buy this."},
+ {c:"Mua sắm · Einkaufen",vi:"Tôi có thể trả bằng thẻ không?",de:"Kann ich mit Karte bezahlen?",en:"Can I pay by card?"},
+ {c:"Mua sắm · Einkaufen",vi:"Cho tôi một chai nước.",de:"Eine Flasche Wasser, bitte.",en:"A bottle of water, please."},
+ {c:"Mua sắm · Einkaufen",vi:"Làm ơn tính tiền.",de:"Die Rechnung, bitte.",en:"The bill, please."},
+ {c:"Đi lại · Unterwegs",vi:"Nhà vệ sinh ở đâu?",de:"Wo ist die Toilette?",en:"Where is the toilet?"},
+ {c:"Đi lại · Unterwegs",vi:"Ga tàu ở đâu?",de:"Wo ist der Bahnhof?",en:"Where is the train station?"},
+ {c:"Đi lại · Unterwegs",vi:"Tôi bị lạc đường.",de:"Ich habe mich verlaufen.",en:"I am lost."},
+ {c:"Đi lại · Unterwegs",vi:"Làm ơn đưa tôi đến địa chỉ này.",de:"Bitte bring mich zu dieser Adresse.",en:"Please take me to this address."},
+ {c:"Khẩn cấp · Notfall",vi:"Cứu tôi với!",de:"Hilfe!",en:"Help!"},
+ {c:"Khẩn cấp · Notfall",vi:"Tôi cần bác sĩ.",de:"Ich brauche einen Arzt.",en:"I need a doctor."},
+ {c:"Khẩn cấp · Notfall",vi:"Làm ơn gọi xe cấp cứu.",de:"Bitte rufen Sie einen Krankenwagen.",en:"Please call an ambulance."},
+ {c:"Khẩn cấp · Notfall",vi:"Tôi bị đau ở đây.",de:"Ich habe hier Schmerzen.",en:"It hurts here."},
+ {c:"Khẩn cấp · Notfall",vi:"Số khẩn cấp ở Đức là 112.",de:"Der Notruf in Deutschland ist 112.",en:"The emergency number in Germany is 112."}
+];
+
+let PHRASES=BUILTIN.slice(), WORDS=[];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const DOTS='<span class="dots"><i></i><i></i><i></i></span>';
+
+let other=store.get("tien.other","de");
+let dir=store.get("tien.dir","vi2x");
+let appCode=store.get("tien.code",""), recog=null;
+let lastOut={text:"",lang:"de",src:""};
+
+function setStatus(){
+  const s=$("status");
+  const online=navigator.onLine!==false && !!appCode;
+  s.className="status "+(online?"on":"off");
+  s.textContent=navigator.onLine===false?"Offline":(appCode?"Online":"Kein Code");
+}
+window.addEventListener("online",setStatus);window.addEventListener("offline",setStatus);
+
+function srcLang(){return dir==="vi2x"?"vi":other}
+function tgtLang(){return dir==="vi2x"?other:"vi"}
+function renderPair(){
+  $("app").classList.toggle("order-x2vi",dir==="x2vi");
+  $("other-name").textContent=NAMES[other];
+  $("other-sub").textContent=VI_NAMES[other];
+  $("src-label").textContent=NAMES[srcLang()];
+  $("tgt-label").textContent=NAMES[tgtLang()];
+  $("go").firstChild.textContent=srcLang()==="vi"?"Dịch":(other==="de"?"Übersetzen":"Translate");
+  $("c-other-label").textContent=NAMES[other];
+  $("c-other-in").placeholder=other==="de"?"Hier schreiben oder sprechen…":"Type or speak here…";
+  $("c-other-send").textContent=other==="de"?"Übersetzen":"Translate";
+  renderPhrases();
+}
+$("other-pill").onclick=()=>{other=other==="de"?"en":"de";store.set("tien.other",other);renderPair();clearOut()};
+$("swap").onclick=()=>{dir=dir==="vi2x"?"x2vi":"vi2x";store.set("tien.dir",dir);
+  $("swap").classList.toggle("turn");
+  if(lastOut.text){$("src").value=lastOut.text;} renderPair(); clearOut();};
+
+document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabbar button").forEach(x=>x.setAttribute("aria-selected",x===b));
+  document.querySelectorAll(".view").forEach(v=>{const on=v.id==="view-"+b.dataset.view;v.hidden=!on;if(on){v.classList.remove("fade");void v.offsetWidth;v.classList.add("fade")}});
+  store.set("tien.view",b.dataset.view); window.scrollTo(0,0);
+});
+
+function norm(s){return (s||"").toLowerCase().replace(/đ/g,"d").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9äöüß\s]/g," ").replace(/\s+/g," ").trim()}
+function wordMatch(text,from){const q=norm(text);if(!q||q.split(' ').length>2)return null;return WORDS.find(w=>norm(w[from]).split(' / ').includes(q)||norm(w[from])===q)||null}
+function offlineMatch(text,from){
+  const q=norm(text); if(!q) return [];
+  const qt=new Set(q.split(" "));
+  return PHRASES.map(p=>{
+    const t=norm(p[from]); const tt=new Set(t.split(" "));
+    let inter=0; qt.forEach(w=>{if(tt.has(w))inter++});
+    let score=inter/Math.max(qt.size,tt.size);
+    if(t===q) score=2; else if(t.includes(q)||q.includes(t)) score=Math.max(score,.8);
+    return {p,score};
+  }).filter(x=>x.score>=.5).sort((a,b)=>b.score-a.score).slice(0,3);
+}
+
+async function translate(text,from,to){
+  if(navigator.onLine===false) throw {code:"offline"};
+  if(!appCode) throw {code:"no_code"};
+  let r;
+  try{
+    r=await fetch("/api/translate",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text,from,to})});
+  }catch(e){throw {code:"offline"}}
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw {code:data.error||"upstream"};
+  return String(data.translation||"").trim();
+}
+function errText(e){
+  switch(e&&e.code){
+    case "no_code": return "Für die Online-Übersetzung fehlt der App-Code (Zahnrad oben). Ich zeige Offline-Sätze.";
+    case "wrong_code": return "Der App-Code stimmt nicht. Bitte im Zahnrad oben prüfen.";
+    case "rate_limited": return "Gerade zu viele Anfragen. Bitte kurz warten und noch einmal tippen.";
+    case "refused": return "Diesen Text kann Claude nicht übersetzen. Bitte anders formulieren.";
+    case "too_long": return "Der Text ist zu lang. Bitte kürzer.";
+    case "offline": return "Kein Internet. Passende Offline-Sätze · Không có mạng.";
+    default: return "Verbindung unterbrochen. Bitte noch einmal tippen.";
+  }
+}
+function clearOut(){const o=$("out");o.textContent="Bản dịch sẽ hiện ở đây · Die Übersetzung erscheint hier";o.className="out empty";$("note").hidden=true;$("matches").hidden=true;lastOut={text:"",lang:tgtLang(),src:""}}
+function showMatches(text,from,to){
+  const m=offlineMatch(text,from), box=$("matches"); box.replaceChildren();
+  if(!m.length){box.hidden=true;return m}
+  m.forEach(({p})=>{const d=document.createElement("div");d.className="match";
+    const b=document.createElement("b");b.textContent=p[to];d.append(b,document.createTextNode("  ·  "+p[from]));box.append(d)});
+  box.hidden=false; return m;
+}
+$("clear").onclick=()=>{$("src").value="";clearOut();$("src").focus()};
+$("go").onclick=async()=>{
+  const text=$("src").value.trim(); if(!text){$("src").focus();return}
+  const from=srcLang(),to=tgtLang(), o=$("out"), note=$("note"), go=$("go");
+  go.disabled=true; note.hidden=true; $("matches").hidden=true;
+  o.className="out"; o.innerHTML=DOTS;
+  try{
+    const t=await translate(text,from,to);
+    o.className="out fade"; o.textContent=t; lastOut={text:t,lang:to,src:text};
+  }catch(e){
+    note.textContent=errText(e); note.className="note warn"; note.hidden=false;
+    const m=showMatches(text,from,to); const w=wordMatch(text,from);
+    if(w&&(!m.length||m[0].score<2)){o.className="out";o.textContent=w[to];lastOut={text:w[to],lang:to,src:text}}
+    else if(m.length){o.className="out";o.textContent=m[0].p[to];lastOut={text:m[0].p[to],lang:to,src:text}}
+    else{o.className="out empty";o.textContent=e&&e.code==="offline"?"Kein passender Offline-Satz gefunden.":"…";}
+  }finally{go.disabled=false}
+};
+
+function speak(text,lang){
+  if(!text) return;
+  webSpeak(text,lang);
+}
+function webSpeak(text,lang){
+  if(!("speechSynthesis" in window)) return;
+  const u=new SpeechSynthesisUtterance(text); u.lang=SPEECH[lang]; u.rate=.95;
+  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(lang));
+  if(v) u.voice=v;
+  const talk=on=>document.querySelectorAll('.ava').forEach(a=>a.classList.toggle('talking',on));
+  u.onstart=()=>talk(true); u.onend=u.onerror=()=>talk(false);
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+$("speak").onclick=()=>speak(lastOut.text,lastOut.lang);
+
+let bigLang="vi";
+function showBig(t,s,lang){$("big-t").textContent=t;$("big-s").textContent=s||"";bigLang=lang;$("big").hidden=false}
+$("big-btn").onclick=()=>{if(lastOut.text)showBig(lastOut.text,lastOut.src,lastOut.lang)};
+$("big-close").onclick=()=>{$("big").hidden=true};
+$("big-speak").onclick=()=>speak($("big-t").textContent,bigLang);
+
+const convoLast={vi:"",other:""};
+document.querySelectorAll("[data-send]").forEach(btn=>btn.onclick=async()=>{
+  const side=btn.dataset.send;
+  const input=$(side==="vi"?"c-vi-in":"c-other-in"); const text=input.value.trim(); if(!text){input.focus();return}
+  const from=side==="vi"?"vi":other, to=side==="vi"?other:"vi";
+  const target=$(side==="vi"?"c-other-out":"c-vi-out"); const targetKey=side==="vi"?"other":"vi";
+  btn.disabled=true; target.className="out"; target.innerHTML=DOTS;
+  try{
+    const t=await translate(text,from,to);
+    target.className="out fade"; target.textContent=t; convoLast[targetKey]=t; input.value="";
+    speak(t,to);
+  }catch(e){
+    const m=offlineMatch(text,from);
+    if(m.length){target.className="out";target.textContent=m[0].p[to];convoLast[targetKey]=m[0].p[to]}
+    else{target.className="out empty";target.textContent=errText(e)}
+  }finally{btn.disabled=false}
+});
+document.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>{const k=b.dataset.speak;speak(convoLast[k],k==="vi"?"vi":other)});
+
+let cat=PHRASES[0].c;
+function renderPhrases(){
+  const cats=[...new Set(PHRASES.map(p=>p.c))], cb=$("cats"); cb.replaceChildren();
+  cats.forEach(c=>{const b=document.createElement("button");b.className="chip";b.textContent=c;b.setAttribute("aria-pressed",c===cat);b.onclick=()=>{cat=c;renderPhrases()};cb.append(b)});
+  const list=$("plist"); list.replaceChildren();
+  const q=norm($("search").value);
+  const items=q?PHRASES.filter(p=>norm(p.vi+" "+p.de+" "+p.en).includes(q)).slice(0,60):PHRASES.filter(p=>p.c===cat);
+  cb.hidden=!!q;
+  items.forEach(p=>{
+    const d=document.createElement("button");d.className="phrase";
+    const vi=document.createElement("div");vi.className="vi";vi.textContent=p.vi;
+    const ot=document.createElement("div");ot.className="other";ot.textContent=p[other];
+    const go=document.createElement("span");go.className="go";go.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+    d.onclick=()=>showBig(p[other],p.vi,other);
+    d.append(vi,ot,go); list.append(d);
+  });
+}
+
+function setupMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR) return;
+  $("mic").hidden=false; $("kbd-hint").hidden=true;
+  let base="";
+  $("mic").onclick=()=>{
+    if(recog){recog.stop();return}
+    recog=new SR(); recog.lang=SPEECH[srcLang()]; recog.interimResults=true; recog.continuous=false;
+    base=$("src").value?$("src").value+" ":"";
+    recog.onresult=e=>{let t="";for(const r of e.results)t+=r[0].transcript;$("src").value=(base+t).trimStart()};
+    recog.onend=()=>{recog=null;$("mic").classList.remove("live");if($("src").value.trim())$("go").click()};
+    recog.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("mic").hidden=true;$("kbd-hint").hidden=false}};
+    $("mic").classList.add("live"); recog.start();
+  };
+}
+
+// ---------- language pack ----------
+const PACK_URL="packs/vi-de-en-v1.json";
+function applyPack(p){
+  const seen=new Set(BUILTIN.map(x=>x.vi));
+  PHRASES=BUILTIN.concat(p.phrases.filter(x=>!seen.has(x.vi)));
+  WORDS=p.words||[];
+  $("pack-title").textContent="Sprachpaket geladen · Đã tải";
+  $("pack-sub").textContent=PHRASES.length+" Sätze und "+WORDS.length+" Wörter, auch ohne Internet";
+  $("pack-btn").hidden=true;
+  cat=PHRASES[0].c; renderPhrases();
+}
+async function loadPackFromCache(){
+  try{const c=await caches.open("tien-packs");const r=await c.match(PACK_URL);if(r)applyPack(await r.json())}catch(e){}
+}
+$("pack-btn").onclick=async()=>{
+  const b=$("pack-btn"); b.disabled=true; b.textContent="Lädt…";
+  try{
+    const r=await fetch(PACK_URL,{cache:"reload"}); if(!r.ok) throw 0;
+    const copy=r.clone(); const c=await caches.open("tien-packs"); await c.put(PACK_URL,copy);
+    applyPack(await r.json());
+  }catch(e){b.disabled=false;b.textContent="Nochmal";$("pack-sub").textContent="Laden hat nicht geklappt. Bitte mit Internet erneut versuchen."}
+};
+$("search").addEventListener("input",renderPhrases);
+
+// ---------- settings ----------
+$("open-settings").onclick=()=>{$("code").value=appCode;$("settings").hidden=false};
+$("settings-close").onclick=()=>{$("settings").hidden=true};
+$("settings-save").onclick=()=>{appCode=$("code").value.trim();store.set("tien.code",appCode);$("settings").hidden=true;setStatus()};
+if(window.navigator.standalone||matchMedia("(display-mode: standalone)").matches) $("install-hint").hidden=true;
+
+const savedView=store.get("tien.view","translate");
+const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
+renderPair(); setStatus(); setupMic(); loadPackFromCache();
+if(!appCode) $("settings").hidden=false;
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("speechSynthesis" in window){speechSynthesis.getVoices();}
+})();
