@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sascha 3D · Test</title>
+<meta name="theme-color" content="#160F0D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@1,500;1,600&display=swap">
+<style>
+:root{
+  --lacquer:#160F0D; --panel:#221815; --egg:#F4EADA; --muted:#BFAE98;
+  --cinnabar:#C2392D; --gold:#D9A646; --line:rgba(217,166,70,.28);
+  --font:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --serif:"Lora",Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--lacquer);color:var(--egg);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;min-height:100dvh;overflow-x:hidden}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 16px 8px}
+header a{color:var(--gold);text-decoration:none;font-weight:600;font-size:.9rem}
+h1{margin:0;font-family:var(--serif);font-style:italic;font-weight:600;font-size:1.4rem;line-height:1}
+h1 small{display:block;font-family:var(--font);font-style:normal;font-size:.66rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-top:4px}
+.badge{font-size:.7rem;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+#stage{position:relative;flex:1 1 auto;min-height:58dvh}
+#stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:pan-y}
+#say{position:absolute;left:16px;right:16px;bottom:12px;text-align:center;font-size:1.15rem;font-weight:500;line-height:1.35;
+  text-shadow:0 2px 12px rgba(0,0,0,.8);pointer-events:none;min-height:1.4em}
+#cam{position:absolute;top:8px;right:16px}
+.chip{border:1px solid var(--line);background:rgba(22,15,13,.6);color:var(--egg);border-radius:999px;font:inherit;font-size:.82rem;font-weight:500;padding:8px 13px;cursor:pointer}
+.chip:active{background:rgba(217,166,70,.2)}
+.panel{background:var(--panel);border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+.label{font-size:.66rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:0 0 8px}
+.row{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:0 16px;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.row .chip{flex:none}
+textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);border-radius:16px;background:rgba(22,15,13,.5);color:var(--egg);font:inherit;font-size:1.05rem;padding:10px 12px;outline:none}
+.go{display:flex;gap:8px;margin-top:8px}
+.cta{flex:1;border:0;border-radius:999px;font:inherit;font-weight:700;font-size:.95rem;padding:12px 10px;cursor:pointer;color:#2A1A06;background:linear-gradient(180deg,#E8BE62,var(--gold))}
+.cta:disabled{opacity:.5}
+.note{font-size:.8rem;color:var(--muted);margin:12px 0 0;font-family:var(--serif);font-style:italic}
+#err{color:#E2675A;font-size:.85rem;margin-top:8px;min-height:1em}
+</style>
+</head>
+<body>
+<header>
+  <a href="./">‹ App</a>
+  <h1>Sascha <small>3D · Testversion</small></h1>
+  <span class="badge">Platzhalter</span>
+</header>
+
+<div id="stage">
+  <button class="chip" id="cam">Ganze Figur</button>
+  <div id="say"></div>
+</div>
+
+<div class="panel">
+  <p class="label">Probesätze (ohne Internet-Übersetzung)</p>
+  <div class="row" id="samples"></div>
+
+  <p class="label">Eigener Satz, übersetzt und gesprochen</p>
+  <textarea id="text" placeholder="z. B. Möchtest du heute Abend zusammen kochen?"></textarea>
+  <div class="go">
+    <button class="cta" id="to-vi">→ Tiếng Việt</button>
+    <button class="cta" id="to-de">→ Deutsch</button>
+  </div>
+  <div id="err"></div>
+  <p class="note">Das ist eine Platzhalter-Figur zum Ausprobieren. Hier kommt später Saschas echte MetaHuman-Figur hin, mit seiner eigenen Stimme. Figur mit dem Finger drehen.</p>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+
+/* ---------- Bühne ---------- */
+const stage = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x2a1810, 0.9));
+const key = new THREE.DirectionalLight(0xffe2bd, 2.2);
+key.position.set(1.4, 2.6, 2.2); key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -1; key.shadow.camera.right = 1; key.shadow.camera.top = 2.2; key.shadow.camera.bottom = -0.2;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xd9a646, 1.6); rim.position.set(-2, 1.8, -1.5); scene.add(rim);
+const fill = new THREE.PointLight(0xc2392d, 0.6, 6); fill.position.set(-1.5, 1, 1.5); scene.add(fill);
+
+// Boden: weicher goldener Kreis
+const floor = new THREE.Mesh(new THREE.CircleGeometry(0.9, 48),
+  new THREE.MeshStandardMaterial({ color: 0x2c201c, roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.88, 0.9, 64),
+  new THREE.MeshBasicMaterial({ color: 0xd9a646, transparent: true, opacity: 0.5 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
+
+/* ---------- Figur (einfach, aus Grundformen) ---------- */
+const M = (color, rough = 0.6, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
+const skin = M(0xe0ac8a, 0.55), hairM = M(0x3a2a20, 0.8), shirt = M(0x3d6a80, 0.75),
+      pants = M(0x22252b, 0.85), shoe = M(0x1a1412, 0.5), white = M(0xf6f1ea, 0.3),
+      iris = M(0x4a3526, 0.3), dark = M(0x3a1414, 0.9), lip = M(0xb8705e, 0.5);
+const mesh = (geo, mat, parent, pos = [0, 0, 0], scale) => {
+  const m = new THREE.Mesh(geo, mat); m.position.set(...pos);
+  if (scale) m.scale.set(...scale);
+  m.castShadow = true; parent.add(m); return m;
+};
+
+const root = new THREE.Group(); scene.add(root);
+const body = new THREE.Group(); root.add(body);
+
+// Beine und Schuhe
+for (const s of [-1, 1]) {
+  mesh(new THREE.CapsuleGeometry(0.075, 0.72, 6, 16), pants, body, [s * 0.1, 0.47, 0]);
+  mesh(new THREE.CapsuleGeometry(0.055, 0.12, 4, 12), shoe, body, [s * 0.1, 0.055, 0.05], [1, 1, 1]).rotation.x = Math.PI / 2;
+}
+// Oberkörper
+mesh(new THREE.CapsuleGeometry(0.17, 0.42, 8, 24), shirt, body, [0, 1.2, 0], [1.15, 1, 0.68]);
+mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.12, 24), pants, body, [0, 0.92, 0], [1.1, 1, 0.7]);
+// Arme mit Schulter- und Ellbogengelenk
+const arms = [];
+for (const s of [-1, 1]) {
+  const shoulder = new THREE.Group(); shoulder.position.set(s * 0.215, 1.43, 0); body.add(shoulder);
+  mesh(new THREE.SphereGeometry(0.062, 16, 12), shirt, shoulder);
+  mesh(new THREE.CapsuleGeometry(0.055, 0.24, 6, 12), shirt, shoulder, [0, -0.16, 0]);
+  const elbow = new THREE.Group(); elbow.position.set(0, -0.32, 0); shoulder.add(elbow);
+  mesh(new THREE.CapsuleGeometry(0.045, 0.22, 6, 12), skin, elbow, [0, -0.13, 0]);
+  mesh(new THREE.SphereGeometry(0.05, 16, 12), skin, elbow, [0, -0.29, 0.01], [0.8, 1.1, 0.6]);
+  arms.push({ s, shoulder, elbow });
+}
+// Hals und Kopf
+mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 16), skin, body, [0, 1.55, 0]);
+const head = new THREE.Group(); head.position.set(0, 1.68, 0); body.add(head);
+mesh(new THREE.SphereGeometry(0.115, 32, 24), skin, head, [0, 0, 0], [0.9, 1.1, 1]);
+mesh(new THREE.SphereGeometry(0.07, 24, 16), skin, head, [0, -0.065, 0.012], [1.0, 0.8, 0.95]); // Kinn/Kiefer
+// Haare: kurze Kappe oben und hinten
+mesh(new THREE.SphereGeometry(0.122, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.36), hairM, head, [0, 0.012, -0.012], [0.93, 1.1, 1.03]).rotation.x = -0.45;
+mesh(new THREE.SphereGeometry(0.116, 32, 16), hairM, head, [0, 0.008, -0.024], [0.93, 1.05, 1]); // Hinterkopf
+// Ohren, Nase
+for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.025, 12, 10), skin, head, [s * 0.103, 0, 0], [0.5, 1, 0.8]);
+mesh(new THREE.SphereGeometry(0.018, 16, 12), skin, head, [0, -0.012, 0.115], [0.9, 1.3, 1]);
+// Augen mit Lidern zum Blinzeln
+const eyes = [];
+for (const s of [-1, 1]) {
+  const g = new THREE.Group(); g.position.set(s * 0.038, 0.018, 0.088); head.add(g);
+  mesh(new THREE.SphereGeometry(0.017, 16, 12), white, g);
+  const ir = mesh(new THREE.SphereGeometry(0.0095, 16, 12), iris, g, [0, 0, 0.011]);
+  mesh(new THREE.SphereGeometry(0.0045, 12, 8), M(0x0a0705, 0.2), ir, [0, 0, 0.007]);
+  const lid = mesh(new THREE.SphereGeometry(0.0185, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), skin, g);
+  lid.rotation.x = -0.25;
+  const brow = mesh(new THREE.BoxGeometry(0.036, 0.006, 0.01), hairM, head, [s * 0.04, 0.046, 0.101]);
+  brow.rotation.z = -s * 0.12;
+  eyes.push({ g, ir, lid, brow, s });
+}
+// Mund: Innenraum, Zähne, Lippen
+const mouth = new THREE.Group(); mouth.position.set(0, -0.052, 0.104); head.add(mouth);
+const inner = mesh(new THREE.SphereGeometry(0.02, 20, 12), dark, mouth, [0, 0, -0.004], [1.3, 0.1, 0.4]);
+const teeth = mesh(new THREE.BoxGeometry(0.026, 0.006, 0.006), white, mouth, [0, 0.004, -0.002]);
+const upper = mesh(new THREE.CapsuleGeometry(0.0055, 0.03, 4, 10), lip, mouth, [0, 0.003, 0.002]);
+upper.rotation.z = Math.PI / 2;
+const lower = mesh(new THREE.CapsuleGeometry(0.0065, 0.026, 4, 10), lip, mouth, [0, -0.004, 0.002]);
+lower.rotation.z = Math.PI / 2;
+const chin = head.children[1];
+
+/* ---------- Kamera: nah oder ganze Figur ---------- */
+const VIEWS = { near: { pos: [0, 1.64, 1.3], look: [0, 1.58, 0] }, full: { pos: [0, 1.15, 4.1], look: [0, 0.95, 0] } };
+let view = "near";
+const camPos = new THREE.Vector3(...VIEWS.near.pos), camLook = new THREE.Vector3(...VIEWS.near.look);
+const curLook = camLook.clone();
+camera.position.copy(camPos);
+document.getElementById("cam").onclick = (e) => {
+  view = view === "near" ? "full" : "near";
+  e.target.textContent = view === "near" ? "Ganze Figur" : "Nah";
+  camPos.set(...VIEWS[view].pos); camLook.set(...VIEWS[view].look);
+};
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  // schmale Handys: etwas weiter weg, damit der Kopf nicht abgeschnitten wird
+  camera.fov = w / h < 0.8 ? 36 : 30;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+
+// Mit dem Finger drehen
+let drag = null, spin = 0, spinTarget = 0;
+renderer.domElement.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, s: spinTarget }; });
+addEventListener("pointermove", (e) => { if (drag) spinTarget = drag.s + (e.clientX - drag.x) * 0.01; });
+addEventListener("pointerup", () => { drag = null; });
+
+/* ---------- Mundbewegung aus dem Text (Lippensync) ---------- */
+// Jeder Buchstabe bekommt eine Mundform: wie weit offen, wie breit.
+function shapeOf(ch) {
+  const c = ch.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace("đ", "d");
+  if ("a".includes(c)) return [0.95, 0.6];
+  if ("e".includes(c)) return [0.6, 0.85];
+  if ("iy".includes(c)) return [0.35, 1];
+  if ("o".includes(c)) return [0.75, 0.3];
+  if ("u".includes(c)) return [0.4, 0.15];
+  if ("mbp".includes(c)) return [0, 0.55];
+  if ("fv".includes(c)) return [0.15, 0.7];
+  if (/[a-z]/.test(c)) return [0.25, 0.6];
+  if (/[.,!?;:]/.test(c)) return [0, 0.5, 0.18]; // kurze Pause
+  return [0.05, 0.55];
+}
+const CHAR_SEC = 1 / 13; // ungefähr 13 Buchstaben pro Sekunde
+let speech = null; // {text, idx, t0}
+const mouthNow = { open: 0, wide: 0.55 };
+
+function mouthTarget(now) {
+  if (!speech) return [0, 0.55];
+  const el = (now - speech.t0) / 1000;
+  // Zeichen ab dem letzten Wort-Signal weiterzählen
+  let i = speech.idx, t = 0;
+  while (i < speech.text.length) {
+    const d = shapeOf(speech.text[i])[2] || CHAR_SEC;
+    if (t + d > el) break;
+    t += d; i++;
+  }
+  if (i >= speech.text.length) return [0, 0.55];
+  return shapeOf(speech.text[i]);
+}
+
+const VOICE_LANG = { vi: "vi-VN", de: "de-DE", en: "en-US" };
+const sayEl = document.getElementById("say");
+function say(text, lang) {
+  sayEl.textContent = text;
+  const begin = () => { speech = { text, idx: 0, t0: performance.now() }; };
+  if (!("speechSynthesis" in window)) { begin(); setTimeout(() => (speech = null), text.length * CHAR_SEC * 1000 + 400); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = VOICE_LANG[lang]; u.rate = 0.95;
+  const v = speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith(lang));
+  if (v) u.voice = v;
+  let started = false;
+  u.onstart = () => { started = true; begin(); };
+  u.onboundary = (e) => { if (speech && e.name === "word") { speech.idx = e.charIndex; speech.t0 = performance.now(); } };
+  u.onend = u.onerror = () => { speech = null; };
+  speechSynthesis.speak(u);
+  // Falls das Handy stumm ist oder keine Stimme startet: Mund trotzdem bewegen
+  setTimeout(() => { if (!started) { begin(); setTimeout(() => (speech = null), text.length * CHAR_SEC * 1000 + 300); } }, 900);
+}
+
+/* ---------- Leben: Atmen, Blinzeln, Blick, Gesten ---------- */
+let nextBlink = 1.5, blinkT = -1;
+const pointer = new THREE.Vector2();
+addEventListener("pointermove", (e) => { pointer.set(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); });
+
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, now = performance.now();
+  const talking = !!speech;
+
+  // Kamera weich nachführen
+  camera.position.lerp(camPos, 1 - Math.pow(0.02, dt));
+  curLook.lerp(camLook, 1 - Math.pow(0.02, dt));
+  camera.lookAt(curLook);
+
+  // Drehen mit dem Finger, sonst langsam zurück nach vorne
+  if (!drag) spinTarget *= 1 - Math.min(1, dt * 0.8);
+  spin += (spinTarget - spin) * Math.min(1, dt * 8);
+  root.rotation.y = spin;
+
+  // Atmen und leichtes Wiegen
+  body.position.y = Math.sin(t * 1.6) * 0.004;
+  body.rotation.z = Math.sin(t * 0.5) * 0.008;
+
+  // Kopf: schaut zum Finger, nickt beim Sprechen leicht
+  const nod = talking ? Math.sin(t * 5.2) * 0.035 + Math.sin(t * 2.1) * 0.02 : 0;
+  head.rotation.y += ((pointer.x * 0.25 + Math.sin(t * 0.4) * 0.06) - head.rotation.y) * Math.min(1, dt * 3);
+  head.rotation.x += ((pointer.y * 0.12 + nod) - head.rotation.x) * Math.min(1, dt * 5);
+  head.rotation.z = Math.sin(t * 0.7) * 0.025;
+
+  // Augen folgen dem Finger, Blinzeln alle paar Sekunden
+  nextBlink -= dt;
+  if (nextBlink < 0) { blinkT = 0; nextBlink = 2 + Math.random() * 4; }
+  let lidClose = 0;
+  if (blinkT >= 0) { blinkT += dt; lidClose = Math.sin(Math.min(1, blinkT / 0.16) * Math.PI); if (blinkT > 0.16) blinkT = -1; }
+  for (const e of eyes) {
+    e.ir.position.x = pointer.x * 0.004; e.ir.position.y = -pointer.y * 0.003;
+    e.lid.rotation.x = -0.25 - lidClose * 1.5;
+    e.lid.visible = lidClose > 0.02;
+    e.brow.position.y = 0.046 + (talking ? Math.max(0, Math.sin(t * 3.1)) * 0.004 : 0);
+  }
+
+  // Mund
+  const [o, w] = mouthTarget(now);
+  mouthNow.open += (o - mouthNow.open) * Math.min(1, dt * 22);
+  mouthNow.wide += (w - mouthNow.wide) * Math.min(1, dt * 18);
+  const op = mouthNow.open, wd = 0.7 + mouthNow.wide * 0.5;
+  inner.scale.set(1.3 * wd, 0.1 + op * 1.2, 0.5);
+  inner.position.y = -op * 0.009;
+  upper.scale.set(1, wd, 1); lower.scale.set(1, wd, 1);
+  upper.position.y = 0.003 + op * 0.002;
+  lower.position.y = -0.004 - op * 0.02;
+  teeth.visible = op > 0.25;
+  chin.position.y = -0.065 - op * 0.012;
+
+  // Arme: locker hängen, beim Sprechen kleine Gesten
+  for (const a of arms) {
+    const g = talking ? (Math.sin(t * 2.3 + a.s) * 0.5 + 0.5) : 0;
+    a.shoulder.rotation.z = a.s * (0.08 + Math.sin(t * 1.6) * 0.01);
+    a.shoulder.rotation.x += ((-0.05 - g * 0.35 * (a.s > 0 ? 1 : 0.4)) - a.shoulder.rotation.x) * Math.min(1, dt * 3);
+    a.elbow.rotation.x += ((-0.15 - g * 0.9 * (a.s > 0 ? 1 : 0.4)) - a.elbow.rotation.x) * Math.min(1, dt * 3);
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- Bedienung ---------- */
+const SAMPLES = [
+  { t: "Xin chào em, hôm nay em thế nào?", l: "vi" },
+  { t: "Anh nhớ em nhiều lắm.", l: "vi" },
+  { t: "Hallo Tien, wie geht es dir heute?", l: "de" },
+  { t: "Ich bin stolz auf dich.", l: "de" },
+  { t: "Let's practice English together!", l: "en" },
+];
+const samplesEl = document.getElementById("samples");
+for (const s of SAMPLES) {
+  const b = document.createElement("button"); b.className = "chip"; b.textContent = s.t;
+  b.onclick = () => say(s.t, s.l); samplesEl.append(b);
+}
+
+// iPhone: Sprachausgabe beim ersten Tippen freischalten
+addEventListener("pointerdown", function unlock() {
+  if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }
+  removeEventListener("pointerdown", unlock);
+}, { once: true });
+
+let appCode = "";
+try { appCode = JSON.parse(localStorage.getItem("tien.code") || '""'); } catch (e) {}
+const err = document.getElementById("err");
+async function translateAndSay(from, to, btn) {
+  const text = document.getElementById("text").value.trim();
+  err.textContent = "";
+  if (!text) { err.textContent = "Bitte zuerst einen Satz eingeben."; return; }
+  if (!appCode) { err.textContent = "Kein App-Code gespeichert. Bitte erst in der App beim Zahnrad eintragen."; return; }
+  document.querySelectorAll(".cta").forEach((b) => (b.disabled = true));
+  sayEl.textContent = "…";
+  try {
+    const r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": appCode }, body: JSON.stringify({ text, from, to }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw d.error || "upstream";
+    say(d.translation, to);
+  } catch (e) {
+    sayEl.textContent = "";
+    err.textContent = e === "wrong_code" ? "Der App-Code stimmt nicht." : "Übersetzung gerade nicht möglich. Die Probesätze oben gehen trotzdem.";
+  } finally {
+    document.querySelectorAll(".cta").forEach((b) => (b.disabled = false));
+  }
+}
+document.getElementById("to-vi").onclick = (e) => translateAndSay("de", "vi", e.target);
+document.getElementById("to-de").onclick = (e) => translateAndSay("vi", "de", e.target);
+</script>
+</body>
+</html>
