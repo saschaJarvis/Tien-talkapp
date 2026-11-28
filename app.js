@@ -408,9 +408,9 @@ function hSay(vi,de,speakIt=store.get("tien.autospeak",true)){hParts=null;$("h-s
 // Lerntage (Flamme)
 function today(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
 function renderStreak(){
-  const st=store.get("tien.streak",{n:0,last:""}); const y=new Date(Date.now()-864e5);
-  const yk=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
-  const n=(st.last===today()||st.last===yk)?st.n:0;
+  // Lerntage am Stück aus dem Kalender (zählt alles: Lernen, Grammatik, Schreiben)
+  const days=new Set(store.get("tien.days",[]));let d=new Date(),n=0;if(!days.has(today()))d.setDate(d.getDate()-1);
+  while(days.has(d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate())){n++;d.setDate(d.getDate()-1)}
   $("streak").textContent="🔥 "+n+" ngày học · "+n+" Lerntage";
 }
 function markLearned(){
@@ -1189,7 +1189,7 @@ async function wCheck(btn,cv,res){
     if(gr.fixed&&gr.fixed.trim()!==text.trim()&&gr.fixed.trim()!==sol.trim()){const f=document.createElement("div");f.className="wfix";f.textContent="✔ "+gr.fixed;g.append(f)}
     gr.notes.forEach(n=>{const d=document.createElement("div");d.textContent="• "+n;g.append(d)});res.append(g)}
   if(sol) speakQueue([{t:sol,lang:wLang}]);
-  if(p>=85){wStreak++;const n=document.createElement("button");n.className="cta";n.textContent=vi?"Weiter ➜":"Tiếp theo · Weiter ➜";n.onclick=()=>{wNext();renderWrite();window.scrollTo(0,0)};res.append(n)}
+  if(p>=85){wStreak++;store.set("tien.stat.write",store.get("tien.stat.write",0)+1);const n=document.createElement("button");n.className="cta";n.textContent=vi?"Weiter ➜":"Tiếp theo · Weiter ➜";n.onclick=()=>{wNext();renderWrite();window.scrollTo(0,0)};res.append(n)}
   else {wStreak=0;wStrokes=[];wDraw(cv)}
 }
 $("tab-write").addEventListener("click",()=>{wTask=null;requestAnimationFrame(renderWrite)});
@@ -1249,7 +1249,118 @@ async function sAsk(){
   }catch(err){sBusy=false;wait.remove();const n=document.createElement("p");n.className="note warn";n.textContent=errText(err&&err.code?err:{code:"offline"});chat.append(n)}
 }
 $("tab-story").addEventListener("click",()=>requestAnimationFrame(renderStory));
-const savedView=["learn","vocab"].includes(store.get("tien.view","home"))?"home":store.get("tien.view","home");
+// ---------- Belohnungen: Level, Abzeichen, Überraschung bei 7 Tagen ----------
+const dk2=d=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+function tStreak(){const days=new Set(store.get("tien.days",[]));let d=new Date(),n=0;if(!days.has(dk2(d)))d.setDate(d.getDate()-1);while(days.has(dk2(d))){n++;d.setDate(d.getDate()-1)}return n}
+function tStats(){const sc=store.get("tien.scores",{}),T=[...(sc.de||[]),...(sc.en||[])];
+  const ok=T.filter(x=>x.p>=85).length, days=store.get("tien.days",[]).length;
+  const xp=ok*10+(T.length-ok)*3+days*15+store.get("tien.stat.write",0)*5+store.get("tien.story",[]).filter(m=>m.role==="user").length*4;
+  const lvl=Math.floor(Math.sqrt(xp/60))+1, lo=(lvl-1)**2*60, hi=lvl**2*60;
+  let vk=0;["de","en"].forEach(m=>vk+=store.get("tien.vocab."+m,[]).filter(x=>x.n&&x.ok/x.n>=.85).length);
+  let gk=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^tien\.gram\.(de|en)\./.test(k)&&store.get(k,0)>=85)gk++}
+  let sd=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^tien\.done\.(de|en)\./.test(k))sd+=store.get(k,0)}
+  return {n:T.length,ok,days,xp,lvl,lo,hi,streak:tStreak(),vk,gk,sd,write:store.get("tien.stat.write",0),story:store.get("tien.story",[]).filter(m=>m.role==="user").length,duel:store.get("tien.duels",{t:0,s:0}).t,letter:store.get("tien.letters",[]).some(l=>l.o)}}
+const BADGES=[["first","🌱","Bước đầu tiên","Erste Antwort",s=>s.n>=1],["ok10","⭐","10 câu đúng","10 richtig",s=>s.ok>=10],["ok100","🌟","100 câu đúng","100 richtig",s=>s.ok>=100],
+  ["s3","🔥","3 ngày liền","3 Tage am Stück",s=>s.streak>=3],["s7","💎","7 ngày liền","7 Tage am Stück",s=>s.streak>=7],["s30","👑","30 ngày liền","30 Tage am Stück",s=>s.streak>=30],
+  ["d30","📅","30 ngày học","30 Lerntage",s=>s.days>=30],["v20","📚","20 từ thuộc","20 Wörter sicher",s=>s.vk>=20],["g1","📐","Ngữ pháp đầu","Erstes Grammatik-Thema",s=>s.gk>=1],
+  ["sc1","🎬","Tình huống xong","Erste Situation geschafft",s=>s.sd>=1],["w10","✍️","Viết 10 từ","10 Mal richtig geschrieben",s=>s.write>=10],["st5","💬","Kể chuyện","5 Mal erzählt",s=>s.story>=5],
+  ["duel","⚔️","Thắng Sascha","Duell gewonnen",s=>s.duel>=1],["love","💌","Lá thư đầu","Ersten Brief geöffnet",s=>s.letter]];
+const toastQ=[];let toastOn=false;
+function toast(t){toastQ.push(t);if(!toastOn)toastNext()}
+function toastNext(){const t=toastQ.shift();if(t==null){toastOn=false;return}toastOn=true;const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.append(d);setTimeout(()=>d.classList.add("out"),2400);setTimeout(()=>{d.remove();toastNext()},2900)}
+function checkBadges(){const s=tStats(),have=store.get("tien.badges",[]);
+  BADGES.forEach(([id,em,vi,de,f])=>{if(!have.includes(id)&&f(s)){have.push(id);toast(em+" Huy hiệu mới · Neues Abzeichen: "+vi)}});store.set("tien.badges",have);
+  const m=Math.floor(s.streak/7)*7; if(m>=7&&m>store.get("tien.surprise",0)){store.set("tien.surprise",m);surprise(m)}
+  renderLevel();renderStreak()}
+function renderLevel(){const el=$("h-level");if(!el)return;const s=tStats(),have=store.get("tien.badges",[]);
+  el.innerHTML=`<div class="lvtop"><b>🏆 Cấp ${s.lvl} · Level ${s.lvl}</b><span>🎖 ${have.length}/${BADGES.length}</span></div><div class="lvbar"><i style="width:${Math.round(100*(s.xp-s.lo)/(s.hi-s.lo))}%"></i></div><small>${s.xp} XP · còn ${s.hi-s.xp} XP tới cấp ${s.lvl+1} · noch ${s.hi-s.xp} XP</small>`}
+function openRewards(){const s=tStats(),have=store.get("tien.badges",[]),g=$("rw-grid");g.replaceChildren();
+  $("rw-head").textContent=`🏆 Cấp ${s.lvl} · Level ${s.lvl} · 🔥 ${s.streak} ngày liền`;
+  BADGES.forEach(([id,em,vi,de])=>{const d=document.createElement("div");d.className="badge"+(have.includes(id)?" on":"");d.innerHTML=`<span>${em}</span><b></b><small></small>`;d.querySelector("b").textContent=vi;d.querySelector("small").textContent=de;g.append(d)});
+  const nx=7-(s.streak%7);$("rw-next").textContent=`🎁 Còn ${nx} ngày học nữa là có bất ngờ · Noch ${nx} Lerntage bis zur Überraschung`;
+  $("rewards").hidden=false}
+function surprise(n){const o=$("surprise");$("sp-n").textContent=n;o.hidden=false;
+  const h=o.querySelector(".hearts");h.replaceChildren();for(let i=0;i<26;i++){const x=document.createElement("i");x.textContent=["❤️","🌸","💛","✨","🎉"][i%5];x.style.left=Math.random()*100+"%";x.style.animationDelay=(Math.random()*2.5)+"s";x.style.fontSize=(16+Math.random()*22)+"px";h.append(x)}
+  speakQueue([{t:"Em yêu ơi, "+n+" ngày liền rồi! Anh tự hào về em lắm.",lang:"vi"}])}
+$("sp-close").onclick=()=>{$("surprise").hidden=true};
+$("rw-close").onclick=()=>{$("rewards").hidden=true};
+$("h-level").onclick=openRewards;
+{const _ss=saveScore;saveScore=function(m,p){_ss(m,p);if(m!=="vi")setTimeout(checkBadges,400)}}
+$("tab-home").addEventListener("click",()=>setTimeout(checkBadges,300));
+
+// ---------- 10. Reiter: Liebesbriefe (Sascha schreibt, Briefe öffnen sich am gewählten Tag) ----------
+const isoToday=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmtD=s=>{const [y,m,d]=s.split("-");return d+"."+m+"."+y};
+const lettersReady=()=>store.get("tien.letters",[]).filter(l=>l.d<=isoToday()&&!l.o).length;
+function letterDot(){const b=$("tab-letters");if(b)b.classList.toggle("dot",lettersReady()>0)}
+function renderLetters(){
+  const box=$("lt-box");box.replaceChildren();
+  const h=document.createElement("h2");h.className="gtitle";h.textContent="💌 Thư tình · Liebesbriefe";
+  let taps=0,tt=0,lp=0;h.onclick=()=>{taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,1500);if(taps>=5){taps=0;openSascha()}};
+  h.onpointerdown=()=>{lp=setTimeout(openSascha,1200)};h.onpointerup=h.onpointerleave=()=>clearTimeout(lp);
+  const n=document.createElement("p");n.className="note";n.style.margin="0";n.textContent="Thư anh viết cho em. Mỗi lá chỉ mở được vào đúng ngày 💛 · Briefe von Sascha, jeder öffnet sich erst an seinem Tag";
+  box.append(h,n);
+  const L=store.get("tien.letters",[]).slice().sort((a,b)=>a.d<b.d?-1:1), td=isoToday();
+  if(!L.length){const e=document.createElement("p");e.className="empty-chat";e.textContent="Chưa có thư nào… anh đang viết đấy 💛 · Noch keine Briefe";box.append(e)}
+  L.forEach(l=>{const c=document.createElement("div");const open=l.d<=td;c.className="letter"+(open?"":" locked")+(l.o?" read":"");
+    if(!open){const days=Math.round((new Date(l.d)-new Date(td))/864e5);c.innerHTML=`<span class="env">🔒</span><div><b></b><small>Mở vào ${fmtD(l.d)} · còn ${days} ngày · öffnet am ${fmtD(l.d)}</small></div>`;c.querySelector("b").textContent=l.t||"💌";box.append(c);return}
+    if(!l.o){c.innerHTML=`<span class="env">💌</span><div><b></b><small>Thư mới! Chạm để mở · Neuer Brief, antippen</small></div>`;c.querySelector("b").textContent=l.t||"Thư của anh";
+      c.onclick=()=>{const all=store.get("tien.letters",[]);const x=all.find(y=>y.id===l.id);if(x){x.o=Date.now();store.set("tien.letters",all)}c.classList.add("opening");setTimeout(()=>{renderLetters();letterDot();checkBadges()},650)};box.append(c);return}
+    c.innerHTML=`<div class="paper"><small>${fmtD(l.d)}</small><b></b><p></p><em>— Sascha ❤</em></div>`;c.querySelector("b").textContent=l.t||"";c.querySelector("p").textContent=l.x;box.append(c)});
+}
+// Versteckter Sascha-Bereich: 5× auf die Überschrift tippen oder lange drücken, dann PIN
+function openSascha(){const s=$("sa");s.hidden=false;const pin=store.get("tien.spin","");$("sa-pin").value="";$("sa-edit").hidden=true;$("sa-lock").hidden=false;
+  $("sa-msg").textContent=pin?"PIN eingeben":"Neue PIN festlegen (4 Ziffern). Tien kennt sie nicht.";}
+$("sa-ok").onclick=()=>{const v=$("sa-pin").value.trim(),pin=store.get("tien.spin","");
+  if(!/^\d{4}$/.test(v)){$("sa-msg").textContent="Bitte 4 Ziffern";return}
+  if(!pin) store.set("tien.spin",v); else if(v!==pin){$("sa-msg").textContent="Falsche PIN";return}
+  $("sa-lock").hidden=true;$("sa-edit").hidden=false;$("sa-d").value=isoToday();saList()};
+function saList(){const ul=$("sa-list");ul.replaceChildren();store.get("tien.letters",[]).slice().sort((a,b)=>a.d<b.d?-1:1).forEach(l=>{
+  const r=document.createElement("div");r.className="sarow";r.innerHTML=`<span></span><button class="chip">🗑</button>`;r.querySelector("span").textContent=fmtD(l.d)+" · "+(l.t||l.x.slice(0,30))+(l.o?" ✓ gelesen":"");
+  r.querySelector("button").onclick=()=>{store.set("tien.letters",store.get("tien.letters",[]).filter(y=>y.id!==l.id));saList();renderLetters();letterDot()};ul.append(r)})}
+$("sa-save").onclick=()=>{const d=$("sa-d").value,t=$("sa-t").value.trim(),x=$("sa-x").value.trim();if(!d||!x){$("sa-hint").textContent="Datum und Text fehlen";return}
+  const all=store.get("tien.letters",[]);all.push({id:Date.now().toString(36),d,t,x});store.set("tien.letters",all);$("sa-t").value="";$("sa-x").value="";$("sa-hint").textContent="Gespeichert 💌 Öffnet sich am "+fmtD(d);saList();renderLetters();letterDot()};
+$("sa-close").onclick=()=>{$("sa").hidden=true};
+$("tab-letters").addEventListener("click",()=>requestAnimationFrame(renderLetters));
+letterDot();
+
+// ---------- Duell: Tien (Deutsch) gegen Sascha (Vietnamesisch) auf einem Handy ----------
+const stripVi=t=>String(t||"").toLowerCase().replace(/đ/g,"d").normalize("NFD").replace(/[̀-ͯ]/g,"");
+function duelPct(a,t,lang){const p=matchPct(a,t);return lang==="vi"?Math.max(p,Math.round(.8*matchPct(stripVi(a),stripVi(t)))):p}
+function wkAvg(m){const all=store.get("tien.scores",{})[m]||[],w=wkStart(Date.now()),x=all.filter(s=>s.ts>=w);return x.length?{a:Math.round(x.reduce((q,s)=>q+s.p,0)/x.length),n:x.length}:{a:0,n:0}}
+function renderDuel(){const box=$("du-box");box.replaceChildren();const tot=store.get("tien.duels",{t:0,s:0});
+  const de=wkAvg("de"),en=wkAvg("en"),vi=wkAvg("vi"),tn=de.n+en.n,ta=tn?Math.round((de.a*de.n+en.a*en.n)/tn):0;
+  box.innerHTML=`<h2 class="gtitle">⚔️ Đấu · Duell</h2><p class="note" style="margin:0">Tien học tiếng Đức, Sascha học tiếng Việt. Ai giỏi hơn? · Wer lernt besser?</p>
+  <div class="vs"><div class="pl ${ta>vi.a?"lead":""}"><span>🌸</span><b>Tien</b><em>${ta}%</em><small>Tuần này · ${tn} câu</small></div><i>VS</i><div class="pl ${vi.a>ta?"lead":""}"><span>💪</span><b>Sascha</b><em>${vi.a}%</em><small>Diese Woche · ${vi.n} Sätze</small></div></div>
+  <div class="vs small"><div class="pl"><b>🏆 ${tot.t}</b><small>Tien thắng</small></div><i>Duelle</i><div class="pl"><b>🏆 ${tot.s}</b><small>Sascha gewinnt</small></div></div>
+  <button class="cta" id="du-go">⚔️ Bắt đầu đấu · Duell starten (5 Runden)</button>`;
+  $("du-go").onclick=duelStart}
+function duelPick(lang){const keep=lMode;lMode=lang;const L=vocabList();lMode=keep;return L[Math.floor(Math.random()*L.length)]}
+function duelStart(){const st={r:1,turn:"t",t:0,s:0,log:[]};duelTurn(st)}
+function duelTurn(st){const box=$("du-box");box.replaceChildren();const isT=st.turn==="t",lang=isT?"de":"vi",w=duelPick(lang);
+  const c=document.createElement("div");c.className="vcard";
+  c.innerHTML=`<small>Runde ${st.r}/5 · 🌸 Tien ${st.t} : ${st.s} Sascha 💪</small><div class="duwho">${isT?"🌸 Lượt của Tien · Tien ist dran":"💪 Sascha ist dran · Lượt của Sascha"}</div><b class="vm"></b><small>${isT?"Nói hoặc viết bằng tiếng Đức · Auf Deutsch":"Auf Vietnamesisch sagen oder schreiben"}</small><div class="vres"></div>`;
+  c.querySelector(".vm").textContent=w.m;
+  const row=document.createElement("div");row.className="lcomp";
+  row.innerHTML=`<button class="micdot" aria-label="Sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" autocomplete="off" placeholder="${isT?"Antwort…":"Trả lời…"}"><button class="cta" style="padding:10px 16px">➤</button>`;
+  const [mic,inp,send]=row.children;let done=false;
+  const check=()=>{if(done)return;const v=inp.value.trim();if(!v){inp.focus();return}done=true;const p=duelPct(v,w.w,lang);
+    if(isT)st.t+=p;else st.s+=p;saveScore(lang,p);
+    const rb=c.querySelector(".vres");rb.append(ring(p,60));const t=document.createElement("div");t.className="vsol";t.innerHTML="<b></b><i></i>";t.querySelector("b").textContent=w.w;t.querySelector("i").textContent=w.p?"🗣 "+w.p:"";rb.append(t);
+    speakQueue([{t:w.w,lang}]);
+    const nx=document.createElement("button");nx.className="cta";nx.textContent="Weiter ➜";nx.onclick=()=>{if(isT){st.turn="s"}else{st.turn="t";st.r++}if(st.r>5)duelEnd(st);else duelTurn(st)};c.append(nx)};
+  send.onclick=check;inp.onkeydown=e=>{if(e.key==="Enter")check()};
+  mic.onclick=()=>listen(lang,mic,inp,check,()=>{},null,{target:w.w,silence:2000});
+  box.append(c,row)}
+function duelEnd(st){const tot=store.get("tien.duels",{t:0,s:0}),tw=st.t>st.s,sw=st.s>st.t;if(tw)tot.t++;if(sw)tot.s++;store.set("tien.duels",tot);
+  const box=$("du-box");box.replaceChildren();const c=document.createElement("div");c.className="vcard";
+  c.innerHTML=`<small>Kết quả · Ergebnis</small><b class="vm">${tw?"🌸 Tien thắng! 🎉":sw?"💪 Sascha gewinnt!":"🤝 Hòa · Unentschieden"}</b><div class="vs"><div class="pl ${tw?"lead":""}"><b>Tien</b><em>${Math.round(st.t/5)}%</em></div><i>:</i><div class="pl ${sw?"lead":""}"><b>Sascha</b><em>${Math.round(st.s/5)}%</em></div></div>`;
+  const a=document.createElement("button");a.className="cta";a.textContent="Nochmal · Đấu lại";a.onclick=duelStart;
+  const b=document.createElement("button");b.className="chip";b.textContent="‹ Übersicht";b.onclick=renderDuel;box.append(c,a,b);
+  if(tw)speakQueue([{t:"Em thắng rồi! Giỏi quá!",lang:"vi"}]);checkBadges()}
+document.querySelectorAll('[data-go="duel"]').forEach(b=>b.addEventListener("click",()=>requestAnimationFrame(renderDuel)));
+setTimeout(checkBadges,1500);
+const savedView=["learn","vocab","duel"].includes(store.get("tien.view","home"))?"home":store.get("tien.view","home");
 const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
 renderPair(); renderChat(); setStatus(); setupMic(); loadPackFromCache();
 if(!appCode) $("settings").hidden=false;
