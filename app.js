@@ -688,10 +688,31 @@ function renderVocab(box){
     if(!vGroup&&(x.g||"")!==lastG){lastG=x.g||"";const h=document.createElement("div");h.className="vgh";const sc=SCEN[lastG];h.textContent=sc?sc.em+" "+(lMode==="vi"?sc.de:sc.vi+" · "+sc.de):(lMode==="vi"?"Aus deinen Stunden":"Từ bài học · Aus deinen Stunden");list.append(h)}
     const r=document.createElement("div");r.className="vrow";
     const pct=x.n?Math.round(100*x.ok/x.n):null, col=pct==null?"":pct>=85?"#6FD39B":pct>=60?"#D9A646":"#E2675A";
-    r.innerHTML=`<div class="vw"><b></b><i></i><span></span></div><em style="color:${col}">${pct==null?"":pct+"%"}</em><button class="say" aria-label="Vorlesen">${SAY}</button>`;
-    r.querySelector("b").textContent=x.w; r.querySelector("i").textContent=x.p?"🗣 "+x.p:""; r.querySelector("span").textContent=x.m;
+    r.innerHTML=`<div class="vw"><b></b><i></i><span></span><div class="vex"><q></q><i></i><span></span><button class="exsay" aria-label="Beispiel vorlesen">🔊</button></div></div><em style="color:${col}">${pct==null?"":pct+"%"}</em><button class="say" aria-label="Vorlesen">${SAY}</button>`;
+    r.querySelector("b").textContent=x.w; r.querySelector(".vw>i").textContent=x.p?"🗣 "+x.p:""; r.querySelector(".vw>span").textContent=x.m;
+    const ex=r.querySelector(".vex");
+    if(x.ex){ex.querySelector("q").textContent=x.ex;ex.querySelector("i").textContent=x.exp?"🗣 "+x.exp:"";ex.querySelector("span").textContent=x.exm||"";ex.querySelector(".exsay").onclick=()=>speakQueue([{t:x.ex,lang:vLang()}])}
+    else{ex.querySelector("q").textContent="…";ex.querySelector(".exsay").hidden=true;ex.classList.add("wait")}
     r.querySelector("button").onclick=()=>speakQueue([{t:x.w,lang:vLang()}]); list.append(r)});
   box.append(list);
+  fillExamples(L);
+}
+// Beispielsätze nachladen (einmal je Wort, dann gespeichert)
+let exBusy=false;
+async function fillExamples(L){
+  if(exBusy||!appCode||navigator.onLine===false) return;
+  const need=L.filter(x=>!x.ex&&!x.exFail).slice(0,25); if(!need.length) return;
+  exBusy=true; const mode=lMode;
+  try{
+    const r=await fetch("/api/teacher",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({mode,history:[{role:"user",text:"examples"}],examples:need.map(x=>x.w)})});
+    const d=await r.json().catch(()=>({})); if(!r.ok||!Array.isArray(d.items)) throw 0;
+    const all=store.get("tien.vocab."+mode,[]);
+    need.forEach((x,i)=>{const it=d.items.find(y=>normW(y.w).join(" ")===normW(x.w).join(" "))||d.items[i];const t=all.find(y=>y.w===x.w);if(!t)return;
+      if(it&&it.ex){t.ex=it.ex;t.exp=it.exp||"";t.exm=it.exm||""}else t.exFail=1});
+    store.set("tien.vocab."+mode,all);
+    exBusy=false;
+    if(lMode===mode&&!$("l-pick").hidden&&pickTab==="vocab"&&$("l-pick").querySelector(".vlist")) renderPick();
+  }catch(e){exBusy=false}
 }
 function vocabTrain(box){
   const L=vFiltered(); if(!L.length) return;

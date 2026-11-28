@@ -56,6 +56,32 @@ export default async function handler(req, res) {
         `When the learner has just produced the WHOLE goal sentence with SCORE 85 or more, write DONE: the goal sentence, then start a NEW goal sentence for the same scenario with STEP: 1/N.`
       : "");
 
+  // Beispielsätze für Vokabeln: mehrere Wörter auf einmal
+  const examples = Array.isArray((req.body || {}).examples) ? req.body.examples.slice(0, 25).map((w) => String(w).slice(0, 80)) : null;
+  if (examples && mode !== "chat") {
+    const pronStyle = mode === "vi"
+      ? "German spelling so a German reader says it right"
+      : "the casual way young Vietnamese people jot down how foreign words sound (everyday Vietnamese syllables with tone marks, hyphens inside words, e.g. Thank you -> xanh kiu, Ich hätte gern -> ích hét-tơ ghen)";
+    try {
+      const r = await client.beta.messages.create({
+        model: "claude-opus-5-5", max_tokens: 4000, output_config: { effort: "low" },
+        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        system: `For each ${MODES[mode]} vocabulary item, write ONE short, natural, useful everyday example sentence in ${MODES[mode]} (max 8 words) that uses it. ` +
+          `Output exactly one line per item, in the same order, format: item || example || pronunciation of the example || ${mode === "vi" ? "German" : "Vietnamese"} meaning of the example. ` +
+          `Pronunciation in ${pronStyle}. No numbering, no extra text.`,
+        messages: [{ role: "user", content: examples.join("\n") }],
+      });
+      const raw = r.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+      const items = raw.split("\n").map((l) => l.split("||").map((x) => x.trim())).filter((a) => a.length >= 4 && a[1])
+        .map(([w, ex, exp, exm]) => ({ w, ex, exp, exm }));
+      console.log("teacher: examples", { mode, asked: examples.length, got: items.length });
+      return res.status(200).json({ items });
+    } catch (error) {
+      console.error("teacher: upstream", error?.status, error?.name, error?.message);
+      return res.status(502).json({ error: "upstream" });
+    }
+  }
+
   if (mode !== "chat") {
     try {
       const response = await client.beta.messages.create({
