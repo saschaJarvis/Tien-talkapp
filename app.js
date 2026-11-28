@@ -209,21 +209,24 @@ $("fav").onclick=()=>{if(!lastOut.text)return;const h=hist.find(x=>x.t===lastOut
 // ---------- Zuhören (für das Gespräch) ----------
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
 let lis=null;
-function listen(lang,btn,field,done,msg,onText){
+function listen(lang,btn,field,done,msg,onText,opts){
+  opts=opts||{};
   msg=msg||note2;
   if(lis){lis.stop();return}
   const fallback=t=>{msg(t);try{field.focus()}catch(e){}};
   if(!SRC){fallback("Mikrofon geht hier nicht. Bitte im Textfeld das Mikrofon der Tastatur nutzen. · Hãy dùng micro trên bàn phím.");return}
   let want=true, base=field.value.trim(), timer=null, heard=false, fails=0, lastErr="", lastTxt="";
-  const SILENCE=1800;
+  const SILENCE=opts.silence||1800;
   const fin=()=>{want=false;clearTimeout(timer);try{r&&r.stop()}catch(e){}};
   let r=null;
   const off=()=>{if(onText)onText(null);lis=null;btn.classList.remove("live");btn.closest(".side")?.classList.remove("live");clearTimeout(timer)};
   const run=()=>{
-    r=new SRC(); r.lang=SPEECH[lang]; r.interimResults=true; r.continuous=true;
+    r=new SRC(); r.lang=SPEECH[lang]; r.interimResults=true; r.continuous=true; r.maxAlternatives=opts.target?5:1;
     r.onstart=()=>msg("Anh đang nghe… · Ich höre zu…");
     // Stille-Erkennung: nur neue Wörter verlängern die Aufnahme (iPhone wiederholt sonst denselben Text endlos)
-    r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript;const v=((base?base+" ":"")+t).trim();
+    r.onresult=e=>{let t="";
+      // Mehrere Erkennungs-Varianten: beim Lernen die nehmen, die dem Zielsatz am nächsten ist
+      for(const x of e.results){let best=x[0];if(opts.target&&x.length>1){let bp=-1;for(let a=0;a<x.length;a++){const q=matchPct(x[a].transcript,opts.target);if(q>bp){bp=q;best=x[a]}}}t+=best.transcript}const v=((base?base+" ":"")+t).trim();
       if(v===lastTxt)return; lastTxt=v; heard=true; field.value=v; clearTimeout(timer);
       if(onText&&onText(v)===true){fin();return}
       timer=setTimeout(fin,SILENCE)};
@@ -522,7 +525,7 @@ document.getElementById("tab-home").addEventListener("click",()=>{renderStreak()
 async function teacherCall(mode,history,scenario){
   if(navigator.onLine===false) throw {code:"offline"};
   if(!appCode) throw {code:"no_code"};
-  let r; try{r=await fetch("/api/teacher",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({mode,history,scenario:scenario||""})})}catch(e){throw {code:"offline"}}
+  let r; try{r=await fetch("/api/teacher",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({mode,history,scenario:scenario||"",voice:!!(mode!=="chat"&&typeof lVoice!=="undefined"&&lVoice)})})}catch(e){throw {code:"offline"}}
   const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"}; return d.text;
 }
 function parseTagged(text){
@@ -679,10 +682,10 @@ function lessonSend(){
 $("l-send").onclick=lessonSend;
 $("l-in").onkeydown=e=>{if(e.key==="Enter")lessonSend()};
 // Live-Balken: vergleicht beim Sprechen laufend mit dem Zielsatz, stoppt sofort bei >= 85 %
-const normW=t=>String(t||"").toLowerCase().normalize("NFC").replace(/[.,!?;:"“”„'’()¿¡…-]/g," ").split(/\s+/).filter(Boolean);
+const normW=t=>String(t||"").toLowerCase().normalize("NFC").replace(/ä/g,"a").replace(/ö/g,"o").replace(/ü/g,"u").replace(/ß/g,"ss").replace(/[.,!?;:"“”„'’()¿¡…-]/g," ").split(/\s+/).filter(Boolean);
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);
   for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
-const sameW=(a,b)=>a===b||(Math.max(a.length,b.length)>3&&lev(a,b)<=1);
+const sameW=(a,b)=>{if(a===b)return true;const n=Math.max(a.length,b.length);return n>3&&lev(a,b)<=(n>6?2:1)};
 function matchPct(said,target){
   const a=normW(said),b=normW(target); if(!b.length) return 0;
   const L=Array.from({length:a.length+1},()=>Array(b.length+1).fill(0));
@@ -691,7 +694,7 @@ function matchPct(said,target){
   return Math.max(0,Math.round(100*L[a.length][b.length]/b.length-extra*5));
 }
 function lessonTargetNow(){const last=[...lHist].reverse().find(m=>m.role==="assistant");if(!last)return "";const t=lTarget(parseTagged(last.text));return t.length?t[0].t:""}
-let liveEl=null;
+let liveEl=null, lVoice=false;
 // Senkrechter Balken fest am rechten Rand: läuft beim Sprechen live mit, sonst zeigt er die letzte Bewertung
 function vbar(p,live){const w=$("l-vbar");if(!w)return;const v=p==null?0:p,col=v>=85?"#6FD39B":v>=60?"#D9A646":"#E2675A";
   const f=w.querySelector("i");f.style.height=v+"%";f.style.background=col;const b=w.querySelector("b");b.textContent=p==null?"–":(v>=85?"✓":"")+v+"%";b.style.color=p==null?"":col;
@@ -717,7 +720,8 @@ function liveBar(v){
   liveEl.scrollIntoView({behavior:"smooth",block:"end"});
   return p!=null&&p>=85;
 }
-$("l-mic").onclick=()=>listen(lMode,$("l-mic"),$("l-in"),lessonSend,t=>{$("l-in").placeholder=t||"Trả lời… · Antworten…"},liveBar);
+$("l-mic").onclick=()=>{lVoice=true;listen(lMode,$("l-mic"),$("l-in"),lessonSend,t=>{$("l-in").placeholder=t||"Trả lời… · Antworten…"},liveBar,{target:lessonTargetNow(),silence:2600})};
+$("l-in").addEventListener("input",()=>{lVoice=false});
 $("l-new").onclick=()=>{lHist=[];store.set(LKEY(),[]);renderLesson();lessonTurn()};
 renderStreak();
 

@@ -14,6 +14,7 @@ export default async function handler(req, res) {
   }
   const { mode, history } = req.body || {};
   const scenario = String((req.body || {}).scenario || "").slice(0, 60);
+  const voice = !!(req.body || {}).voice;
   if (!(mode in MODES) || !Array.isArray(history) || !history.length) return res.status(400).json({ error: "bad_request" });
   const msgs = history.slice(-MAX_TURNS).map((m) => ({
     role: m.role === "assistant" ? "assistant" : "user",
@@ -44,6 +45,7 @@ export default async function handler(req, res) {
     `FIXPRON: pronunciation of FIX   -> only together with FIX.\n` +
     `NEXTPRON: pronunciation of NEXT.\n` +
     `Pronunciation lines are written in ${mode === "vi" ? "German spelling, so a German reader pronounces it right (e.g. Anh yêu em -> ain i-ëu em), tones as hints like (steigend)/(fallend)" : "the casual, cool way young Vietnamese people jot down how a foreign phrase sounds for each other (like on Facebook or TikTok), exactly how a Vietnamese speaker would naturally say it: everyday Vietnamese syllables with tone marks, hyphens inside words, loose and easy, not a strict textbook transcription, no IPA, no foreign letters like ä ö ü ß w (e.g. Thank you -> xanh kiu; Good morning -> gút mo-ninh; Ich hätte gern -> ích hét-tơ ghen; zwei Brötchen -> xvai brớt-chần; Wie geht es dir? -> vi ghết ét đia?)"}.\n` +
+    (voice ? `The learner's last answer was SPOKEN and turned into text by phone speech recognition, which often mishears accented speakers. Grade the pronunciation she most likely produced, not the recognition errors: ignore case, punctuation and spelling; treat words that sound alike or are typical mishearings of the target words as correct; only take points off for clearly wrong or missing words.\n` : "") +
     `Always write NEXT, NEXTPRON and NEXTX. Keep every line short. At most one emoji in total.` +
     (scenario
       ? `\nSCENARIO: "${scenario}". Choose ONE useful goal sentence for this real-life situation (6-10 words, natural everyday ${MODES[mode]}). ` +
