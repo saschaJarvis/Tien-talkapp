@@ -656,6 +656,14 @@ function vocabList(){
     L=base.concat(L);
     store.set(VKEY(),L); store.set(sk,true);
   }
+  // feste Beispielsätze für den Grundwortschatz (auch für schon gespeicherte Listen)
+  const xk="tien.vexseed."+lMode;
+  if(!store.get(xk,false)&&typeof VOCAB_EX!=="undefined"&&typeof VOCAB_BASE!=="undefined"){
+    Object.entries(VOCAB_BASE).forEach(([g,rows])=>rows.forEach((r,i)=>{const x=(VOCAB_EX[g]||[])[i];if(!x)return;
+      const w=lMode==="de"?r[0]:lMode==="en"?r[2]:r[4], e=lMode==="de"?[x[0],x[1],x[4]]:lMode==="en"?[x[2],x[3],x[4]]:[x[4],x[5],x[0]];
+      const t=L.find(y=>normW(y.w).join(" ")===normW(w).join(" "));if(t){t.ex=e[0];t.exp=e[1];t.exm=e[2];delete t.exFail}}));
+    store.set(VKEY(),L); store.set(xk,true);
+  }
   return L;
 }
 let vGroup="";
