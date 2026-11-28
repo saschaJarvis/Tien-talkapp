@@ -209,23 +209,32 @@ $("fav").onclick=()=>{if(!lastOut.text)return;const h=hist.find(x=>x.t===lastOut
 // ---------- Zuhören (für das Gespräch) ----------
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
 let lis=null;
-function listen(lang,btn,field,done){
+function listen(lang,btn,field,done,msg){
+  msg=msg||note2;
   if(lis){lis.stop();return}
-  if(!SRC){note2("Mikrofon geht hier nicht. Bitte das Mikrofon der Tastatur nutzen.");return}
-  let want=true, base=field.value.trim(), timer=null;
+  const fallback=t=>{msg(t);try{field.focus()}catch(e){}};
+  if(!SRC){fallback("Mikrofon geht hier nicht. Bitte im Textfeld das Mikrofon der Tastatur nutzen. · Hãy dùng micro trên bàn phím.");return}
+  let want=true, base=field.value.trim(), timer=null, heard=false, fails=0, lastErr="";
   const fin=()=>{want=false;clearTimeout(timer);try{r&&r.stop()}catch(e){}};
   let r=null;
+  const off=()=>{lis=null;btn.classList.remove("live");btn.closest(".side")?.classList.remove("live");clearTimeout(timer)};
   const run=()=>{
     r=new SRC(); r.lang=SPEECH[lang]; r.interimResults=true; r.continuous=true;
-    r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript;field.value=((base?base+" ":"")+t).trim();clearTimeout(timer);timer=setTimeout(fin,3000)};
-    r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed")want=false};
+    r.onstart=()=>msg("Anh đang nghe… · Ich höre zu…");
+    r.onresult=e=>{heard=true;let t="";for(const x of e.results)t+=x[0].transcript;field.value=((base?base+" ":"")+t).trim();clearTimeout(timer);timer=setTimeout(fin,3000)};
+    r.onerror=e=>{lastErr=e.error||"";fails++;if(["not-allowed","service-not-allowed","audio-capture"].includes(lastErr)||fails>3)want=false};
     r.onend=()=>{base=field.value.trim();if(want){try{run();return}catch(e){}}
-      lis=null;btn.classList.remove("live");btn.closest(".side")?.classList.remove("live");clearTimeout(timer);if(field.value.trim())done()};
+      off();
+      if(field.value.trim()){msg("");done();return}
+      if(lastErr==="not-allowed"||lastErr==="audio-capture") fallback("Bitte Mikrofon erlauben: Einstellungen → Safari → Mikrofon. · Hãy cho phép micro.");
+      else if(lastErr==="service-not-allowed") fallback("Die Spracherkennung ist hier gesperrt. Bitte im Textfeld das Mikrofon der Tastatur nutzen. · Hãy dùng micro trên bàn phím.");
+      else if(!heard) msg("Anh chưa nghe thấy gì. Em nói lại nhé! · Nichts gehört, bitte noch einmal.");
+    };
     r.start();
   };
   lis={stop:fin}; btn.classList.add("live"); btn.closest(".side")?.classList.add("live");
-  try{run()}catch(e){lis=null;btn.classList.remove("live")}
-  timer=setTimeout(fin,8000);
+  try{run()}catch(e){off();fallback("Mikrofon konnte nicht starten. Bitte das Tastatur-Mikrofon nutzen.");return}
+  timer=setTimeout(fin,10000);
 }
 function note2(t){const c=$("chat-empty");if(c){c.hidden=false;c.textContent=t}}
 
@@ -422,7 +431,7 @@ async function homeHandle(text){
     speakQueue(parts);
   }catch(e){hSay("Em nói lại được không? Anh chưa nghe rõ.",errText(e),false)}
 }
-$("h-mic").onclick=()=>{$("h-in").value="";listen("vi",$("h-mic"),$("h-in"),()=>{const v=$("h-in").value;$("h-in").value="";homeHandle(v)})};
+$("h-mic").onclick=()=>{$("h-in").value="";listen("vi",$("h-mic"),$("h-in"),()=>{const v=$("h-in").value;$("h-in").value="";homeHandle(v)},t=>{$("h-heard").textContent=t})};
 $("h-send").onclick=()=>{const v=$("h-in").value;$("h-in").value="";homeHandle(v)};
 $("h-in").onkeydown=e=>{if(e.key==="Enter")$("h-send").click()};
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g.startsWith("learn-"))startLesson(g.slice(6));else goView(g)});
@@ -476,7 +485,7 @@ function lessonSend(){
 }
 $("l-send").onclick=lessonSend;
 $("l-in").onkeydown=e=>{if(e.key==="Enter")lessonSend()};
-$("l-mic").onclick=()=>listen(lMode,$("l-mic"),$("l-in"),lessonSend);
+$("l-mic").onclick=()=>listen(lMode,$("l-mic"),$("l-in"),lessonSend,t=>{$("l-in").placeholder=t||"Trả lời… · Antworten…"});
 $("l-new").onclick=()=>{lHist=[];store.set("tien.lesson."+lMode,[]);renderLesson();lessonTurn()};
 renderStreak();
 
