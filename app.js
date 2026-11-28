@@ -603,7 +603,7 @@ async function lessonTurn(){
   const box=$("lchat"), wait=lBubble({role:"assistant",text:null}); box.append(wait); wait.scrollIntoView({behavior:"smooth",block:"end"});
   try{
     const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}],lScen()?SCEN[lScen()].en:"");
-    lHist.push({role:"assistant",text:t}); store.set("tien.lesson."+lMode,lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null) saveScore(lMode,sc);}
+    lHist.push({role:"assistant",text:t}); store.set(LKEY(),lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null) saveScore(lMode,sc);} if(/^\s*DONE\s*:/im.test(t)&&lScen()){const dk="tien.done."+lMode+"."+lScen();store.set(dk,store.get(dk,0)+1)}
     {const sc=scoreOf(t),mine=[...box.querySelectorAll(".bub.tien")].pop(); if(sc!=null&&mine&&!mine.querySelector(".sbar")) mine.append(scoreBar(sc));}
     wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",true)) speakQueue(lTarget(parseTagged(t))); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
@@ -621,23 +621,36 @@ const SCEN={
   family:{em:"👨‍👩‍👧",vi:"Gia đình",de:"Familie",en:"talking about family"},
   love:{em:"❤️",vi:"Tình yêu",de:"Liebe",en:"sweet words for your partner"}};
 const lScen=()=>store.get("tien.scen."+lMode,"");
+const LKEY=()=>"tien.lesson."+lMode+(lScen()?"."+lScen():"");
+// Nächste Ebene: Alltagssituationen als Kacheln, dann die Stunde zur gewählten Situation
+function showPick(on){$("l-pick").hidden=!on;["lchat","l-scen"].forEach(id=>$(id).hidden=on);document.querySelector("#view-learn .lcomp").hidden=on;$("l-new").hidden=on;if(on)renderPick()}
+function renderPick(){
+  const box=$("l-pick"); box.replaceChildren();
+  const h=document.createElement("h3"); h.textContent=lMode==="vi"?"Alltagssituationen":"Tình huống hằng ngày · Alltagssituationen"; box.append(h);
+  const g=document.createElement("div"); g.className="tiles"; box.append(g);
+  [["",{em:"✨",vi:"Tự do",de:"Freies Lernen"}],...Object.entries(SCEN)].forEach(([k,v])=>{
+    const b=document.createElement("button"); b.className="tile";
+    const n=k?store.get("tien.done."+lMode+"."+k,0):0, started=store.get("tien.lesson."+lMode+(k?"."+k:""),[]).length>0;
+    b.innerHTML=`<span class="em">${v.em}</span><b></b><small></small>${n?`<i class="badge">✓ ${n}</i>`:started?`<i class="badge go">…</i>`:""}`;
+    b.querySelector("b").textContent=lMode==="vi"?v.de:v.vi; b.querySelector("small").textContent=lMode==="vi"?v.vi:v.de;
+    b.onclick=()=>pickScen(k); g.append(b)});
+}
 function renderScen(){
   const box=$("l-scen"); if(!box) return; box.replaceChildren();
-  const all=document.createElement("button"); all.className="chip"+(lScen()?"":" on"); all.textContent=lMode==="vi"?"✨ Frei":"✨ Tự do · Frei"; all.onclick=()=>pickScen(""); box.append(all);
-  Object.entries(SCEN).forEach(([k,v])=>{const b=document.createElement("button");b.className="chip"+(lScen()===k?" on":"");
-    b.textContent=v.em+" "+(lMode==="vi"?v.de:v.vi+" · "+v.de);b.onclick=()=>pickScen(k);box.append(b)});
-  const on=box.querySelector(".on"); if(on) on.scrollIntoView({inline:"center",block:"nearest"});
+  const back=document.createElement("button"); back.className="chip"; back.textContent=lMode==="vi"?"‹ Situationen":"‹ Tình huống · Situationen"; back.onclick=()=>showPick(true);
+  const sc=SCEN[lScen()], cur=document.createElement("span"); cur.className="cur";
+  cur.textContent=sc?sc.em+" "+(lMode==="vi"?sc.de:sc.vi+" · "+sc.de):(lMode==="vi"?"✨ Freies Lernen":"✨ Tự do · Frei");
+  box.append(back,cur);
 }
-function pickScen(k){store.set("tien.scen."+lMode,k);lHist=[];store.set("tien.lesson."+lMode,[]);renderScen();renderLesson();lessonTurn()}
+function pickScen(k){store.set("tien.scen."+lMode,k);lHist=store.get(LKEY(),[]);showPick(false);renderScen();renderLesson();
+  if(!lHist.length) lessonTurn(); else $("lchat").lastElementChild&&$("lchat").lastElementChild.scrollIntoView({block:"end"})}
 const START=()=>{const sc=lScen()&&SCEN[lScen()];if(lMode==="vi")return sc?"Szenario: "+sc.de+". Los geht's.":"Lass uns mit der heutigen Lektion anfangen.";return sc?"Bắt đầu tình huống: "+sc.vi+" ("+sc.de+").":"Bắt đầu bài học hôm nay nhé."};
 function startLesson(lang){
-  lMode=lang; lHist=store.get("tien.lesson."+lMode,[]);
+  lMode=lang; lHist=[];
   $("l-title").textContent=lang==="vi"?"👩‍🏫 Cô giáo":"👨‍🏫 Thầy Sascha";
   $("l-sub").textContent=lang==="de"?"Tiếng Đức · Deutsch":lang==="en"?"Tiếng Anh · Englisch":"Tiếng Việt · Vietnamesisch für Sascha";
   $("l-in").placeholder=lang==="vi"?"Antworten… · Trả lời…":"Trả lời… · Antworten…";
-  goView("learn"); renderScen(); renderLesson(); renderAvg();
-  if(!lHist.length) lessonTurn();
-  else $("lchat").lastElementChild&&$("lchat").lastElementChild.scrollIntoView({block:"end"});
+  goView("learn"); renderAvg(); showPick(true);
 }
 function lessonSend(){
   const f=$("l-in"), v=f.value.trim(); if(!v){f.focus();return} f.value="";
@@ -648,7 +661,7 @@ function lessonSend(){
 $("l-send").onclick=lessonSend;
 $("l-in").onkeydown=e=>{if(e.key==="Enter")lessonSend()};
 $("l-mic").onclick=()=>listen(lMode,$("l-mic"),$("l-in"),lessonSend,t=>{$("l-in").placeholder=t||"Trả lời… · Antworten…"});
-$("l-new").onclick=()=>{lHist=[];store.set("tien.lesson."+lMode,[]);renderLesson();lessonTurn()};
+$("l-new").onclick=()=>{lHist=[];store.set(LKEY(),[]);renderLesson();lessonTurn()};
 renderStreak();
 
 // ---------- Startbildschirm ----------

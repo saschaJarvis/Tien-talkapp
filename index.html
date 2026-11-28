@@ -322,6 +322,16 @@ header{position:relative;z-index:1}
 .bub .done{border:1px solid rgba(111,211,155,.6);background:rgba(111,211,155,.14);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
 .bub .done small{color:#6FD39B;font-weight:700}
 .bub .done b{font-size:1.05rem}
+.scen{align-items:center}
+.scen .cur{font-weight:600;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lpick h3{margin:2px 0 8px;font-family:var(--serif);font-style:italic;font-weight:600;font-size:1.15rem}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tile{position:relative;border:1px solid var(--line);background:linear-gradient(180deg,var(--panel-2),var(--panel));color:var(--egg);border-radius:18px;padding:16px 10px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.tile .em{font-size:2rem;line-height:1.2}
+.tile b{font-size:.98rem}
+.tile small{font-size:.75rem;color:var(--muted)}
+.tile .badge{position:absolute;top:8px;right:8px;font-style:normal;font-size:.7rem;font-weight:700;background:rgba(111,211,155,.2);color:#6FD39B;border:1px solid rgba(111,211,155,.5);border-radius:99px;padding:2px 7px}
+.tile .badge.go{background:rgba(217,166,70,.18);color:#D9A646;border-color:rgba(217,166,70,.5)}
 .calleg{display:flex;gap:10px;flex-wrap:wrap;font-size:.7rem;color:var(--muted)}
 .calleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .sheet .card{max-height:92vh;overflow:auto}
@@ -452,6 +462,7 @@ header{position:relative;z-index:1}
     <div style="display:flex;flex-direction:column;gap:12px">
       <div class="learn-head"><span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><div style="flex:1;min-width:0"><h2 class="section-title" style="font-size:1.05rem" id="l-title">👨‍🏫 Thầy Sascha</h2><div class="note" style="margin:0" id="l-sub">Tiếng Đức · Deutsch</div></div>
         <div id="l-avg"></div><button class="chip" id="l-new">Bài mới</button></div>
+      <div class="lpick" id="l-pick" hidden></div>
       <div class="scen" id="l-scen"></div>
       <div class="ltotal" id="l-total" hidden></div>
       <div class="lchat" id="lchat"></div>
@@ -629,7 +640,7 @@ header{position:relative;z-index:1}
     <button class="chip" id="song-pick" style="align-self:flex-start">🎵 Bài hát chào mừng · Begrüßungslied wählen</button>
     <input type="file" id="song-file" accept="audio/*,.m4a,.mp3" hidden>
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
-    <p class="note" style="margin:0">Phiên bản · Version 38 (Szenarien)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 39 (Alltagssituationen)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
