@@ -736,6 +736,15 @@ const savedView=store.get("tien.view","home")==="learn"?"home":store.get("tien.v
 const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
 renderPair(); renderChat(); setStatus(); setupMic(); loadPackFromCache();
 if(!appCode) $("settings").hidden=false;
-if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+// Updates automatisch holen: beim Öffnen und bei jeder Rückkehr in die App nach neuer Version schauen, dann einmal neu laden.
+if("serviceWorker" in navigator){
+  const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!hadCtrl||reloaded)return;reloaded=true;location.reload()});
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{
+    const check=()=>reg.update().catch(()=>{});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check()});
+    setInterval(check,30*60*1000);
+  }).catch(()=>{});
+}
 if("speechSynthesis" in window){speechSynthesis.getVoices();}
 })();
