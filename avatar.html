@@ -356,6 +356,15 @@ function say(text, lang) {
   setTimeout(() => { if (!started) { begin(); setTimeout(() => (speech = null), text.length * CHAR_SEC * 1000 + 300); } }, 900);
 }
 
+// Eingebettet (z. B. im Kreis der Begrüßung): die App spricht selbst und sagt der Figur nur Bescheid.
+// parent: iframe.contentWindow.postMessage({ type: "avatar-talk", text: "Xin chào", on: true }, location.origin)
+//         ... und am Ende { type: "avatar-talk", on: false }
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== "avatar-talk") return;
+  if (e.data.on) speech = { text: String(e.data.text || "a a a a a a a a a a a a"), idx: 0, t0: performance.now() };
+  else speech = null;
+});
+
 /* ---------- Leben: Atmen, Blinzeln, Blick, Gesten ---------- */
 let nextBlink = 1.5, blinkT = -1;
 const pointer = new THREE.Vector2();
