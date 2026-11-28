@@ -263,8 +263,8 @@ $("chat-new").onclick=()=>{chat=[];store.set("tien.chat",chat);renderChat()};
 
 
 // ---------- Begrüßung von Sascha ----------
-const W_VI="Chào em Tien! Anh làm ứng dụng này chỉ dành riêng cho em. Mỗi ngày mình cùng học một chút tiếng Đức và tiếng Anh nhé. Anh sẽ chỉnh mọi thứ trong ứng dụng cho thật hợp với em. Cố lên nhé, anh luôn ở bên em!";
-const W_DE="Hallo Tien! Diese App habe ich nur für dich gebaut. Jeden Tag lernen wir zusammen ein bisschen Deutsch und Englisch. Ich passe alles in der App genau auf dich an. Du schaffst das, ich bin immer an deiner Seite!";
+const W_VI="Chào em Tien! Anh làm ứng dụng này chỉ dành riêng cho em. Mỗi ngày hai đứa mình cùng học một chút tiếng Đức và tiếng Anh nhé. Anh sẽ chỉnh mọi thứ trong ứng dụng cho thật hợp với em. Em làm được mà! Anh luôn ở bên em, em yêu của anh.";
+const W_DE="Hallo Tien, diese App habe ich nur für dich gebaut. Jeden Tag lernen wir beide zusammen ein bisschen Deutsch und Englisch. Ich passe alles in der App genau auf dich an. Du schaffst das. Ich bin immer an deiner Seite, mein Schatz.";
 function showWelcome(){
   const w=$("welcome"), vi=$("w-vi"); vi.replaceChildren();
   W_VI.split(" ").forEach((t,i)=>{const sp=document.createElement("span");sp.textContent=t;sp.style.animationDelay=(0.5+i*0.09)+"s";vi.append(sp,document.createTextNode(" "))});
