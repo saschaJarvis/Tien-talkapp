@@ -387,7 +387,7 @@ function goView(v){
   document.querySelectorAll(".view").forEach(x=>{const on=x.id==="view-"+v;x.hidden=!on;if(on){x.classList.remove("fade");void x.offsetWidth;x.classList.add("fade")}});
   window.scrollTo(0,0);
 }
-function hSay(vi,de,speakIt=true){$("h-say").textContent=vi;$("h-sub").textContent=de;if(speakIt)speakQueue([{t:vi,lang:"vi"}])}
+function hSay(vi,de,speakIt=false){hParts=null;$("h-say").textContent=vi;$("h-sub").textContent=de;if(speakIt)speakQueue([{t:vi,lang:"vi"}])}
 
 // Lerntage (Flamme)
 function today(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
@@ -477,7 +477,9 @@ function intent(raw){
   if(/câu mẫu|sätze|phrases/.test(t)) return "phrases";
   return null;
 }
-let homeChat=[];
+let homeChat=[], hParts=null;
+// Sascha spricht nur, wenn Tien auf die Sprechblase tippt (Tiens Wunsch: nicht so viel reden)
+document.querySelector(".say-bubble").onclick=()=>speakQueue(hParts||[{t:$("h-say").textContent,lang:"vi"}]);
 async function homeHandle(text){
   text=(text||"").trim(); if(!text) return;
   $("h-heard").textContent="„"+text+"“";
@@ -496,7 +498,7 @@ async function homeHandle(text){
   try{
     const r=await teacherCall("chat",homeChat); homeChat.push({role:"assistant",text:r});
     const parts=parseTagged(r); $("h-say").textContent=parts.map(p=>p.t).join(" "); $("h-sub").textContent="";
-    speakQueue(parts);
+    hParts=parts; if(store.get("tien.autospeak",false)) speakQueue(parts);
   }catch(e){hSay("Em nói lại được không? Anh chưa nghe rõ.",errText(e),false)}
 }
 $("h-mic").onclick=()=>{$("h-in").value="";listen("vi",$("h-mic"),$("h-in"),()=>{const v=$("h-in").value;$("h-in").value="";homeHandle(v)},t=>{$("h-heard").textContent=t})};
@@ -557,7 +559,7 @@ async function lessonTurn(){
   try{
     const t=await teacherCall(lMode,lHist.length?lHist:[{role:"user",text:START()}]);
     lHist.push({role:"assistant",text:t}); store.set("tien.lesson."+lMode,lHist.slice(-30)); {const sc=scoreOf(t); if(sc!=null) saveScore(lMode,sc);}
-    wait.replaceWith(lBubble(lHist[lHist.length-1])); speakQueue(parseTagged(t)); markLearned();
+    wait.replaceWith(lBubble(lHist[lHist.length-1])); if(store.get("tien.autospeak",false)) speakQueue(parseTagged(t)); markLearned();
   }catch(e){wait.replaceWith(lBubble({role:"assistant",text:"VI: "+errText(e)}))}
   box.lastElementChild.scrollIntoView({behavior:"smooth",block:"end"});
 }
@@ -694,6 +696,8 @@ $("search").addEventListener("input",renderPhrases);
 // ---------- settings ----------
 $("open-settings").onclick=()=>{$("code").value=appCode;$("settings").hidden=false};
 $("settings-close").onclick=()=>{$("settings").hidden=true};
+$("autospeak").checked=store.get("tien.autospeak",false);
+$("autospeak").onchange=e=>store.set("tien.autospeak",e.target.checked);
 $("settings-save").onclick=()=>{appCode=$("code").value.trim();store.set("tien.code",appCode);$("settings").hidden=true;setStatus()};
 if(window.navigator.standalone||matchMedia("(display-mode: standalone)").matches) $("install-hint").hidden=true;
 

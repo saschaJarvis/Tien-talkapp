@@ -256,7 +256,8 @@ header{position:relative;z-index:1}
 .home{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;padding-top:4px}
 .home .ava-ring .ava{width:150px;height:150px;border-width:3px}
 .streak{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;color:var(--gold);border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:rgba(22,15,13,.5)}
-.say-bubble{position:relative;max-width:440px;width:100%;box-sizing:border-box;background:linear-gradient(180deg,rgba(194,57,45,.3),rgba(34,24,21,.92));border:1px solid rgba(226,103,90,.5);border-radius:22px;padding:16px 18px;min-height:64px}
+.say-bubble::after{content:"🔊";position:absolute;right:10px;bottom:8px;font-size:.8rem;opacity:.55}
+.say-bubble{cursor:pointer;position:relative;max-width:440px;width:100%;box-sizing:border-box;background:linear-gradient(180deg,rgba(194,57,45,.3),rgba(34,24,21,.92));border:1px solid rgba(226,103,90,.5);border-radius:22px;padding:16px 18px;min-height:64px}
 .say-bubble::before{content:"";position:absolute;top:-9px;left:50%;width:16px;height:16px;margin-left:-8px;transform:rotate(45deg);background:#5A2620;border-left:1px solid rgba(226,103,90,.5);border-top:1px solid rgba(226,103,90,.5)}
 .say-bubble .vi{font-size:1.2rem;font-weight:600;line-height:1.4}
 .say-bubble .sub{font-size:.88rem;color:var(--muted);margin-top:6px;font-family:var(--serif);font-style:italic}
@@ -403,7 +404,7 @@ header{position:relative;z-index:1}
     <div class="home">
       <span class="streak" id="streak" role="button" tabindex="0">🔥 0 ngày học</span>
       <span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
-      <div class="say-bubble"><div class="vi" id="h-say">Chào em! Hôm nay em muốn làm gì?</div><div class="sub" id="h-sub">Hallo! Was möchtest du heute machen?</div></div>
+      <div class="say-bubble" role="button" title="Antippen zum Vorlesen"><div class="vi" id="h-say">Chào em! Hôm nay em muốn làm gì?</div><div class="sub" id="h-sub">Hallo! Was möchtest du heute machen?</div></div>
       <div class="you-said" id="h-heard"></div>
       <button class="micdot" id="h-mic" aria-label="Mit Sascha sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <div class="hint2">Nhấn và nói với anh · Antippen und mit mir sprechen</div>
@@ -597,10 +598,11 @@ header{position:relative;z-index:1}
     <label class="note" for="code">App-Code für die Online-Übersetzung (bekommst du von Sascha)</label>
     <input class="field" id="code" type="password" autocomplete="off" placeholder="App-Code">
     <div class="row"><span class="spacer"></span><button class="chip" id="settings-close">Abbrechen</button><button class="cta" id="settings-save">Speichern</button></div>
+    <label class="row" style="gap:10px;align-items:center"><input type="checkbox" id="autospeak" style="width:22px;height:22px"><span>🔊 Tự động đọc to · Sascha liest alles automatisch vor<br><small class="note" style="margin:0">Aus: nur anzeigen, Vorlesen per Lautsprecher-Knopf</small></span></label>
     <button class="chip" id="song-pick" style="align-self:flex-start">🎵 Bài hát chào mừng · Begrüßungslied wählen</button>
     <input type="file" id="song-file" accept="audio/*,.m4a,.mp3" hidden>
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
-    <p class="note" style="margin:0">Phiên bản · Version 30 (Auto-Stopp)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 31 (leise)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
