@@ -1110,34 +1110,56 @@ function renderWrite(){
   const pad=document.createElement("div");pad.className="wpad";
   const cv=document.createElement("canvas");cv.id="w-canvas";pad.append(cv);
   const tools=document.createElement("div");tools.className="wtools";
+  const pens=document.createElement("div");pens.className="wpens";
+  pens.innerHTML=`<small>${vi?"Stift":"Bút · Stift"}</small>`+[[1.6,vi?"fein":"mảnh"],[2.6,vi?"mittel":"vừa"],[4,vi?"dick":"dày"]].map(([v,l])=>`<button class="chip${wPen===v?" on":""}" data-pen="${v}"><i style="width:${v*2.4}px;height:${v*2.4}px"></i>${l}</button>`).join("");
+  pens.querySelectorAll("[data-pen]").forEach(b=>b.onclick=()=>{wPen=+b.dataset.pen;store.set("tien.wpen",wPen);pens.querySelectorAll("[data-pen]").forEach(x=>x.classList.toggle("on",x===b))});
   tools.innerHTML=`<button class="chip" data-a="undo">↶ ${vi?"Zurück":"Hoàn tác"}</button><button class="chip" data-a="clear">🗑 ${vi?"Löschen":"Xoá"}</button><button class="cta" data-a="check">✅ ${vi?"Prüfen":"Kiểm tra · Prüfen"}</button>`;
-  box.append(c,pad,tools);
-  wStrokes=[]; wSetup(cv,wKind==="w"?200:wKind==="s"?260:320);
+  box.append(c,pens,pad,tools);
+  wStrokes=[]; wSetup(cv,wKind==="w"?W_TOP+W_BAND+20:wKind==="s"?W_TOP+W_ROW+W_BAND+20:W_TOP+2*W_ROW+W_BAND+20);
   tools.querySelector('[data-a="undo"]').onclick=()=>{wStrokes.pop();wDraw(cv)};
   tools.querySelector('[data-a="clear"]').onclick=()=>{wStrokes=[];wDraw(cv)};
   tools.querySelector('[data-a="check"]').onclick=e=>wCheck(e.currentTarget,cv,c.querySelector(".vres"));
 }
+let wPen=store.get("tien.wpen",2.6);
+const W_ROW=100, W_TOP=24, W_BAND=84;   // Schulheft-Lineatur: Oberlinie, Mittelband (gestrichelt), Grundlinie (rot), Unterlinie
 function wSetup(cv,hgt){
   const dpr=Math.min(3,window.devicePixelRatio||1),w=cv.parentElement.clientWidth||340;
   cv.style.height=hgt+"px";cv.width=Math.round(w*dpr);cv.height=Math.round(hgt*dpr);cv._dpr=dpr;wDraw(cv);
-  let cur=null;
-  const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top,e.pressure||.5]};
-  cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);cur=[pt(e)];wStrokes.push(cur);wDraw(cv)};
-  cv.onpointermove=e=>{if(!cur)return;e.preventDefault();(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(x=>cur.push(pt(x)));wDraw(cv)};
-  cv.onpointerup=cv.onpointercancel=()=>{cur=null};
+  let cur=null,raf=0;
+  const redraw=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;wDraw(cv)})};
+  const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top,e.pointerType==="pen"?(e.pressure||.5):-1]};
+  cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);cur=[pt(e)];cur.w=wPen;wStrokes.push(cur);redraw()};
+  cv.onpointermove=e=>{if(!cur)return;e.preventDefault();(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(x=>{const q=pt(x),l=cur[cur.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])>=.8)cur.push(q)});redraw()};
+  cv.onpointerup=cv.onpointercancel=()=>{cur=null;redraw()};
+}
+function wLines(g,W,H){
+  for(let y0=W_TOP;y0+W_BAND<=H-4;y0+=W_ROW){
+    const ln=(y,c,dash,lw)=>{g.setLineDash(dash);g.strokeStyle=c;g.lineWidth=lw;g.beginPath();g.moveTo(12,y);g.lineTo(W-12,y);g.stroke()};
+    ln(y0,"rgba(60,40,30,.16)",[],1);ln(y0+W_BAND/3,"rgba(60,40,30,.22)",[5,5],1);ln(y0+W_BAND*2/3,"rgba(194,57,45,.55)",[],1.4);ln(y0+W_BAND,"rgba(60,40,30,.16)",[],1)}
+  g.setLineDash([]);
 }
 function wDraw(cv,plain){
   const g=cv.getContext("2d"),d=cv._dpr||1,W=cv.width/d,H=cv.height/d;
   g.setTransform(d,0,0,d,0,0);g.fillStyle="#FBF4E6";g.fillRect(0,0,W,H);
-  if(!plain){g.strokeStyle="rgba(194,57,45,.18)";g.lineWidth=1;for(let y=H/2+18;y<H;y+=56){g.beginPath();g.moveTo(14,y);g.lineTo(W-14,y);g.stroke()}
-    if(wGhost){g.fillStyle="rgba(60,40,30,.22)";g.textAlign="left";let fs=44;g.font=fs+"px "+W_HAND;
-      const lines=t=>{const out=[];let cur="";t.split(/\s+/).forEach(w=>{const n=cur?cur+" "+w:w;if(g.measureText(n).width>W-36&&cur){out.push(cur);cur=w}else cur=n});if(cur)out.push(cur);return out};
-      let L=lines(wGhost);while(L.length*fs*1.3>H-20&&fs>22){fs-=4;g.font=fs+"px "+W_HAND;L=lines(wGhost)}
-      L.forEach((l,i)=>g.fillText(l,18,H/2-(L.length-1)*fs*.65+i*fs*1.3+fs*.35))}
-    else if(!wStrokes.length){g.fillStyle="rgba(60,40,30,.28)";g.font="italic 17px Georgia,serif";g.textAlign="center";g.fillText(wLang==="vi"?"Hier mit dem Finger schreiben ✍️":"Viết ở đây bằng ngón tay ✍️",W/2,H/2)}}
-  g.strokeStyle="#1F1612";g.lineCap="round";g.lineJoin="round";
-  wStrokes.forEach(s=>{if(s.length===1){g.beginPath();g.arc(s[0][0],s[0][1],2.4,0,7);g.fillStyle="#1F1612";g.fill();return}
-    for(let i=1;i<s.length;i++){g.lineWidth=3.2+(s[i][2]-.5)*2;g.beginPath();g.moveTo(s[i-1][0],s[i-1][1]);g.lineTo(s[i][0],s[i][1]);g.stroke()}});
+  if(!plain){wLines(g,W,H);
+    const rows=Math.max(1,Math.floor((H-W_TOP-4)/W_ROW)+((H-W_TOP-4)%W_ROW>=W_BAND?1:0));
+    if(wGhost){g.fillStyle="rgba(60,40,30,.34)";g.textAlign="left";g.textBaseline="alphabetic";g.font="100px "+W_HAND;const xh=g.measureText("x").actualBoundingBoxAscent||50;let fs=Math.round(100*(W_BAND/3)/xh);
+      const lines=t=>{g.font=fs+"px "+W_HAND;const out=[];let cur="";t.split(/\s+/).forEach(w=>{const n=cur?cur+" "+w:w;if(g.measureText(n).width>W-36&&cur){out.push(cur);cur=w}else cur=n});if(cur)out.push(cur);return out};
+      let L=lines(wGhost);while((L.length>rows||L.some(l=>g.measureText(l).width>W-30))&&fs>26){fs-=4;L=lines(wGhost)}
+      L.slice(0,rows).forEach((l,i)=>g.fillText(l,18,W_TOP+i*W_ROW+W_BAND*2/3))}
+    else if(!wStrokes.length){g.fillStyle="rgba(60,40,30,.3)";g.font="italic 16px Georgia,serif";g.textAlign="center";g.fillText(wLang==="vi"?"Auf die rote Linie schreiben ✍️":"Viết trên dòng đỏ ✍️",W/2,W_TOP+W_BAND*2/3-8)}}
+  g.strokeStyle=g.fillStyle="#1A120F";g.lineCap="round";g.lineJoin="round";
+  wStrokes.forEach(s=>{const bw=s.w||2.6;
+    if(s.length<3){g.beginPath();g.arc(s[0][0],s[0][1],bw/2+.3,0,7);g.fill();if(s.length===2){g.lineWidth=bw;g.beginPath();g.moveTo(s[0][0],s[0][1]);g.lineTo(s[1][0],s[1][1]);g.stroke()}return}
+    const pen=s[0][2]>=0;
+    if(!pen){g.lineWidth=bw;g.beginPath();g.moveTo(s[0][0],s[0][1]);
+      for(let i=1;i<s.length-1;i++){const mx=(s[i][0]+s[i+1][0])/2,my=(s[i][1]+s[i+1][1])/2;g.quadraticCurveTo(s[i][0],s[i][1],mx,my)}
+      g.lineTo(s[s.length-1][0],s[s.length-1][1]);g.stroke();return}
+    // Apple Pencil: Strichstärke folgt dem Druck
+    let px=s[0][0],py=s[0][1];
+    for(let i=1;i<s.length-1;i++){const mx=(s[i][0]+s[i+1][0])/2,my=(s[i][1]+s[i+1][1])/2;
+      g.lineWidth=bw*(.55+s[i][2]*.9);g.beginPath();g.moveTo(px,py);g.quadraticCurveTo(s[i][0],s[i][1],mx,my);g.stroke();px=mx;py=my}
+  });
 }
 async function wCheck(btn,cv,res){
   const vi=wLang==="vi";
