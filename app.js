@@ -1078,10 +1078,12 @@ function gTrain(box,g){
 $("tab-grammar").addEventListener("click",()=>{gOpen=null;renderGrammar()});
 // ---------- 8. Reiter: Schreiben (Handschrift mit Finger oder Stift) ----------
 let wLang=store.get("tien.wlang","de"), wKind=store.get("tien.wkind","w"), wTask=null, wStrokes=[], wStreak=0;
-function wPool(){const keep=lMode;lMode=wLang;const L=vocabList();lMode=keep;
-  return wKind==="s"?L.filter(x=>x.ex&&x.exm).map(x=>({t:x.ex,p:x.exp||"",m:x.exm})):L.map(x=>({t:x.w,p:x.p||"",m:x.m}))}
+function wVocab(){const keep=lMode;lMode=wLang;const L=vocabList();lMode=keep;return L}
+function wPool(){const L=wVocab();
+  return wKind==="s"?L.filter(x=>x.ex&&x.exm).map(x=>({t:x.ex,p:x.exp||"",m:x.exm,eg:[[x.w,x.p||"",x.m]]})):L.map(x=>({t:x.w,p:x.p||"",m:x.m,eg:x.ex?[[x.ex,x.exp||"",x.exm||""]]:[]}))}
 function wNext(){if(wKind==="f"){const K=Object.keys(SCEN).filter(k=>!wTask||k!==wTask.k),k=K[Math.floor(Math.random()*K.length)],v=SCEN[k];
-    wTask={k,t:"",p:"",m:(wLang==="vi"?"Schreib 1–2 Sätze: ":"Viết 1–2 câu: ")+v.em+" "+(wLang==="vi"?v.de:v.vi),topic:v.en};return}
+    const E=wVocab().filter(x=>x.g===k&&x.ex).sort(()=>Math.random()-.5).slice(0,2).map(x=>[x.ex,x.exp||"",x.exm||""]);
+    wTask={k,eg:E,t:"",p:"",m:(wLang==="vi"?"Schreib 1–2 Sätze: ":"Viết 1–2 câu: ")+v.em+" "+(wLang==="vi"?v.de:v.vi),topic:v.en};return}
   const P=wPool();if(!P.length){wTask=null;return}let n;do{n=P[Math.floor(Math.random()*P.length)]}while(P.length>1&&wTask&&n.t===wTask.t);wTask=n}
 const wBare=t=>String(t).replace(/^\s*(der|die|das|the|a|an|to)\s+/i,"");
 function renderWrite(){
@@ -1095,10 +1097,14 @@ function renderWrite(){
   if(!wTask) wNext();
   if(!wTask){const n=document.createElement("p");n.className="note";n.textContent=vi?"Noch keine Wörter.":"Chưa có từ nào · Noch keine Wörter";box.append(n);return}
   const c=document.createElement("div");c.className="vcard";
-  c.innerHTML=`<small>${vi?"Schreib auf "+"Vietnamesisch":"Viết bằng tiếng "+(wLang==="de"?"Đức":"Anh")+" · Schreib es"}${wStreak?" · 🔥 "+wStreak:""}</small><b class="vm"></b><div class="row" style="gap:8px"${wTask.t?"":" hidden"}><button class="chip" data-a="hear">🔊 ${vi?"Anhören":"Nghe · Anhören"}</button><button class="chip" data-a="hint">💡 ${vi?"Tipp":"Gợi ý · Tipp"}</button></div><div class="whint" hidden></div><div class="vres wres"></div>`;
+  c.innerHTML=`<small>${vi?"Schreib auf "+"Vietnamesisch":"Viết bằng tiếng "+(wLang==="de"?"Đức":"Anh")+" · Schreib es"}${wStreak?" · 🔥 "+wStreak:""}</small><b class="vm"></b><div class="row" style="gap:8px"${wTask.t?"":" hidden"}><button class="chip" data-a="hear">🔊 ${vi?"Anhören":"Nghe · Anhören"}</button><button class="chip" data-a="hint">💡 ${vi?"Tipp":"Gợi ý · Tipp"}</button></div>${(wTask.eg||[]).length?`<button class="chip" data-a="eg">📖 ${vi?"Beispiel":"Ví dụ · Beispiel"}</button>`:""}<div class="whint" hidden></div><div class="weg" hidden></div><div class="vres wres"></div>`;
   c.querySelector(".vm").textContent=wTask.m;
   c.querySelector('[data-a="hear"]').onclick=()=>speakQueue([{t:wTask.t,lang:wLang}]);
   c.querySelector('[data-a="hint"]').onclick=()=>{const e=c.querySelector(".whint");e.hidden=false;e.textContent=wTask.t.split(/\s+/).map(w=>w[0]+"·".repeat(Math.max(0,w.length-1))).join("  ")+(wTask.p?"   🗣 "+wTask.p:"")};
+  const egb=c.querySelector('[data-a="eg"]');
+  if(egb) egb.onclick=()=>{const e=c.querySelector(".weg");e.hidden=!e.hidden;if(e.hidden)return;e.replaceChildren();
+    wTask.eg.forEach(([s0,p0,m0])=>{const r=document.createElement("div");r.className="gex";r.innerHTML=`<div><b></b><i></i><span></span></div><button aria-label="Vorlesen">🔊</button>`;
+      r.querySelector("b").textContent=s0;r.querySelector("i").textContent=p0?"🗣 "+p0:"";r.querySelector("span").textContent=m0;r.querySelector("button").onclick=()=>speakQueue([{t:s0,lang:wLang}]);e.append(r)})};
   const pad=document.createElement("div");pad.className="wpad";
   const cv=document.createElement("canvas");cv.id="w-canvas";pad.append(cv);
   const tools=document.createElement("div");tools.className="wtools";
