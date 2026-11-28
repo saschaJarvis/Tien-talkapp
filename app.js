@@ -311,6 +311,56 @@ $("settings-close").onclick=()=>{$("settings").hidden=true};
 $("settings-save").onclick=()=>{appCode=$("code").value.trim();store.set("tien.code",appCode);$("settings").hidden=true;setStatus()};
 if(window.navigator.standalone||matchMedia("(display-mode: standalone)").matches) $("install-hint").hidden=true;
 
+
+// ---- Foto-Übersetzung ----
+let pTo=store.get("tien.photoTo","vi"), pLast={text:"",src:""};
+const P_NAMES={vi:"Tiếng Việt",de:"Deutsch",en:"English"};
+function renderPTo(){
+  document.querySelectorAll("#p-to .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.to===pTo));
+  $("p-tgt").textContent=P_NAMES[pTo];
+}
+document.querySelectorAll("#p-to .chip").forEach(b=>b.onclick=()=>{pTo=b.dataset.to;store.set("tien.photoTo",pTo);renderPTo()});
+renderPTo();
+$("p-cam").onclick=()=>$("p-file-cam").click();
+$("p-gal").onclick=()=>$("p-file-gal").click();
+function shrink(file){
+  return new Promise((ok,bad)=>{
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{
+      const max=1600, k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+      const c=document.createElement("canvas"); c.width=Math.round(img.naturalWidth*k); c.height=Math.round(img.naturalHeight*k);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/jpeg",.82));
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);bad()};
+    img.src=url;
+  });
+}
+async function photoGo(file){
+  if(!file) return;
+  const o=$("p-out"), n=$("p-note"); n.hidden=true; $("p-orig-box").hidden=true;
+  o.className="out"; o.innerHTML=DOTS; pLast={text:"",src:""};
+  try{
+    const dataUrl=await shrink(file).catch(()=>{throw {code:"bad_image"}});
+    $("p-img").src=dataUrl; $("p-img").hidden=false;
+    if(navigator.onLine===false) throw {code:"offline"};
+    if(!appCode) throw {code:"no_code"};
+    let r;
+    try{r=await fetch("/api/photo",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},
+      body:JSON.stringify({image:dataUrl.split(",")[1],mediaType:"image/jpeg",to:pTo})})}catch(e){throw {code:"offline"}}
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw {code:d.error||"upstream"};
+    o.className="out fade"; o.textContent=d.translation; pLast={text:d.translation,src:d.original||""};
+    if(d.original){$("p-orig").textContent=d.original;$("p-orig-box").hidden=false}
+  }catch(e){
+    o.className="out empty"; o.textContent="…";
+    n.textContent=e&&e.code==="bad_image"?"Das Foto konnte nicht geöffnet werden. Bitte ein anderes wählen.":errText(e); n.hidden=false;
+  }
+}
+["p-file-cam","p-file-gal"].forEach(id=>$(id).onchange=e=>{photoGo(e.target.files[0]);e.target.value=""});
+$("p-speak").onclick=()=>speak(pLast.text,pTo);
+$("p-big").onclick=()=>{if(pLast.text)showBig(pLast.text,"",pTo)};
+
 const savedView=store.get("tien.view","translate");
 const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
 renderPair(); setStatus(); setupMic(); loadPackFromCache();
