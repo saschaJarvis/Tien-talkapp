@@ -241,18 +241,38 @@ function setupMic(){
     setTimeout(()=>{if(rec&&rec.state==="recording")rec.stop()},120000);
   }
 
+  // Hört so lange zu, bis man den Knopf noch einmal antippt oder 3 Sekunden still ist.
+  let srWant=false, srDone="", srTimer=null;
+  function finishSR(){
+    srWant=false; clearTimeout(srTimer);
+    if(recog){try{recog.stop()}catch(e){}}
+  }
   function startSR(){
-    let base=$("src").value?$("src").value+" ":"";
-    recog=new SR(); recog.lang=SPEECH[srcLang()]; recog.interimResults=true; recog.continuous=false;
-    recog.onresult=e=>{let t="";for(const r of e.results)t+=r[0].transcript;$("src").value=(base+t).trimStart()};
-    recog.onend=()=>{recog=null;setLive(false);if($("src").value.trim())$("go").click()};
-    recog.onerror=()=>{recog=null;setLive(false);tip()};
-    setLive(true); recog.start();
+    srWant=true; srDone=$("src").value.trim();
+    const run=()=>{
+      let seg="";
+      const r=new SR(); recog=r; r.lang=SPEECH[srcLang()]; r.interimResults=true; r.continuous=true;
+      r.onresult=e=>{
+        seg="";for(const x of e.results)seg+=x[0].transcript;
+        $("src").value=((srDone?srDone+" ":"")+seg).trim();
+        clearTimeout(srTimer); srTimer=setTimeout(finishSR,3000);
+      };
+      r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){srWant=false;tip()}};
+      r.onend=()=>{
+        srDone=$("src").value.trim();
+        if(srWant){try{run();return}catch(e){srWant=false}}
+        recog=null; setLive(false); clearTimeout(srTimer);
+        if($("src").value.trim())$("go").click();
+      };
+      r.start();
+    };
+    setLive(true); run();
+    srTimer=setTimeout(finishSR,8000);
   }
 
   $("mic").onclick=async()=>{
     if(rec){rec.stop();return}
-    if(recog){recog.stop();return}
+    if(recog){finishSR();return}
     if(serverStt&&appCode&&navigator.mediaDevices&&window.MediaRecorder){
       try{await startRecording();return}catch(e){setLive(false);note("Bitte den Zugriff aufs Mikrofon erlauben (Einstellungen → Safari → Mikrofon).");return}
     }
