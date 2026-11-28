@@ -1360,6 +1360,78 @@ function duelEnd(st){const tot=store.get("tien.duels",{t:0,s:0}),tw=st.t>st.s,sw
   if(tw)speakQueue([{t:"Em thắng rồi! Giỏi quá!",lang:"vi"}]);checkBadges()}
 document.querySelectorAll('[data-go="duel"]').forEach(b=>b.addEventListener("click",()=>requestAnimationFrame(renderDuel)));
 setTimeout(checkBadges,1500);
+// ---------- 11. Reiter: echter Chat Tien <-> Sascha (Supabase, nur mit geheimem Raum-Code) ----------
+const SB_URL="https://ornwndjujpkiqihlknmt.supabase.co", SB_KEY="sb_publishable_El7s4sQ-kDB9nJucOn1wrg_YMTX7wzU";
+async function sbRpc(fn,args){const r=await fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+SB_KEY},body:JSON.stringify(args)});
+  if(!r.ok) throw {code:r.status===429?"rate_limited":"upstream"}; return r.json()}
+let pPending="", pair=store.get("tien.pair",null), pMsgs=store.get("tien.pchat",[]), pTimer=0, pBusy=false;
+const pLastId=()=>pMsgs.length?pMsgs[pMsgs.length-1].id:0;
+const pRead=()=>pair&&pair.me==="sascha"?"de":"vi";
+const pMyLang=()=>store.get("tien.plang",pair&&pair.me==="sascha"?"de":"vi");
+function pCode(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",b=new Uint8Array(24);crypto.getRandomValues(b);return [...b].map(x=>a[x%a.length]).join("").match(/.{4}/g).join("-")}
+async function pPoll(){if(!pair||pBusy)return;pBusy=true;
+  try{const L=await sbRpc("chat_list",{p_room:pair.room,p_after:pLastId()});
+    if(L.length){pMsgs=pMsgs.concat(L).slice(-300);store.set("tien.pchat",pMsgs);
+      const v=$("view-pair");if(v&&!v.hidden){pRender();const nw=L.filter(m=>m.sender!==pair.me);if(nw.length&&store.get("tien.autospeak",true))speakQueue(nw.map(m=>({t:m.lang===pRead()?m.body:(m.tr||m.body),lang:m.lang===pRead()?m.lang:(m.tr_lang||m.lang)})))}
+      else if(L.some(m=>m.sender!==pair.me)){store.set("tien.punseen",true);pDot()}}
+    const st=$("p-status");if(st)st.textContent="🟢 verbunden";
+  }catch(e){const st=$("p-status");if(st)st.textContent="⚪ offline – versuche weiter…"}
+  pBusy=false}
+function pDot(){const b=$("tab-pair");if(b)b.classList.toggle("dot",!!store.get("tien.punseen",false))}
+function pSchedule(){clearTimeout(pTimer);if(!pair)return;const v=$("view-pair"),on=v&&!v.hidden;
+  pTimer=setTimeout(async()=>{if(document.visibilityState==="visible")await pPoll();pSchedule()},on?3500:20000)}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){pPoll();pSchedule()}});
+function pBubble(m){const mine=m.sender===pair.me,rl=pRead();const d=document.createElement("div");d.className="bub "+(mine?"tien":"teach");
+  const main=m.lang===rl?m.body:(m.tr||m.body),mainL=m.lang===rl?m.lang:(m.tr_lang||m.lang),sub=m.lang===rl?(m.tr||""):m.body;
+  const who=document.createElement("div");who.className="who";const t=new Date(m.created_at);who.textContent=(m.sender==="tien"?"🌸 Tien":"💪 Sascha")+" · "+t.getHours()+":"+String(t.getMinutes()).padStart(2,"0");
+  const a=document.createElement("div");a.className="tr";a.textContent=main;d.append(who,a);
+  if(sub&&sub!==main){const b=document.createElement("div");b.className="orig";b.textContent=sub;d.append(b)}
+  const say=document.createElement("button");say.className="say";say.setAttribute("aria-label","Vorlesen");say.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>';
+  say.onclick=()=>speakQueue([{t:main,lang:mainL}]);d.append(say);return d}
+function pRender(){const box=$("p-box");box.replaceChildren();
+  const h=document.createElement("h2");h.className="gtitle";h.textContent="💞 Nhắn tin · Wir zwei";box.append(h);
+  if(!pair){pSetup(box,pPending);return}
+  const top=document.createElement("div");top.className="row";top.style.justifyContent="space-between";
+  top.innerHTML=`<span class="note" style="margin:0" id="p-status">…</span>`;
+  const ml=document.createElement("div");ml.className="vlang";ml.style.margin="0";
+  (pair.me==="tien"?[["vi","🇻🇳 Em viết tiếng Việt"],["de","🇩🇪 Deutsch üben"]]:[["de","🇩🇪 Deutsch"],["vi","🇻🇳 Tiếng Việt üben"]]).forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(pMyLang()===k?" on":"");b.textContent=l;b.onclick=()=>{store.set("tien.plang",k);pRender()};ml.append(b)});
+  const chat=document.createElement("div");chat.className="chat";chat.id="p-chat";
+  if(!pMsgs.length){const e=document.createElement("p");e.className="empty-chat";e.textContent=pair.me==="tien"?"Viết cho anh đi 💛 Tin nhắn sẽ tự dịch sang tiếng Đức.":"Schreib Tien etwas 💛 Es wird automatisch ins Vietnamesische übersetzt.";chat.append(e)}
+  pMsgs.forEach(m=>chat.append(pBubble(m)));
+  const row=document.createElement("div");row.className="lcomp";
+  row.innerHTML=`<button class="micdot" aria-label="Sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" id="p-in" autocomplete="off" placeholder="${pair.me==="tien"?"Nhắn cho anh…":"Nachricht an Tien…"}"><button class="cta" style="padding:10px 16px">➤</button>`;
+  const [mic,inp,send]=row.children;send.onclick=()=>pSend(inp);inp.onkeydown=e=>{if(e.key==="Enter")pSend(inp)};
+  mic.onclick=()=>listen(pMyLang(),mic,inp,()=>pSend(inp),()=>{},null,{silence:2200});
+  const set=document.createElement("button");set.className="chip";set.style.alignSelf="flex-end";set.textContent="⚙️ Code · Kopplung";set.onclick=()=>{const c=document.createElement("div");c.className="vcard";pCodeCard(c);box.insertBefore(c,chat)};
+  box.append(top,ml,chat,set,row);store.set("tien.punseen",false);pDot();
+  requestAnimationFrame(()=>chat.lastElementChild&&chat.lastElementChild.scrollIntoView({block:"end"}))}
+function pCodeCard(c){c.innerHTML=`<small>Raum-Code · Mã phòng (geheim halten)</small><b class="pcode"></b><div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center"><button class="chip" data-a="copy">📋 Kopieren</button><button class="chip" data-a="share">📤 Link teilen</button><button class="chip" data-a="out">🚪 Trennen</button></div>`;
+  c.querySelector(".pcode").textContent=pair.room;
+  const link=location.origin+"/#pair="+pair.room;
+  c.querySelector('[data-a="copy"]').onclick=()=>{try{navigator.clipboard.writeText(pair.room);toast("📋 Kopiert")}catch(e){}};
+  c.querySelector('[data-a="share"]').onclick=()=>{if(navigator.share)navigator.share({title:"Tien TalkApp",text:"Unser Chat 💞",url:link}).catch(()=>{});else{try{navigator.clipboard.writeText(link);toast("📋 Link kopiert")}catch(e){}}};
+  c.querySelector('[data-a="out"]').onclick=()=>{pair=null;store.set("tien.pair",null);pMsgs=[];store.set("tien.pchat",[]);pRender()}}
+function pSetup(box,code){
+  const c=document.createElement("div");c.className="vcard";
+  c.innerHTML=`<small>Chat thật giữa Tien và Sascha · Echter Chat zwischen euch</small><b>Ai đang dùng điện thoại này? · Wer benutzt dieses Handy?</b>
+  <div class="row" style="gap:8px"><button class="chip on" data-me="tien">🌸 Tien</button><button class="chip" data-me="sascha">💪 Sascha</button></div>
+  <button class="cta" data-a="new">✨ Neuen Chat starten · Tạo phòng mới</button>
+  <small>oder Code vom anderen Handy eingeben · hoặc nhập mã</small>
+  <div class="row" style="gap:8px;width:100%"><input class="field" style="flex:1;min-width:0;text-transform:uppercase" placeholder="XXXX-XXXX-…" autocomplete="off"><button class="cta" data-a="join">OK</button></div><p class="note warn" hidden></p>`;
+  let me="tien";c.querySelectorAll("[data-me]").forEach(b=>b.onclick=()=>{me=b.dataset.me;c.querySelectorAll("[data-me]").forEach(x=>x.classList.toggle("on",x===b))});
+  const inp=c.querySelector("input");if(code)inp.value=code;
+  const go=room=>{pair={room,me};store.set("tien.pair",pair);store.set("tien.plang",me==="sascha"?"de":"vi");pMsgs=[];store.set("tien.pchat",[]);pRender();pPoll();pSchedule()};
+  c.querySelector('[data-a="new"]').onclick=()=>{go(pCode());const k=document.createElement("div");k.className="vcard";pCodeCard(k);$("p-box").insertBefore(k,$("p-chat"))};
+  c.querySelector('[data-a="join"]').onclick=()=>{const v=inp.value.trim().toUpperCase().replace(/\s+/g,"");if(v.replace(/-/g,"").length<20){const n=c.querySelector(".note");n.hidden=false;n.textContent="Code zu kurz · Mã quá ngắn";return}go(v)};
+  box.append(c)}
+async function pSend(inp){const v=inp.value.trim();if(!v||!pair)return;inp.value="";const from=pMyLang(),to=from==="vi"?"de":"vi";
+  const chat=$("p-chat");const tmp=pBubble({sender:pair.me,body:v,lang:from,tr:"…",created_at:new Date().toISOString()});tmp.style.opacity=".6";chat.append(tmp);tmp.scrollIntoView({block:"end"});
+  let tr=null;try{tr=await translate(v,from,to)}catch(e){}
+  try{await sbRpc("chat_send",{p_room:pair.room,p_sender:pair.me,p_body:v,p_lang:from,p_tr:tr,p_tr_lang:tr?to:null});tmp.remove();await pPoll();pRender()}
+  catch(e){tmp.style.opacity="1";const n=document.createElement("small");n.className="note warn";n.textContent="⚠ "+errText(e);tmp.append(n);inp.value=v}}
+$("tab-pair").addEventListener("click",()=>requestAnimationFrame(()=>{pRender();pPoll();pSchedule()}));
+{const m=location.hash.match(/^#pair=([A-Z0-9-]{20,80})$/);if(m&&!pair){history.replaceState(null,"",location.pathname);pPending=m[1];setTimeout(()=>goView("pair"),300)}}
+pDot();if(pair){pPoll();pSchedule()}
 const savedView=["learn","vocab","duel"].includes(store.get("tien.view","home"))?"home":store.get("tien.view","home");
 const tb=document.querySelector(`.tabbar button[data-view="${savedView}"]`); if(tb) tb.click();
 renderPair(); renderChat(); setStatus(); setupMic(); loadPackFromCache();
