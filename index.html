@@ -301,6 +301,7 @@ header{position:relative;z-index:1}
 .host b{display:block;font-family:var(--serif);font-style:italic;font-weight:600;font-size:1.05rem;color:var(--egg)}
 .host #tgt-label{font-size:.66rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 .ava{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);box-shadow:0 0 0 3px rgba(217,166,70,.15);flex:none}
+.ava.comic-head{display:block;object-fit:initial;background:#2A1814}
 .ava-xl{width:128px;height:128px;align-self:center;border-width:3px}
 .ava.talking{animation:talk .9s ease-in-out infinite}
 @keyframes talk{0%,100%{transform:scale(1) rotate(0);box-shadow:0 0 0 3px rgba(217,166,70,.25)}30%{transform:scale(1.05) rotate(-2deg);box-shadow:0 0 0 9px rgba(194,57,45,.35)}65%{transform:scale(.98) rotate(1.5deg);box-shadow:0 0 0 5px rgba(217,166,70,.3)}}
@@ -347,7 +348,7 @@ header{position:relative;z-index:1}
   <section id="view-home" class="view" hidden>
     <div class="home">
       <span class="streak" id="streak">🔥 0 ngày học</span>
-      <span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
+      <span class="ava-ring avatar-slot" id="h-avatar"><img class="ava" src="icons/sascha-comic-ava.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
       <div class="say-bubble"><div class="vi" id="h-say">Chào em! Hôm nay em muốn làm gì?</div><div class="sub" id="h-sub">Hallo! Was möchtest du heute machen?</div></div>
       <div class="you-said" id="h-heard"></div>
       <button class="micdot" id="h-mic" aria-label="Mit Sascha sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -367,7 +368,7 @@ header{position:relative;z-index:1}
   <!-- Lernen -->
   <section id="view-learn" class="view" hidden>
     <div style="display:flex;flex-direction:column;gap:12px">
-      <div class="learn-head"><span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><div style="flex:1;min-width:0"><h2 class="section-title" style="font-size:1.1rem" id="l-title">Học tiếng Đức</h2><div class="note" style="margin:0" id="l-sub">Deutsch lernen mit Sascha</div></div>
+      <div class="learn-head"><span class="ava-ring"><img class="ava" src="icons/sascha-comic-ava.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><div style="flex:1;min-width:0"><h2 class="section-title" style="font-size:1.1rem" id="l-title">Học tiếng Đức</h2><div class="note" style="margin:0" id="l-sub">Deutsch lernen mit Sascha</div></div>
         <button class="chip" id="l-new">Bài mới · Neu</button></div>
       <div class="lchat" id="lchat"></div>
       <div class="lcomp"><button class="micdot" id="l-mic" aria-label="Antworten"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" id="l-in" placeholder="Trả lời… · Antworten…" autocomplete="off"><button class="cta" id="l-send" style="padding:10px 16px">➤</button></div>
@@ -399,7 +400,7 @@ header{position:relative;z-index:1}
     </div>
 
     <div class="card result">
-      <div class="label"><span class="host"><span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><span><b>Sascha</b><span id="tgt-label">Deutsch</span></span></span>
+      <div class="label"><span class="host"><span class="ava-ring"><img class="ava" src="icons/sascha-comic-ava.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><span><b>Sascha</b><span id="tgt-label">Deutsch</span></span></span>
         <span class="row">
           <button class="icon star" id="fav" aria-label="Favorit">☆</button>
           <button class="icon" id="speak" aria-label="Vorlesen"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg></button>
@@ -469,7 +470,7 @@ header{position:relative;z-index:1}
       <input type="file" id="p-file-gal" accept="image/*" hidden>
       <img id="p-img" class="photo-prev" alt="Foto" hidden>
       <div class="card result">
-        <div class="label"><span class="host"><span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><span><b>Sascha</b><span id="p-tgt">Tiếng Việt</span></span></span>
+        <div class="label"><span class="host"><span class="ava-ring"><img class="ava" src="icons/sascha-comic-ava.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><span><b>Sascha</b><span id="p-tgt">Tiếng Việt</span></span></span>
           <span class="row">
             <button class="icon" id="p-speak" aria-label="Vorlesen"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg></button>
             <button class="icon" id="p-big" aria-label="Groß anzeigen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -498,7 +499,7 @@ header{position:relative;z-index:1}
 </div>
 
 <div class="big" id="big" hidden>
-  <span class="ava-ring" style="align-self:center"><img class="ava ava-xl" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
+  <span class="ava-ring" style="align-self:center"><img class="ava ava-xl" src="icons/sascha-comic-ava.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
   <div class="t" id="big-t"></div>
   <div class="s" id="big-s"></div>
   <div class="row">
@@ -510,8 +511,8 @@ header{position:relative;z-index:1}
 
 <div class="welcome" id="welcome" hidden>
   <button class="chip" id="w-music" style="position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:16px">🎵 Nhạc · Musik</button>
-  <!-- Platz für den späteren 3D-Kopf von Sascha (wird hier statt des Fotos eingesetzt) -->
-  <span class="ava-ring avatar-slot" id="w-avatar"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
+  <!-- Sprechender Comic-Sascha (comic-head.js setzt ihn hier statt des Standbilds ein) -->
+  <span class="ava-ring avatar-slot" id="w-avatar"><img class="ava" src="icons/sascha-comic-ava.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
   <div class="from">Lời nhắn từ Sascha · Eine Nachricht von Sascha</div>
   <div class="wbubble">
     <p class="vi" id="w-vi"></p>
@@ -535,5 +536,6 @@ header{position:relative;z-index:1}
   </div>
 </div>
 <script src="app.js"></script>
+<script type="module" src="comic-head.js"></script>
 </body>
 </html>
