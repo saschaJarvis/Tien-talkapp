@@ -1080,7 +1080,9 @@ $("tab-grammar").addEventListener("click",()=>{gOpen=null;renderGrammar()});
 let wLang=store.get("tien.wlang","de"), wKind=store.get("tien.wkind","w"), wTask=null, wStrokes=[], wStreak=0;
 function wPool(){const keep=lMode;lMode=wLang;const L=vocabList();lMode=keep;
   return wKind==="s"?L.filter(x=>x.ex&&x.exm).map(x=>({t:x.ex,p:x.exp||"",m:x.exm})):L.map(x=>({t:x.w,p:x.p||"",m:x.m}))}
-function wNext(){const P=wPool();if(!P.length){wTask=null;return}let n;do{n=P[Math.floor(Math.random()*P.length)]}while(P.length>1&&wTask&&n.t===wTask.t);wTask=n}
+function wNext(){if(wKind==="f"){const K=Object.keys(SCEN).filter(k=>!wTask||k!==wTask.k),k=K[Math.floor(Math.random()*K.length)],v=SCEN[k];
+    wTask={k,t:"",p:"",m:(wLang==="vi"?"Schreib 1–2 Sätze: ":"Viết 1–2 câu: ")+v.em+" "+(wLang==="vi"?v.de:v.vi),topic:v.en};return}
+  const P=wPool();if(!P.length){wTask=null;return}let n;do{n=P[Math.floor(Math.random()*P.length)]}while(P.length>1&&wTask&&n.t===wTask.t);wTask=n}
 const wBare=t=>String(t).replace(/^\s*(der|die|das|the|a|an|to)\s+/i,"");
 function renderWrite(){
   const box=$("w-box"); box.replaceChildren(); const vi=wLang==="vi";
@@ -1088,12 +1090,12 @@ function renderWrite(){
   const lg=document.createElement("div");lg.className="vlang";
   [["de","🇩🇪 Đức · Deutsch"],["en","🇬🇧 Anh · Englisch"],["vi","🇻🇳 Sascha"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(wLang===k?" on":"");b.textContent=l;b.onclick=()=>{wLang=k;store.set("tien.wlang",k);wTask=null;renderWrite()};lg.append(b)});
   const kd=document.createElement("div");kd.className="vlang";
-  [["w",vi?"✏️ Wörter":"✏️ Từ · Wörter"],["s",vi?"📝 Sätze":"📝 Câu · Sätze"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(wKind===k?" on":"");b.textContent=l;b.onclick=()=>{wKind=k;store.set("tien.wkind",k);wTask=null;renderWrite()};kd.append(b)});
+  [["w",vi?"✏️ Wörter":"✏️ Từ · Wörter"],["s",vi?"📝 Sätze":"📝 Câu · Sätze"],["f",vi?"🖋 Frei":"🖋 Tự do · Frei"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(wKind===k?" on":"");b.textContent=l;b.onclick=()=>{wKind=k;store.set("tien.wkind",k);wTask=null;renderWrite()};kd.append(b)});
   box.append(lg,kd);
   if(!wTask) wNext();
   if(!wTask){const n=document.createElement("p");n.className="note";n.textContent=vi?"Noch keine Wörter.":"Chưa có từ nào · Noch keine Wörter";box.append(n);return}
   const c=document.createElement("div");c.className="vcard";
-  c.innerHTML=`<small>${vi?"Schreib auf "+"Vietnamesisch":"Viết bằng tiếng "+(wLang==="de"?"Đức":"Anh")+" · Schreib es"}${wStreak?" · 🔥 "+wStreak:""}</small><b class="vm"></b><div class="row" style="gap:8px"><button class="chip" data-a="hear">🔊 ${vi?"Anhören":"Nghe · Anhören"}</button><button class="chip" data-a="hint">💡 ${vi?"Tipp":"Gợi ý · Tipp"}</button></div><div class="whint" hidden></div><div class="vres wres"></div>`;
+  c.innerHTML=`<small>${vi?"Schreib auf "+"Vietnamesisch":"Viết bằng tiếng "+(wLang==="de"?"Đức":"Anh")+" · Schreib es"}${wStreak?" · 🔥 "+wStreak:""}</small><b class="vm"></b><div class="row" style="gap:8px"${wTask.t?"":" hidden"}><button class="chip" data-a="hear">🔊 ${vi?"Anhören":"Nghe · Anhören"}</button><button class="chip" data-a="hint">💡 ${vi?"Tipp":"Gợi ý · Tipp"}</button></div><div class="whint" hidden></div><div class="vres wres"></div>`;
   c.querySelector(".vm").textContent=wTask.m;
   c.querySelector('[data-a="hear"]').onclick=()=>speakQueue([{t:wTask.t,lang:wLang}]);
   c.querySelector('[data-a="hint"]').onclick=()=>{const e=c.querySelector(".whint");e.hidden=false;e.textContent=wTask.t.split(/\s+/).map(w=>w[0]+"·".repeat(Math.max(0,w.length-1))).join("  ")+(wTask.p?"   🗣 "+wTask.p:"")};
@@ -1102,7 +1104,7 @@ function renderWrite(){
   const tools=document.createElement("div");tools.className="wtools";
   tools.innerHTML=`<button class="chip" data-a="undo">↶ ${vi?"Zurück":"Hoàn tác"}</button><button class="chip" data-a="clear">🗑 ${vi?"Löschen":"Xoá"}</button><button class="cta" data-a="check">✅ ${vi?"Prüfen":"Kiểm tra · Prüfen"}</button>`;
   box.append(c,pad,tools);
-  wStrokes=[]; wSetup(cv,wKind==="s"?260:200);
+  wStrokes=[]; wSetup(cv,wKind==="w"?200:wKind==="s"?260:320);
   tools.querySelector('[data-a="undo"]').onclick=()=>{wStrokes.pop();wDraw(cv)};
   tools.querySelector('[data-a="clear"]').onclick=()=>{wStrokes=[];wDraw(cv)};
   tools.querySelector('[data-a="check"]').onclick=e=>wCheck(e.currentTarget,cv,c.querySelector(".vres"));
@@ -1133,19 +1135,25 @@ async function wCheck(btn,cv,res){
   out.getContext("2d").drawImage(cv,0,0,out.width,out.height); wDraw(cv);
   const image=out.toDataURL("image/png").split(",")[1];
   btn.disabled=true;const old=btn.textContent;btn.textContent="⏳ "+(vi?"Lese…":"Đang đọc…");
-  let text="";
-  try{const r=await fetch("/api/write",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({image,lang:wLang})});
-    if(!r.ok) throw {code:r.status===401?"wrong_code":r.status===429?"rate_limited":"upstream"}; text=(await r.json()).text||""}
+  let text="",gr=null;
+  try{const r=await fetch("/api/write",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({image,lang:wLang,target:wTask.t,topic:wTask.topic||""})});
+    if(!r.ok) throw {code:r.status===401?"wrong_code":r.status===429?"rate_limited":"upstream"}; const j=await r.json(); text=j.text||""; gr=j.grammar||null}
   catch(e){btn.disabled=false;btn.textContent=old;res.textContent=errText(e&&e.code?e:{code:"offline"});return}
   btn.disabled=false;btn.textContent=old;
-  const p=Math.max(matchPct(text,wTask.t),matchPct(wBare(text),wBare(wTask.t)));
+  // Aufgabe: Abgleich mit der Lösung UND Grammatik (z. B. Großschreibung) – der schwächere Wert zählt. Frei: nur Grammatik.
+  const m=wTask.t?Math.max(matchPct(text,wTask.t),matchPct(wBare(text),wBare(wTask.t))):null;
+  const p=!text?0:m==null?(gr?gr.score:0):gr?Math.min(m,gr.score):m;
   saveScore(wLang,p); if(wLang!=="vi") markDay();
   res.replaceChildren(ring(p,64));
   const t=document.createElement("div");t.className="vsol";
   t.innerHTML=`<small></small><span>${p>=85?(vi?"Richtig! 🌸":"Đúng rồi! 🌸"):(vi?"Nochmal – ab 85 % weiter":"Viết lại nhé ❤ · ab 85 % weiter")}</span><b></b><i></i>`;
   t.querySelector("small").textContent=(vi?"Gelesen: ":"Đọc được · Gelesen: ")+(text||"–");
-  t.querySelector("b").textContent=wTask.t; t.querySelector("i").textContent=wTask.p?"🗣 "+wTask.p:""; res.append(t);
-  speakQueue([{t:wTask.t,lang:wLang}]);
+  const sol=wTask.t||(gr&&gr.fixed)||""; t.querySelector("b").textContent=sol; t.querySelector("i").textContent=wTask.p?"🗣 "+wTask.p:""; res.append(t);
+  if(gr&&(gr.notes.length||(gr.fixed&&gr.fixed.trim()!==text.trim()))){const g=document.createElement("div");g.className="wgram";
+    const hd=document.createElement("b");hd.textContent=(vi?"📐 Grammatik ":"📐 Ngữ pháp · Grammatik ")+gr.score+"%";g.append(hd);
+    if(gr.fixed&&gr.fixed.trim()!==text.trim()&&gr.fixed.trim()!==sol.trim()){const f=document.createElement("div");f.className="wfix";f.textContent="✔ "+gr.fixed;g.append(f)}
+    gr.notes.forEach(n=>{const d=document.createElement("div");d.textContent="• "+n;g.append(d)});res.append(g)}
+  if(sol) speakQueue([{t:sol,lang:wLang}]);
   if(p>=85){wStreak++;const n=document.createElement("button");n.className="cta";n.textContent=vi?"Weiter ➜":"Tiếp theo · Weiter ➜";n.onclick=()=>{wNext();renderWrite();window.scrollTo(0,0)};res.append(n)}
   else {wStreak=0;wStrokes=[];wDraw(cv)}
 }
