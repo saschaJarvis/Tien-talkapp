@@ -181,6 +181,7 @@ function nDot(){const t=$("tab-explore");if(!t)return;const L0=store.get("tien.i
   t.classList.toggle("dot",!!(last&&last.sender!==(P()||{}).me&&last.id>store.get("tien.nightseen",0)))}
 setTimeout(async()=>{if(P()){await iList("night");nDot()}},4000);
 
+window.TTS={iList,iPut,iBlob,iDel,resize,needPair};
 window.TTX=[
  ["map","🗺️","Kỷ niệm","Unsere Orte","Karte mit gemeinsamen Erinnerungen",renderMap],
  ["album","📸","Album ảnh","Fotoalben","Fotos werden Vokabel-Karten",renderAlbums],

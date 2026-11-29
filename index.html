@@ -487,6 +487,31 @@ header{position:relative;z-index:1}
 .fade{animation:fade .35s ease}
 @keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Anweisungen */
+.csym{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ctag{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:rgba(217,166,70,.1);color:var(--egg);font-size:.82rem}
+.ctag.warn{border-color:rgba(226,103,90,.6);background:rgba(194,57,45,.15)}
+.ctagl{display:flex;flex-wrap:wrap;gap:6px}
+.ctags{display:flex;flex-wrap:wrap;gap:6px}
+.ctagbtn{display:inline-flex;align-items:center;gap:5px;font-size:.78rem;padding:6px 9px}
+.ctagbtn .csym{width:18px;height:18px}
+.cfile{cursor:pointer}
+.cprev{width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.chead{display:flex;gap:10px;align-items:center}
+.cthumb{width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:pointer;flex:none;transition:all .2s}
+.cthumb.zoom{width:100%;height:auto;max-height:420px;object-fit:contain}
+.chead:has(.cthumb.zoom){flex-direction:column;align-items:stretch}
+.cvi{margin:0;font-size:1rem;color:#F3D58E;line-height:1.45}
+.cde{margin:0;font-size:.85rem;color:var(--muted)}
+.ccheck{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+.ccheck input{width:22px;height:22px;flex:none;accent-color:var(--gold);margin-top:2px}
+.ccheck span{display:flex;flex-direction:column;gap:2px}
+.ccheck b{font-weight:600}
+.ccheck small{color:var(--muted)}
+.ccheck.ok b{text-decoration:line-through;opacity:.6}
+.cdone{margin:0;color:#6FD39B;font-weight:600}
+.csymrow{display:flex;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.csymbig .csym{width:40px;height:40px;color:#F3D58E}
 /* Entdecken */
 .xmap{height:300px;border-radius:18px;border:1px solid var(--line);overflow:hidden;background:var(--panel-2);display:grid;place-items:center;color:var(--muted);z-index:0}
 .xtools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -736,6 +761,10 @@ header{position:relative;z-index:1}
     <div id="w-box" style="display:flex;flex-direction:column;gap:10px"></div>
   </section>
 
+  <!-- Anweisungen -->
+  <section id="view-care" class="view" hidden>
+    <div id="c-box" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
   <!-- Entdecken -->
   <section id="view-explore" class="view" hidden>
     <div id="x-box" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -799,6 +828,8 @@ header{position:relative;z-index:1}
       <svg viewBox="0 0 24 24"><path d="M4 5h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2h-6v-2"/><path d="M8.5 8.2c.6-.9 2-.4 1.5.7L8.5 10.5 7 8.9c-.5-1.1.9-1.6 1.5-.7z" fill="currentColor"/></svg>Nhắn tin<span>Wir zwei</span></button>
     <button role="tab" id="tab-explore" aria-selected="false" data-view="explore">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>Khám phá<span>Entdecken</span></button>
+    <button role="tab" id="tab-care" aria-selected="false" data-view="care">
+      <svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c0 2-1.5 3-4 3S8 5 8 3z"/></svg>Hướng dẫn<span>Anweisungen</span></button>
   </nav>
 </div>
 
@@ -883,7 +914,7 @@ header{position:relative;z-index:1}
     <button class="chip" id="song-pick" style="align-self:flex-start">🎵 Bài hát chào mừng · Begrüßungslied wählen</button>
     <input type="file" id="song-file" accept="audio/*,.m4a,.mp3" hidden>
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
-    <p class="note" style="margin:0">Phiên bản · Version 70 (Videos im Album)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 71 (Anweisungen)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
@@ -894,5 +925,6 @@ header{position:relative;z-index:1}
 <script src="app.js"></script>
 <script src="explore2.js"></script>
 <script src="explore.js"></script>
+<script src="care.js"></script>
 </body>
 </html>
