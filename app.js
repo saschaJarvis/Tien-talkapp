@@ -648,18 +648,19 @@ const lScen=()=>store.get("tien.scen."+lMode,"");
 const VKEY=()=>"tien.vocab."+lMode;
 function vocabList(){
   // Grundwortschatz einmal pro Sprache dazulegen; Wörter aus den Situationen kommen weiter dazu
-  const sk="tien.vseed."+lMode; let L=store.get(VKEY(),[]);
+  const VN=typeof VOCAB_BASE!=="undefined"?Object.values(VOCAB_BASE).reduce((n,r)=>n+r.length,0):0;
+  const sk="tien.vseed."+lMode+"."+VN; let L=store.get(VKEY(),[]);
   if(!store.get(sk,false)&&typeof VOCAB_BASE!=="undefined"){
     const have=new Set(L.map(x=>normW(x.w).join(" ")));
     const base=[];
     Object.entries(VOCAB_BASE).forEach(([g,rows])=>rows.forEach(r=>{
       const e=lMode==="de"?{w:r[0],p:r[1],m:r[4]}:lMode==="en"?{w:r[2],p:r[3],m:r[4]}:{w:r[4],p:r[5],m:r[0]};
-      if(!have.has(normW(e.w).join(" "))) base.push({...e,g,n:0,ok:0,ts:0})}));
+      const kw=normW(e.w).join(" ");if(!have.has(kw)){have.add(kw);base.push({...e,g,n:0,ok:0,ts:0})}}));
     L=base.concat(L);
     store.set(VKEY(),L); store.set(sk,true);
   }
   // feste Beispielsätze für den Grundwortschatz (auch für schon gespeicherte Listen)
-  const xk="tien.vexseed."+lMode;
+  const xk="tien.vexseed."+lMode+"."+VN;
   if(!store.get(xk,false)&&typeof VOCAB_EX!=="undefined"&&typeof VOCAB_BASE!=="undefined"){
     Object.entries(VOCAB_BASE).forEach(([g,rows])=>rows.forEach((r,i)=>{const x=(VOCAB_EX[g]||[])[i];if(!x)return;
       const w=lMode==="de"?r[0]:lMode==="en"?r[2]:r[4], e=lMode==="de"?[x[0],x[1],x[4]]:lMode==="en"?[x[2],x[3],x[4]]:[x[4],x[5],x[0]];
@@ -676,13 +677,14 @@ function saveVocab(t){
   add.forEach(([w,m,p])=>{if(!w||!m)return;if(L.some(x=>normW(x.w).join(" ")===normW(w).join(" ")))return;L.push({w,m,p:p||"",g:lScen()&&SCEN[lScen()]?lScen():"",n:0,ok:0,ts:Date.now(),mine:1})});
   store.set(VKEY(),L.slice(-1000));
 }
+const VG=()=>Object.assign({},SCEN,typeof VOCAB_GROUPS!=="undefined"?VOCAB_GROUPS:{});
 const vLang=()=>lMode;  // Sprache des Wortes = Lernsprache
 function renderVocab(box){
   const lg=document.createElement("div"); lg.className="vlang";
   [["de","🇩🇪 Đức · Deutsch"],["en","🇬🇧 Anh · Englisch"],["vi","🇻🇳 Sascha"]].forEach(([k,l])=>{const b=document.createElement("button");b.className="chip"+(lMode===k?" on":"");b.textContent=l;b.onclick=()=>openVocab(k);lg.append(b)});
   box.append(lg);
   const gs=document.createElement("div"); gs.className="vgroups";
-  [["","✨ "+(lMode==="vi"?"Alle":"Tất cả · Alle")],...Object.entries(SCEN).map(([k,v])=>[k,v.em+" "+(lMode==="vi"?v.de:v.vi)])].forEach(([k,l])=>{
+  [["","✨ "+(lMode==="vi"?"Alle":"Tất cả · Alle")],...Object.entries(VG()).map(([k,v])=>[k,v.em+" "+(lMode==="vi"?v.de:v.vi)])].forEach(([k,l])=>{
     const b=document.createElement("button");b.className="chip"+(vGroup===k?" on":"");b.textContent=l;b.onclick=()=>{vGroup=k;pickTab="vocab";renderPick()};gs.append(b)});
   box.append(gs);
   const L=vFiltered();
@@ -694,8 +696,8 @@ function renderVocab(box){
   if(!L.length){const e=document.createElement("p");e.className="note";e.textContent=lMode==="vi"?"Noch leer. Die Wörter aus deinen Situationen landen automatisch hier.":"Chưa có từ nào. Từ trong các tình huống sẽ tự động vào đây. · Noch leer, Wörter aus den Situationen kommen automatisch.";box.append(e);return}
   const list=document.createElement("div"); list.className="vlist";
   let lastG=null;
-  [...L].sort((a,b)=>{const o=k=>{const i=Object.keys(SCEN).indexOf(k||"");return i<0?99:i};return o(a.g)-o(b.g)}).forEach(x=>{
-    if(!vGroup&&(x.g||"")!==lastG){lastG=x.g||"";const h=document.createElement("div");h.className="vgh";const sc=SCEN[lastG];h.textContent=sc?sc.em+" "+(lMode==="vi"?sc.de:sc.vi+" · "+sc.de):(lMode==="vi"?"Aus deinen Stunden":"Từ bài học · Aus deinen Stunden");list.append(h)}
+  [...L].sort((a,b)=>{const o=k=>{const i=Object.keys(VG()).indexOf(k||"");return i<0?99:i};return o(a.g)-o(b.g)}).forEach(x=>{
+    if(!vGroup&&(x.g||"")!==lastG){lastG=x.g||"";const h=document.createElement("div");h.className="vgh";const sc=VG()[lastG];h.textContent=sc?sc.em+" "+(lMode==="vi"?sc.de:sc.vi+" · "+sc.de):(lMode==="vi"?"Aus deinen Stunden":"Từ bài học · Aus deinen Stunden");list.append(h)}
     const r=document.createElement("div");r.className="vrow";
     const pct=x.n?Math.round(100*x.ok/x.n):null, col=pct==null?"":pct>=85?"#6FD39B":pct>=60?"#D9A646":"#E2675A";
     r.innerHTML=`<div class="vw"><b></b><i></i><span></span><div class="vex"><q></q><i></i><span></span><button class="exsay" aria-label="Beispiel vorlesen">🔊</button></div></div><em style="color:${col}">${pct==null?"":pct+"%"}</em><button class="say" aria-label="Vorlesen">${SAY}</button>`;
