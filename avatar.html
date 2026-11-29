@@ -147,7 +147,7 @@ const skin = M(0xe6ad8f, 0.55), hairM = M(0xb3a996, 0.95), shirt = M(0x1e1f23, 0
       goldM = M(0xd9a646, 0.35, { metalness: 0.8 }), lens = M(0x15130f, 0.1, { metalness: 0.5 }), white = M(0xf6f1ea, 0.3),
       iris = M(0x6f8aa0, 0.3), dark = M(0x3a1414, 0.9), lip = M(0xc27c6a, 0.5);
 const noInk = new Set();
-const kanduraM = M(0xf4f1ea);
+const kanduraM = M(0xf4f1ea), frameM = M(0x16130f);
 const mesh = (geo, mat, parent, pos = [0, 0, 0], scale) => {
   const m = new THREE.Mesh(geo, mat); m.position.set(...pos);
   if (scale) m.scale.set(...scale);
@@ -198,13 +198,14 @@ mesh(new THREE.CircleGeometry(0.018, 24), goldM, capG, [0, 0.055, 0.112]).rotati
 // Ohne Kappe: kurze graue Haare, oben etwas lichter
 const hairTop = mesh(new THREE.SphereGeometry(0.121, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.4), hairM, head, [0, 0.01, -0.012], [0.91, 1.12, 1.0]);
 hairTop.rotation.x = -0.5; // Geheimratsecken: vorne frei
-// Sonnenbrille (Pilotenbrille, Goldrahmen): auf den Augen oder hochgeschoben
+// Runde Sonnenbrille mit dunklem Rahmen (wie auf Saschas Fotos): auf den Augen oder hochgeschoben
 const glassesG = new THREE.Group(), temples = []; head.add(glassesG);
 for (const s of [-1, 1]) {
-  mesh(new THREE.SphereGeometry(0.024, 20, 12), lens, glassesG, [s * 0.038, 0, 0], [1, 0.85, 0.28]);
-  temples.push(mesh(new THREE.BoxGeometry(0.003, 0.003, 0.1), goldM, glassesG, [s * 0.098, 0.008, -0.05]));
+  mesh(new THREE.SphereGeometry(0.022, 20, 12), lens, glassesG, [s * 0.038, 0, 0], [1, 0.9, 0.28]);
+  mesh(new THREE.TorusGeometry(0.022, 0.0025, 8, 24), frameM, glassesG, [s * 0.038, 0, 0.003]);
+  temples.push(mesh(new THREE.BoxGeometry(0.003, 0.003, 0.1), frameM, glassesG, [s * 0.098, 0.008, -0.05]));
 }
-mesh(new THREE.BoxGeometry(0.026, 0.003, 0.003), goldM, glassesG, [0, 0.012, 0.004]);
+mesh(new THREE.BoxGeometry(0.03, 0.003, 0.003), frameM, glassesG, [0, 0.006, 0.004]);
 // Ohren, Nase
 for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.03, 12, 10), skin, head, [s * 0.1, 0.002, -0.005], [0.45, 1.05, 0.8]);
 mesh(new THREE.CapsuleGeometry(0.009, 0.03, 4, 10), skin, head, [0, 0.004, 0.112]).rotation.x = -0.35; // Nasenrücken
