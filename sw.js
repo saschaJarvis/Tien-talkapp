@@ -1,6 +1,6 @@
 // App-Hülle speichern, damit die App auch ohne Internet startet.
-const SHELL = "tien-shell-v66";
-const FILES = ["./", "index.html", "app.js", "vocab-base.js", "vocab-ex.js", "vocab-more.js", "grammar.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg", "icons/trongdong.svg", "icons/lotus-line.svg"];
+const SHELL = "tien-shell-v67";
+const FILES = ["./", "index.html", "app.js", "explore.js", "vocab-base.js", "vocab-ex.js", "vocab-more.js", "grammar.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg", "icons/trongdong.svg", "icons/lotus-line.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
