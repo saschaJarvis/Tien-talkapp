@@ -308,8 +308,20 @@ function test(k){const W=words(lang,k),S=sents(lang,k),lvl=LV[k];
     const parts=el("div","lvparts");Object.entries(PART).forEach(([k2,P])=>{const r=res.filter(x=>x.part===k2);if(!r.length)return;const q=Math.round(100*r.reduce((a,x)=>a+x.v,0)/r.length);parts.append(el("span",null,P[0]+" "+P[2]+" "+q+"%"))});c.append(parts);
     c.append(el("small",null,up?"Em lên cấp "+LV[k+1].n+"! +200 XP · Neue Stufe: "+LV[k+1].n:pass?"Giỏi lắm! · Super!":"Cần 60 %. Ôn từ rồi thi lại nhé ❤ · 60 % braucht es. Erst üben, dann nochmal."));
     const bk=el("button","cta","Tiếp · Weiter ➜");bk.onclick=render;c.append(bk);b.append(c);
+    if(pass){notify({kind:"pass",lang,level:lvl.n,next:up?LV[k+1].n:"",p})}
     if(up){TT.toast("🎓 "+LV[k+1].n+" · Cấp mới! Neue Stufe!");TT.markDay()}TT.checkBadges();renderChip()};
   step()}
+
+// ---------- Telegram an Sascha (über /api/notify); ohne Netz wird es später nachgeschickt ----------
+async function flush(){const Q=store.get("tien.notifyq",[]);if(!Q.length||!TT.appCode()||navigator.onLine===false)return;const rest=[];
+  for(const m of Q){try{const r=await fetch("/api/notify",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":TT.appCode()},body:JSON.stringify(m)});if(r.status>=500)rest.push(m)}catch(e){rest.push(m)}}
+  store.set("tien.notifyq",rest.slice(-10))}
+function notify(m){const Q=store.get("tien.notifyq",[]);Q.push(m);store.set("tien.notifyq",Q.slice(-10));flush()}
+setTimeout(flush,4000);window.addEventListener("online",flush);
+const tb=$("tg-test");if(tb)tb.onclick=async()=>{const n=$("tg-msg");n.textContent="…";
+  try{const r=await fetch("/api/notify",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":TT.appCode()||""},body:JSON.stringify({kind:"test"})});const d=await r.json().catch(()=>({}));
+    n.textContent=d.ok?"✅ Gesendet. Schau in Telegram.":d.error==="no_token"?"Noch kein Bot eingerichtet (TELEGRAM_BOT_TOKEN fehlt).":d.error==="no_chat"?"Bitte erst in Telegram beim Bot auf „Start“ drücken, dann nochmal.":d.error==="wrong_code"?"App-Code fehlt oder ist falsch.":"Hat nicht geklappt, bitte später nochmal."}
+  catch(e){n.textContent="Kein Internet."}};
 
 // ---------- Anzeige auf der Startseite ----------
 function renderChip(){const c=$("h-cefr");if(!c)return;c.textContent="🎓 "+FL.de+" "+label("de")+" · "+FL.en+" "+label("en")}
