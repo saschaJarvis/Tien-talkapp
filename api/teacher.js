@@ -47,6 +47,7 @@ export default async function handler(req, res) {
     `Pronunciation lines are written in ${mode === "vi" ? "German spelling, so a German reader pronounces it right (e.g. Anh yêu em -> ain i-ëu em), tones as hints like (steigend)/(fallend)" : "the casual, cool way young Vietnamese people jot down how a foreign phrase sounds for each other (like on Facebook or TikTok), exactly how a Vietnamese speaker would naturally say it: everyday Vietnamese syllables with tone marks, hyphens inside words, loose and easy, not a strict textbook transcription, no IPA, no foreign letters like ä ö ü ß w (e.g. Thank you -> xanh kiu; Good morning -> gút mo-ninh; Ich hätte gern -> ích hét-tơ ghen; zwei Brötchen -> xvai brớt-chần; Wie geht es dir? -> vi ghết ét đia?)"}.\n` +
     (voice ? `The learner's last answer was SPOKEN and turned into text by phone speech recognition, which often mishears accented speakers. Grade the pronunciation she most likely produced, not the recognition errors: ignore case, punctuation and spelling; treat words that sound alike or are typical mishearings of the target words as correct; only take points off for clearly wrong or missing words.\n` : "") +
     `VOCAB: word | ${expl} meaning | pronunciation   -> one line for each of the 1-3 most useful words in NEXT (base form, e.g. das Brötchen, kosten). Pronunciation in the same style as the other pronunciation lines.\n` +
+    `If the learner's last message is an attempt at your current task (even wrong, incomplete, mixed up or a different sentence), you MUST write SCORE, FIX and TIP; a wrong answer gets a low SCORE.\n` +
     `Always write NEXT, NEXTPRON and NEXTX. Keep every line short. At most one emoji in total.` +
     (scenario
       ? `\nSCENARIO: "${scenario}". Choose ONE useful goal sentence for this real-life situation (6-10 words, natural everyday ${MODES[mode]}). ` +
@@ -88,12 +89,31 @@ export default async function handler(req, res) {
         system: learnSystem, messages: msgs,
       });
       if (response.stop_reason === "refusal") return res.status(422).json({ error: "refused" });
-      const raw = response.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+      // Haiku schreibt die Marken manchmal mit Markdown (**NEXT:**, - VOCAB:) – vorher glätten
+      const raw = response.content.filter((b) => b.type === "text").map((b) => b.text).join("")
+        .split("\n").map((l) => l.replace(/\*\*/g, "").replace(/^\s*[-*•>#]+\s*/, "").replace(/^\s*([A-Z]+)\s*[-–=]\s+/, "$1: ")).join("\n").trim();
       const get = (k) => { const m = raw.match(new RegExp("^\\s*" + k + "\\s*:\\s*(.+)$", "im")); return m ? m[1].trim() : ""; };
       const T = { de: "DE", en: "EN", vi: "VI" }[mode], E = mode === "vi" ? "DE" : "VI";
-      const scoreTxt = get("SCORE"), score = scoreTxt ? Math.max(0, Math.min(100, parseInt(scoreTxt, 10) || 0)) : null;
-      const fixPron = get("FIXPRON"), nextPron = get("NEXTPRON");
-      const fix = get("FIX"), tip = get("TIP"), answer = get("ANSWER"), next = get("NEXT"), nextx = get("NEXTX");
+      const scoreTxt = get("SCORE");
+      let score = scoreTxt ? Math.max(0, Math.min(100, parseInt(scoreTxt, 10) || 0)) : null;
+      let fixPron = get("FIXPRON"); const nextPron = get("NEXTPRON");
+      let fix = get("FIX"), tip = get("TIP"); const answer = get("ANSWER"), next = get("NEXT"), nextx = get("NEXTX");
+      // Sicherheitsnetz: Hat das Modell keine Punkte vergeben, obwohl Tien auf die letzte Aufgabe geantwortet hat,
+      // vergleicht der Server ihre Antwort selbst mit dem Aufgabensatz. So gilt die 85-%-Regel immer.
+      if (score == null && !answer && msgs.length >= 3 && msgs[msgs.length - 1].role === "user") {
+        const prev = msgs[msgs.length - 2].role === "assistant" ? msgs[msgs.length - 2].content : "";
+        const tm = prev.match(new RegExp("^\\s*" + T + "\\s*:\\s*(.+)$", "m")), said = msgs[msgs.length - 1].content;
+        if (tm) {
+          const nw = (t) => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/ß/g, "ss").replace(/[^a-z0-9\s']/g, " ").split(/\s+/).filter(Boolean);
+          const want = nw(tm[1]), got = new Set(nw(said));
+          if (want.length) {
+            score = Math.round((100 * want.filter((w) => got.has(w)).length) / want.length);
+            if (got.size > want.length + 2) score = Math.max(0, score - 10);
+            if (score < 85) { fix = tm[1].trim(); fixPron = (prev.match(/^\s*PRON\s*:\s*(.+)$/m) || [])[1] || ""; tip = tip || (mode === "vi" ? (score >= 60 ? "Fast! Hör noch einmal genau hin." : "Noch nicht ganz. Hör zu und sprich den ganzen Satz nach.") : (score >= 60 ? "Gần đúng rồi em yêu, nghe lại và nói cả câu nhé." : "Chưa đúng lắm em yêu, nghe anh đọc rồi nói lại cả câu nhé.")); }
+            console.log("teacher: fallback score", { score });
+          }
+        }
+      }
       const retry = mode === "vi" ? "Versuch es nochmal ❤" : "Em thử lại câu này nhé ❤";
       let text;
       if (score != null && score < 85 && fix) {

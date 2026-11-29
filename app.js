@@ -531,7 +531,7 @@ async function teacherCall(mode,history,scenario){
   const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"}; return d.text;
 }
 function parseTagged(text){
-  const out=[]; text.split(/\n+/).forEach(l=>{if(/^\s*(SCORE|GOAL|STEP|DONE|INTRO|PRON|VOCAB)\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
+  const out=[]; text.split(/\n+/).forEach(l=>{l=l.replace(/\*\*/g,"").replace(/^\s*[-*•>#]+\s*/,"");if(/^\s*(SCORE|GOAL|STEP|DONE|INTRO|PRON|VOCAB)\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);
     if(m&&m[2].trim())out.push({lang:m[1].toLowerCase(),t:m[2].trim()}); else if(l.trim())out.push({lang:"vi",t:l.trim()})});
   return out;
 }
