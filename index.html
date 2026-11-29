@@ -434,6 +434,20 @@ header{position:relative;z-index:1}
 .stiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stile{border:1px solid var(--line);background:rgba(22,15,13,.45);color:var(--egg);border-radius:16px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;cursor:pointer}.stile span{font-size:1.4rem}.stile b{font-size:.85rem}.stile small{font-size:.68rem;color:var(--muted)}.stiles.mini{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;scrollbar-width:none}.stiles.mini .stile{flex-direction:row;gap:6px;padding:6px 12px;border-radius:999px}.stiles.mini small{display:none}.stiles.mini span{font-size:1rem}
 #s-chat .bub,#lchat .bub,#chat .bub{scroll-margin-bottom:190px}#s-box{padding-bottom:20px}
 .stile.on{border-color:#E0B457;background:rgba(217,166,70,.2)}
+.hchips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.streak.cefr{font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;color:var(--egg)}
+.lvlad{display:flex;flex-direction:column;gap:4px}
+.lvstep{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:7px 12px;background:var(--panel)}
+.lvstep b{min-width:54px}.lvstep small{color:var(--muted);font-size:.75rem}
+.lvstep.lock{opacity:.45}.lvstep.done{border-color:rgba(111,211,155,.5)}.lvstep.now{border-color:var(--gold);background:linear-gradient(90deg,rgba(217,166,70,.25),var(--panel));box-shadow:0 0 0 1px var(--gold)}
+.lvcard{border:1px solid var(--gold);border-radius:18px;padding:16px;background:var(--panel);display:flex;flex-direction:column;gap:8px}
+.lvh{font-family:var(--serif);font-size:1.15rem}.lvcard .cta{width:100%}.lvtest{background:linear-gradient(180deg,#E2675A,#C2392D)!important;color:#fff!important}
+.lvcan{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}.lvcan li span{display:block}.lvcan li small{color:var(--muted);font-size:.75rem}
+.lvlist{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--panel)}.lvlist summary{cursor:pointer;font-weight:600;font-size:.9rem}
+.lvw{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--egg);font:inherit;padding:8px 0;cursor:pointer}
+.lvw i{color:var(--gold);font-size:.78rem}.lvw small{color:var(--muted);font-size:.8rem;width:100%}
+.lvboxes{display:flex;gap:6px;justify-content:space-between}.lvboxes span{flex:1;border:1px solid var(--line);border-radius:10px;padding:6px 2px;text-align:center;background:var(--panel);display:flex;flex-direction:column}.lvboxes small{font-size:.65rem;color:var(--muted)}
+.dopts.one{grid-template-columns:1fr}.lvparts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.lvparts span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.8rem}
 .dch{width:100%;max-width:440px;border:1px solid rgba(217,166,70,.6);border-radius:18px;padding:12px 14px;background:linear-gradient(135deg,rgba(194,57,45,.35),rgba(34,24,21,.9) 70%);color:var(--egg);font:inherit;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .dch.all{border-color:#6FD39B}
 .dch-row{display:flex;align-items:center;gap:10px}.dch-ic{font-size:1.4rem}.dch-tx{flex:1;min-width:0;display:flex;flex-direction:column}.dch-tx b{font-size:.95rem}.dch-tx small{color:var(--muted);font-size:.74rem}
@@ -647,7 +661,8 @@ header{position:relative;z-index:1}
   <section id="view-home" class="view" hidden>
     <div class="home">
       <button class="dch" id="h-chal" aria-label="Challenges"></button>
-      <span class="streak" id="streak" role="button" tabindex="0">🔥 0 ngày học</span>
+      <div class="hchips"><button class="streak cefr" id="h-cefr" aria-label="Lernstufen"></button>
+      <span class="streak" id="streak" role="button" tabindex="0">🔥 0 ngày học</span></div>
       <button class="level" id="h-level" aria-label="Belohnungen"></button>
       <span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
       <div class="say-bubble" role="button" title="Antippen zum Vorlesen"><div class="vi" id="h-say">Chào em! Hôm nay em muốn làm gì?</div><div class="sub" id="h-sub">Hallo! Was möchtest du heute machen?</div></div>
@@ -787,6 +802,9 @@ header{position:relative;z-index:1}
   </section>
 
   <!-- Anweisungen -->
+  <section id="view-levels" class="view" hidden>
+    <div id="lv-box" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
   <section id="view-daily" class="view" hidden>
     <div id="dc-box" style="display:flex;flex-direction:column;gap:10px"></div>
   </section>
@@ -942,7 +960,7 @@ header{position:relative;z-index:1}
     <button class="chip" id="song-pick" style="align-self:flex-start">🎵 Bài hát chào mừng · Begrüßungslied wählen</button>
     <input type="file" id="song-file" accept="audio/*,.m4a,.mp3" hidden>
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
-    <p class="note" style="margin:0">Phiên bản · Version 73 (Challenges)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 74 (Lernstufen A1–C2)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
@@ -954,6 +972,7 @@ header{position:relative;z-index:1}
 <script src="explore2.js"></script>
 <script src="explore.js"></script>
 <script src="care.js"></script>
+<script src="levels.js"></script>
 <script src="daily.js"></script>
 </body>
 </html>

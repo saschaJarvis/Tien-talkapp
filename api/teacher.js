@@ -15,6 +15,16 @@ export default async function handler(req, res) {
   const { mode, history } = req.body || {};
   const scenario = String((req.body || {}).scenario || "").slice(0, 60);
   const voice = !!(req.body || {}).voice;
+  // GER-Stufe der Lernerin (Pre-A1 bis C2): der Lehrer bleibt mit Wörtern und Satzlänge in dieser Stufe
+  const LEVELS = {
+    "Pre-A1": "Pre-A1 (absolute beginner): only single words and 2-4 word phrases: greetings, numbers 1-10, yes/no, name",
+    "A1.1": "A1.1 (beginner): very short simple present-tense sentences (3-6 words) about family, food, drinks, days, time",
+    "A1.2": "A1.2 (beginner): short present-tense sentences (4-7 words) about shopping, home, body/doctor, weather",
+    "A2.1": "A2.1 (elementary): short sentences, may use the perfect tense, about travel, work, appointments, what happened",
+    "A2.2": "A2.2 (elementary): sentences up to 10 words with weil/als/comparisons, plans, feelings, opinions",
+    B1: "B1 (intermediate)", B2: "B2 (upper intermediate)", C1: "C1 (advanced)", C2: "C2 (proficient)",
+  };
+  const level = LEVELS[String((req.body || {}).level || "")] || "";
   if (!(mode in MODES) || !Array.isArray(history) || !history.length) return res.status(400).json({ error: "bad_request" });
   const msgs = history.slice(mode === "story" || mode === "chat" ? -MAX_TURNS : -10).map((m) => ({
     role: m.role === "assistant" ? "assistant" : "user",
@@ -31,7 +41,7 @@ export default async function handler(req, res) {
   // So gilt die 85-%-Regel sicher: unter 85 wird die neue Aufgabe verworfen und dieselbe wiederholt.
   const learner = mode === "vi"
     ? `Sascha, a German man who is a total beginner in Vietnamese (his partner Tien is Vietnamese). You are a warm, cheerful Vietnamese teacher ("Cô giáo"). Explanations are in simple German, with a short pronunciation hint for German speakers when useful.`
-    : `Tien, a Vietnamese woman living in Germany, a beginner in ${MODES[mode]}. You are "Sascha", her German partner who built this app; you speak to her very lovingly and tenderly (em yêu, cưng; pronouns anh/em), never strict. Explanations are in Vietnamese.`;
+    : `Tien, a Vietnamese woman living in Germany, ${level ? "at CEFR level " + level + " in " + MODES[mode] + ". Every NEXT sentence must fit this level exactly, never harder" : "a beginner in " + MODES[mode]}. You are "Sascha", her German partner who built this app; you speak to her very lovingly and tenderly (em yêu, cưng; pronouns anh/em), never strict. Explanations are in Vietnamese.`;
   const expl = mode === "vi" ? "German" : "Vietnamese";
   const learnSystem =
     `You give ${learner} a short daily spoken ${MODES[mode]} lesson, building up slowly around one everyday topic per lesson (greetings, shopping, doctor, restaurant, family, directions, work${mode === "vi" ? ", compliments for Tien" : ""}).\n` +

@@ -67,7 +67,8 @@ function render(){syncTalk();const b=box();b.replaceChildren();const s=state(),L
   const bk=el("button","chip","‹ Trang chủ · Start");bk.onclick=goHome;b.append(bk);renderCard()}
 function goHome(){const t=document.querySelector('.tabbar button[data-view="home"]');if(t)t.click()}
 function head(t){const b=box();b.replaceChildren();const bk=el("button","chip","‹ Thử thách · Challenges");bk.onclick=render;const h=el("h2","gtitle",t[1]+" "+t[2]+" · "+t[3]);b.append(bk,h);return b}
-function words(n,withEx){const L=TT.vocab(lang()).filter(x=>x.w&&x.m&&(!withEx||(x.ex&&x.ex.split(/\s+/).length>=3&&x.ex.split(/\s+/).length<=9)));
+const src=withEx=>{const P=window.TTL?TTL.pool(lang(),withEx):[];return P.length>=4?P:TT.vocab(lang())};
+function words(n,withEx){const L=src(withEx).filter(x=>x.w&&x.m&&(!withEx||(x.ex&&x.ex.split(/\s+/).length>=3&&x.ex.split(/\s+/).length<=9)));
   return pick(L,n,rng(today()+lang()+(withEx?"x":"w")))}
 function doneBox(b,id){const d=el("div","ddone");d.innerHTML=`<b>🎉 Giỏi lắm! · Super!</b><small>+${XP_TASK} XP</small>`;const n=el("button","cta","Tiếp · Weiter ➜");n.onclick=render;d.append(n);b.append(d);finish(id)}
 function run(id){const t=TASKS.find(x=>x[0]===id);if(id==="talk"){if(state().done.talk){render();return}TT.startLesson(lang());return}
@@ -96,7 +97,7 @@ function runWrite(t){const b=head(t),W=words(3,false);let i=0;const c=el("div","
     ck.onclick=check;f.onkeydown=e=>{if(e.key==="Enter")check()};setTimeout(()=>f.focus(),50)};step()}
 
 // Hören: Wort hören, aus 4 Wörtern das richtige wählen, 3 richtige
-function runHear(t){const b=head(t),L=TT.vocab(lang()).filter(x=>x.w&&x.m),r=rng(today()+lang()+"h"),Q=pick(L,12,r);let i=0,ok=0;const c=el("div","dcard");b.append(c);
+function runHear(t){const b=head(t),L=src(false).filter(x=>x.w&&x.m),r=rng(today()+lang()+"h"),Q=pick(L,12,r);let i=0,ok=0;const c=el("div","dcard");b.append(c);
   const step=()=>{c.replaceChildren();if(ok>=3||i>=Q.length){doneBox(b,"hear");return}const w=Q[i++];
     const opts=pick(L.filter(x=>x.w!==w.w),3,r).concat([w]).sort(()=>r()-.5);
     c.append(el("small","dmean","✓ "+ok+"/3 · Nghe và chọn · Hören und wählen"));

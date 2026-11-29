@@ -527,7 +527,7 @@ document.getElementById("tab-home").addEventListener("click",()=>{renderStreak()
 async function teacherCall(mode,history,scenario){
   if(navigator.onLine===false) throw {code:"offline"};
   if(!appCode) throw {code:"no_code"};
-  let r; try{r=await fetch("/api/teacher",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({mode,history,scenario:scenario||"",voice:!!(mode!=="chat"&&typeof lVoice!=="undefined"&&lVoice)})})}catch(e){throw {code:"offline"}}
+  let r; try{r=await fetch("/api/teacher",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({mode,history,scenario:scenario||"",voice:!!(mode!=="chat"&&typeof lVoice!=="undefined"&&lVoice),level:(mode==="de"||mode==="en")&&window.TTL?TTL.label(mode):""})})}catch(e){throw {code:"offline"}}
   const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"}; return d.text;
 }
 function parseTagged(text){
@@ -1256,18 +1256,19 @@ const dk2=d=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
 function tStreak(){const days=new Set(store.get("tien.days",[]));let d=new Date(),n=0;if(!days.has(dk2(d)))d.setDate(d.getDate()-1);while(days.has(dk2(d))){n++;d.setDate(d.getDate()-1)}return n}
 function tStats(){const sc=store.get("tien.scores",{}),T=[...(sc.de||[]),...(sc.en||[])];
   const ok=T.filter(x=>x.p>=85).length, days=store.get("tien.days",[]).length;
-  const xp=ok*10+(T.length-ok)*3+days*15+store.get("tien.stat.write",0)*5+store.get("tien.story",[]).filter(m=>m.role==="user").length*4+store.get("tien.chal.xp",0);
+  const xp=ok*10+(T.length-ok)*3+days*15+store.get("tien.stat.write",0)*5+store.get("tien.story",[]).filter(m=>m.role==="user").length*4+store.get("tien.chal.xp",0)+store.get("tien.cefr.xp",0);
   const lvl=Math.floor(Math.sqrt(xp/60))+1, lo=(lvl-1)**2*60, hi=lvl**2*60;
   let vk=0;["de","en"].forEach(m=>vk+=store.get("tien.vocab."+m,[]).filter(x=>x.n&&x.ok/x.n>=.85).length);
   let gk=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^tien\.gram\.(de|en)\./.test(k)&&store.get(k,0)>=85)gk++}
   let sd=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^tien\.done\.(de|en)\./.test(k))sd+=store.get(k,0)}
-  return {n:T.length,ok,days,xp,lvl,lo,hi,streak:tStreak(),vk,gk,sd,write:store.get("tien.stat.write",0),story:store.get("tien.story",[]).filter(m=>m.role==="user").length,duel:store.get("tien.duels",{t:0,s:0}).t,letter:store.get("tien.letters",[]).some(l=>l.o),dc:store.get("tien.chal.days",[]).length,wc:store.get("tien.chal.weeks",[]).length}}
+  return {n:T.length,ok,days,xp,lvl,lo,hi,streak:tStreak(),vk,gk,sd,write:store.get("tien.stat.write",0),story:store.get("tien.story",[]).filter(m=>m.role==="user").length,duel:store.get("tien.duels",{t:0,s:0}).t,letter:store.get("tien.letters",[]).some(l=>l.o),dc:store.get("tien.chal.days",[]).length,wc:store.get("tien.chal.weeks",[]).length,cefr:Math.max(store.get("tien.cefr.de",{lv:0}).lv,store.get("tien.cefr.en",{lv:0}).lv)}}
 const BADGES=[["first","🌱","Bước đầu tiên","Erste Antwort",s=>s.n>=1],["ok10","⭐","10 câu đúng","10 richtig",s=>s.ok>=10],["ok100","🌟","100 câu đúng","100 richtig",s=>s.ok>=100],
   ["s3","🔥","3 ngày liền","3 Tage am Stück",s=>s.streak>=3],["s7","💎","7 ngày liền","7 Tage am Stück",s=>s.streak>=7],["s30","👑","30 ngày liền","30 Tage am Stück",s=>s.streak>=30],
   ["d30","📅","30 ngày học","30 Lerntage",s=>s.days>=30],["v20","📚","20 từ thuộc","20 Wörter sicher",s=>s.vk>=20],["g1","📐","Ngữ pháp đầu","Erstes Grammatik-Thema",s=>s.gk>=1],
   ["sc1","🎬","Tình huống xong","Erste Situation geschafft",s=>s.sd>=1],["w10","✍️","Viết 10 từ","10 Mal richtig geschrieben",s=>s.write>=10],["st5","💬","Kể chuyện","5 Mal erzählt",s=>s.story>=5],
   ["duel","⚔️","Thắng Sascha","Duell gewonnen",s=>s.duel>=1],["love","💌","Lá thư đầu","Ersten Brief geöffnet",s=>s.letter],
-  ["dc1","🎯","Thử thách đầu","Erste Tages-Challenge",s=>s.dc>=1],["dc7","🏹","7 thử thách ngày","7 Tages-Challenges",s=>s.dc>=7],["wc1","🏅","Thử thách tuần","Wochen-Challenge geschafft",s=>s.wc>=1],["wc4","🏆","4 thử thách tuần","4 Wochen-Challenges",s=>s.wc>=4]];
+  ["dc1","🎯","Thử thách đầu","Erste Tages-Challenge",s=>s.dc>=1],["dc7","🏹","7 thử thách ngày","7 Tages-Challenges",s=>s.dc>=7],["wc1","🏅","Thử thách tuần","Wochen-Challenge geschafft",s=>s.wc>=1],["wc4","🏆","4 thử thách tuần","4 Wochen-Challenges",s=>s.wc>=4],
+  ["l1","🎓","Lên A1","Stufe A1 erreicht",s=>s.cefr>=1],["l3","🎓","Lên A2","Stufe A2 erreicht",s=>s.cefr>=3],["l5","🎓","Lên B1","Stufe B1 erreicht",s=>s.cefr>=5]];
 const toastQ=[];let toastOn=false;
 function toast(t){toastQ.push(t);if(!toastOn)toastNext()}
 function toastNext(){const t=toastQ.shift();if(t==null){toastOn=false;return}toastOn=true;const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.append(d);setTimeout(()=>d.classList.add("out"),2400);setTimeout(()=>{d.remove();toastNext()},2900)}
