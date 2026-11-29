@@ -434,6 +434,30 @@ header{position:relative;z-index:1}
 .stiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stile{border:1px solid var(--line);background:rgba(22,15,13,.45);color:var(--egg);border-radius:16px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;cursor:pointer}.stile span{font-size:1.4rem}.stile b{font-size:.85rem}.stile small{font-size:.68rem;color:var(--muted)}.stiles.mini{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;scrollbar-width:none}.stiles.mini .stile{flex-direction:row;gap:6px;padding:6px 12px;border-radius:999px}.stiles.mini small{display:none}.stiles.mini span{font-size:1rem}
 #s-chat .bub,#lchat .bub,#chat .bub{scroll-margin-bottom:190px}#s-box{padding-bottom:20px}
 .stile.on{border-color:#E0B457;background:rgba(217,166,70,.2)}
+.dch{width:100%;max-width:440px;border:1px solid rgba(217,166,70,.6);border-radius:18px;padding:12px 14px;background:linear-gradient(135deg,rgba(194,57,45,.35),rgba(34,24,21,.9) 70%);color:var(--egg);font:inherit;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.dch.all{border-color:#6FD39B}
+.dch-row{display:flex;align-items:center;gap:10px}.dch-ic{font-size:1.4rem}.dch-tx{flex:1;min-width:0;display:flex;flex-direction:column}.dch-tx b{font-size:.95rem}.dch-tx small{color:var(--muted);font-size:.74rem}
+.dch-dots{display:flex;gap:3px}.dch-dots i{font-style:normal;font-size:.85rem;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(22,15,13,.6);filter:grayscale(1);opacity:.5}.dch-dots i.on{filter:none;opacity:1;background:rgba(111,211,155,.25);box-shadow:0 0 0 1px #6FD39B}
+.dch-bar{height:7px;border-radius:9px;background:rgba(22,15,13,.7);overflow:hidden}.dch-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#D9A646,#E2675A);transition:width .5s}.dch-bar.wk i{background:linear-gradient(90deg,#6FD39B,#D9A646)}
+.dsec{font-weight:700;color:var(--gold);font-size:.9rem;margin-top:6px}
+.dtask{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--panel);color:var(--egg);font:inherit;text-align:left;cursor:pointer}
+.dtask .em{font-size:1.5rem}.dtask .tx{flex:1;display:flex;flex-direction:column}.dtask .tx small{color:var(--muted);font-size:.75rem}.dtask .st{font-weight:700;color:var(--gold);font-size:.85rem}
+.dtask.ok{border-color:#6FD39B;background:rgba(111,211,155,.1)}.dtask.ok .st{color:#6FD39B;font-size:1.2rem}
+.dgoal{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--panel);display:flex;flex-direction:column;gap:6px}.dgoal.ok{border-color:#6FD39B}
+.dgt{display:flex;gap:8px;align-items:center}.dgt b{flex:1;font-size:.88rem}.dgt em{font-style:normal;color:var(--gold);font-weight:700;font-size:.85rem}
+.dcard{border:1px solid var(--line);border-radius:18px;padding:16px;background:var(--panel);display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.dbig{font-family:var(--serif);font-size:1.35rem;line-height:1.35;quotes:none}.dpron{color:var(--gold);font-size:.85rem}.dmean{color:var(--muted);font-size:.82rem}
+.dmic{display:flex;gap:8px;align-items:center}.dmic .micdot{width:56px;height:56px;flex:none;border:0;cursor:pointer}.dmic .micdot svg{width:24px;height:24px}.dmic .field{flex:1;min-width:0}.dmic .cta{padding:10px 16px}
+.dcard .field{width:100%;box-sizing:border-box}
+.dres{font-weight:700;font-size:1rem;min-height:1.2em}.dres.good{color:#6FD39B}.dres.bad{color:var(--cinnabar-soft)}
+.ddone{border:1px solid #6FD39B;border-radius:18px;padding:16px;background:rgba(111,211,155,.12);display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center}.ddone small{color:#6FD39B;font-weight:700}.ddone .cta{width:100%}
+.dplay{font-size:2rem;width:84px;height:84px;border-radius:50%;border:0;background:linear-gradient(180deg,#E0B457,#C9962F);cursor:pointer;align-self:center}
+.dopts{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.dopts .chip{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:14px;min-height:58px;justify-content:center}.dopts .chip small{color:var(--muted);font-size:.72rem}
+.dopts .chip.good{border-color:#6FD39B;background:rgba(111,211,155,.2)}.dopts .chip.bad{border-color:var(--cinnabar-soft);background:rgba(226,103,90,.2)}
+.dline{min-height:44px;width:100%;border-bottom:2px dashed var(--line);display:flex;flex-wrap:wrap;gap:6px;padding-bottom:6px}.dw{background:rgba(217,166,70,.2);border-radius:10px;padding:5px 10px;font-weight:600}
+.dpool{display:flex;flex-wrap:wrap;gap:8px}.dpool .chip{font-size:.95rem;padding:9px 14px}.dpool .chip.used{opacity:.25}
+.shake{animation:dshake .35s}@keyframes dshake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.dconf{position:fixed;inset:0;pointer-events:none;z-index:99;overflow:hidden}.dconf i{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;animation:dfall 2.2s ease-in forwards}@keyframes dfall{to{transform:translateY(105vh) rotate(540deg)}}
 .level{width:100%;max-width:440px;border:1px solid rgba(217,166,70,.5);border-radius:18px;padding:10px 14px;background:linear-gradient(180deg,rgba(217,166,70,.16),rgba(34,24,21,.8));color:var(--egg);font:inherit;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left}
 .lvtop{display:flex;justify-content:space-between;align-items:center}.lvtop b{color:#F3D58E}.lvtop span{font-size:.85rem}
 .lvbar{height:9px;border-radius:9px;background:rgba(244,234,218,.12);overflow:hidden}.lvbar i{display:block;height:100%;background:linear-gradient(90deg,#D9A646,#6FD39B);border-radius:9px;transition:width .8s}
@@ -622,6 +646,7 @@ header{position:relative;z-index:1}
   <!-- Sascha -->
   <section id="view-home" class="view" hidden>
     <div class="home">
+      <button class="dch" id="h-chal" aria-label="Challenges"></button>
       <span class="streak" id="streak" role="button" tabindex="0">🔥 0 ngày học</span>
       <button class="level" id="h-level" aria-label="Belohnungen"></button>
       <span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
@@ -762,6 +787,9 @@ header{position:relative;z-index:1}
   </section>
 
   <!-- Anweisungen -->
+  <section id="view-daily" class="view" hidden>
+    <div id="dc-box" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
   <section id="view-care" class="view" hidden>
     <div id="c-box" style="display:flex;flex-direction:column;gap:10px"></div>
   </section>
@@ -914,7 +942,7 @@ header{position:relative;z-index:1}
     <button class="chip" id="song-pick" style="align-self:flex-start">🎵 Bài hát chào mừng · Begrüßungslied wählen</button>
     <input type="file" id="song-file" accept="audio/*,.m4a,.mp3" hidden>
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
-    <p class="note" style="margin:0">Phiên bản · Version 72 (Comic-Sascha)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 73 (Challenges)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
@@ -926,5 +954,6 @@ header{position:relative;z-index:1}
 <script src="explore2.js"></script>
 <script src="explore.js"></script>
 <script src="care.js"></script>
+<script src="daily.js"></script>
 </body>
 </html>
