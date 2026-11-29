@@ -1293,25 +1293,60 @@ $("h-level").onclick=openRewards;
 $("tab-home").addEventListener("click",()=>setTimeout(checkBadges,300));
 
 // ---------- 10. Reiter: Liebesbriefe (Sascha schreibt, Briefe öffnen sich am gewählten Tag) ----------
+const lPair=()=>store.get("tien.pair",null);
 const isoToday=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fmtD=s=>{const [y,m,d]=s.split("-");return d+"."+m+"."+y};
-const lettersReady=()=>store.get("tien.letters",[]).filter(l=>l.d<=isoToday()&&!l.o).length;
+const lettersReady=()=>{const td=isoToday(),me=(lPair()&&lPair().me)||"tien",op=store.get("tien.lopen",[]);
+  return (me==="sascha"?0:store.get("tien.letters",[]).filter(l=>l.d<=td&&!l.o).length)+store.get("tien.items.letter",[]).filter(r=>r.sender!==me&&r.meta&&r.meta.d<=td&&!op.includes("r"+r.id)).length};
 function letterDot(){const b=$("tab-letters");if(b)b.classList.toggle("dot",lettersReady()>0)}
+const HEARTS=["❤️","💛","💕","💖","💗","💘","💝","🥰","🌹","💌"];
+const lEl=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const lMe=()=>(lPair()&&lPair().me)||"tien";
+let lHeart=store.get("tien.lheart","❤️"), lRemote=store.get("tien.items.letter",[]);
+// Brief des Partners: verschlossen bis zum Datum, dann Umschlag antippen, dann Papier
+function letterCard(l,fromName,onOpen){const td=isoToday(),open=l.d<=td,c=lEl("div","letter"+(open?"":" locked")+(l.o?" read":""));
+  if(!open){const days=Math.round((new Date(l.d)-new Date(td))/864e5);c.innerHTML=`<span class="env">🔒</span><div><b></b><small>Mở vào ${fmtD(l.d)} · còn ${days} ngày · öffnet am ${fmtD(l.d)}</small></div>`;c.querySelector("b").textContent=l.t||"💌";return c}
+  if(!l.o){c.innerHTML=`<span class="env">${l.h||"💌"}</span><div><b></b><small>Thư mới! Chạm để mở · Neuer Brief, antippen</small></div>`;c.querySelector("b").textContent=l.t||"Thư mới · Neuer Brief";
+    c.onclick=()=>{onOpen();c.classList.add("opening");setTimeout(()=>{renderLetters();letterDot();checkBadges()},650)};return c}
+  c.append(paper(l,fromName));return c}
+function paper(l,fromName){const p=lEl("div","paper");p.innerHTML=`<div class="prow"><small></small><span class="pheart"></span></div><b></b><p></p><em></em>`;
+  p.querySelector("small").textContent=fmtD(l.d);p.querySelector(".pheart").textContent=l.h||"❤️";p.querySelector("b").textContent=l.t||"";p.querySelector("p").textContent=l.x;p.querySelector("em").textContent="— "+fromName+" "+(l.h||"❤️");if(!l.t)p.querySelector("b").remove();return p}
 function renderLetters(){
   const box=$("lt-box");box.replaceChildren();
-  const h=document.createElement("h2");h.className="gtitle";h.textContent="💌 Thư tình · Liebesbriefe";
+  const me=lMe(),other=me==="sascha"?"Tien":"Sascha",myName=me==="sascha"?"Sascha":"Tien";
+  const h=lEl("h2","gtitle","💌 Thư tình · Liebesbriefe");
   let taps=0,tt=0,lp=0;h.onclick=()=>{taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,1500);if(taps>=5){taps=0;openSascha()}};
   h.onpointerdown=()=>{lp=setTimeout(openSascha,1200)};h.onpointerup=h.onpointerleave=()=>clearTimeout(lp);
-  const n=document.createElement("p");n.className="note";n.style.margin="0";n.textContent="Thư anh viết cho em. Mỗi lá chỉ mở được vào đúng ngày 💛 · Briefe von Sascha, jeder öffnet sich erst an seinem Tag";
-  box.append(h,n);
-  const L=store.get("tien.letters",[]).slice().sort((a,b)=>a.d<b.d?-1:1), td=isoToday();
-  if(!L.length){const e=document.createElement("p");e.className="empty-chat";e.textContent="Chưa có thư nào… anh đang viết đấy 💛 · Noch keine Briefe";box.append(e)}
-  L.forEach(l=>{const c=document.createElement("div");const open=l.d<=td;c.className="letter"+(open?"":" locked")+(l.o?" read":"");
-    if(!open){const days=Math.round((new Date(l.d)-new Date(td))/864e5);c.innerHTML=`<span class="env">🔒</span><div><b></b><small>Mở vào ${fmtD(l.d)} · còn ${days} ngày · öffnet am ${fmtD(l.d)}</small></div>`;c.querySelector("b").textContent=l.t||"💌";box.append(c);return}
-    if(!l.o){c.innerHTML=`<span class="env">💌</span><div><b></b><small>Thư mới! Chạm để mở · Neuer Brief, antippen</small></div>`;c.querySelector("b").textContent=l.t||"Thư của anh";
-      c.onclick=()=>{const all=store.get("tien.letters",[]);const x=all.find(y=>y.id===l.id);if(x){x.o=Date.now();store.set("tien.letters",all)}c.classList.add("opening");setTimeout(()=>{renderLetters();letterDot();checkBadges()},650)};box.append(c);return}
-    c.innerHTML=`<div class="paper"><small>${fmtD(l.d)}</small><b></b><p></p><em>— Sascha ❤</em></div>`;c.querySelector("b").textContent=l.t||"";c.querySelector("p").textContent=l.x;box.append(c)});
+  box.append(h,lEl("p","note",me==="sascha"?"Briefe zwischen dir und Tien. Jeder Brief öffnet sich erst an seinem Tag.":"Thư giữa em và anh. Mỗi lá chỉ mở được vào đúng ngày 💛 · Briefe zwischen dir und Sascha"));
+  // Schreiben
+  const w=lEl("div","lwrite");w.append(lEl("b",null,"✍️ Viết thư · Brief schreiben"));
+  const hs=lEl("div","lhearts");HEARTS.forEach(x=>{const b=lEl("button","lh"+(x===lHeart?" on":""),x);b.setAttribute("aria-label","Herz "+x);b.onclick=()=>{lHeart=x;store.set("tien.lheart",x);hs.querySelectorAll(".lh").forEach(y=>y.classList.toggle("on",y===b))};hs.append(b)});
+  const dl=lEl("label","note");dl.style.margin="0";dl.textContent="📅 Ngày · Datum ";const d=lEl("input","field");d.type="date";d.value=isoToday();dl.append(d);
+  const t=lEl("input","field");t.placeholder="Tiêu đề · Titel (tuỳ ý · optional)";t.autocomplete="off";t.maxLength=80;
+  const x=lEl("textarea","field");x.rows=5;x.maxLength=4000;x.placeholder=me==="sascha"?"Dein Brief an Tien…":"Thư của em gửi anh… · Dein Brief an Sascha…";
+  const dr=store.get("tien.ldraft",{t:"",x:""});t.value=dr.t;x.value=dr.x;const keep=()=>store.set("tien.ldraft",{t:t.value,x:x.value});t.oninput=x.oninput=keep;
+  const sv=lEl("button","cta","💌 Lưu thư · Brief speichern"),hint=lEl("p","note");hint.style.margin="0";
+  sv.onclick=async()=>{const L={id:Date.now().toString(36),d:d.value||isoToday(),t:t.value.trim(),x:x.value.trim(),h:lHeart};if(!L.x){hint.textContent="Viết gì đó đã nhé · Bitte erst etwas schreiben";x.focus();return}
+    sv.disabled=true;if(lPair()){try{L.sid=await window.TTS.iPut("letter",{d:L.d,t:L.t,x:L.x,h:L.h})}catch(e){L.sync=0}}
+    const M=store.get("tien.myletters",[]);M.push(L);store.set("tien.myletters",M);store.set("tien.ldraft",{t:"",x:""});
+    hint.textContent=(L.h)+" Đã lưu · Gespeichert"+(lPair()?(L.sid?" · "+other+" sieht ihn "+(L.d>isoToday()?"am "+fmtD(L.d):"jetzt"):" · Senden später nochmal versuchen"):"");setTimeout(renderLetters,1400)};
+  w.append(hs,dl,t,x,sv,hint);box.append(w);
+  // Briefe vom Partner: aus dem Sascha-Bereich (auf diesem Handy) und gekoppelt übers Netz
+  const opened=store.get("tien.lopen",[]);
+  const fromOther=[...(me==="sascha"?[]:store.get("tien.letters",[]).map(l=>({...l,src:"local"}))),
+    ...lRemote.filter(r=>r.sender!==me).map(r=>({id:"r"+r.id,...(r.meta||{}),o:opened.includes("r"+r.id),src:"remote"}))].filter(l=>l.d&&l.x).sort((a,b)=>a.d<b.d?1:-1);
+  box.append(lEl("div","dsec","💌 Thư của "+(me==="sascha"?"Tien · Von Tien":"anh · Von Sascha")));
+  if(!fromOther.length)box.append(lEl("p","empty-chat",me==="sascha"?"Noch keine Briefe von Tien":"Chưa có thư nào… anh đang viết đấy 💛 · Noch keine Briefe"));
+  fromOther.forEach(l=>box.append(letterCard(l,other,()=>{if(l.src==="local"){const all=store.get("tien.letters",[]);const y=all.find(z=>z.id===l.id);if(y){y.o=Date.now();store.set("tien.letters",all)}}else{const o=store.get("tien.lopen",[]);o.push(l.id);store.set("tien.lopen",o)}})));
+  // eigene Briefe
+  const mine=store.get("tien.myletters",[]).slice().sort((a,b)=>a.d<b.d?1:-1);
+  if(mine.length){box.append(lEl("div","dsec","📝 Thư em đã viết · Deine Briefe"));
+    mine.forEach(l=>{const c=lEl("div","letter read");c.append(paper(l,myName));const del=lEl("button","chip","🗑");del.style.alignSelf="flex-end";
+      del.onclick=async()=>{if(!del.dataset.ok){del.dataset.ok=1;del.textContent="Xoá? · Löschen?";return}
+        if(l.sid&&lPair())await window.TTS.iDel(l.sid).catch(()=>{});store.set("tien.myletters",store.get("tien.myletters",[]).filter(y=>y.id!==l.id));renderLetters()};
+      const wrap=lEl("div");wrap.style.cssText="display:flex;flex-direction:column;gap:6px";wrap.append(c,del);box.append(wrap)})}
 }
+async function syncLetters(){if(!lPair()||!window.TTS)return;try{const L=await window.TTS.iList("letter");const before=JSON.stringify(lRemote);lRemote=L;if(JSON.stringify(L)!==before&&!$("view-letters").hidden)renderLetters();letterDot()}catch(e){}}
 // Versteckter Sascha-Bereich: 5× auf die Überschrift tippen oder lange drücken, dann PIN
 function openSascha(){const s=$("sa");s.hidden=false;const pin=store.get("tien.spin","");$("sa-pin").value="";$("sa-edit").hidden=true;$("sa-lock").hidden=false;
   $("sa-msg").textContent=pin?"PIN eingeben":"Neue PIN festlegen (4 Ziffern). Tien kennt sie nicht.";}
@@ -1323,10 +1358,10 @@ function saList(){const ul=$("sa-list");ul.replaceChildren();store.get("tien.let
   const r=document.createElement("div");r.className="sarow";r.innerHTML=`<span></span><button class="chip">🗑</button>`;r.querySelector("span").textContent=fmtD(l.d)+" · "+(l.t||l.x.slice(0,30))+(l.o?" ✓ gelesen":"");
   r.querySelector("button").onclick=()=>{store.set("tien.letters",store.get("tien.letters",[]).filter(y=>y.id!==l.id));saList();renderLetters();letterDot()};ul.append(r)})}
 $("sa-save").onclick=()=>{const d=$("sa-d").value,t=$("sa-t").value.trim(),x=$("sa-x").value.trim();if(!d||!x){$("sa-hint").textContent="Datum und Text fehlen";return}
-  const all=store.get("tien.letters",[]);all.push({id:Date.now().toString(36),d,t,x});store.set("tien.letters",all);$("sa-t").value="";$("sa-x").value="";$("sa-hint").textContent="Gespeichert 💌 Öffnet sich am "+fmtD(d);saList();renderLetters();letterDot()};
+  const all=store.get("tien.letters",[]);all.push({id:Date.now().toString(36),d,t,x,h:lHeart});store.set("tien.letters",all);$("sa-t").value="";$("sa-x").value="";$("sa-hint").textContent="Gespeichert 💌 Öffnet sich am "+fmtD(d);saList();renderLetters();letterDot()};
 $("sa-close").onclick=()=>{$("sa").hidden=true};
-$("tab-letters").addEventListener("click",()=>requestAnimationFrame(renderLetters));
-letterDot();
+$("tab-letters").addEventListener("click",()=>{requestAnimationFrame(renderLetters);syncLetters()});
+letterDot();setTimeout(syncLetters,2500);document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncLetters()});
 
 // ---------- Duell: Tien (Deutsch) gegen Sascha (Vietnamesisch) auf einem Handy ----------
 const stripVi=t=>String(t||"").toLowerCase().replace(/đ/g,"d").normalize("NFD").replace(/[̀-ͯ]/g,"");
