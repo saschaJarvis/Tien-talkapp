@@ -488,6 +488,24 @@ header{position:relative;z-index:1}
 @keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* Entdecken */
+.xmap{height:300px;border-radius:18px;border:1px solid var(--line);overflow:hidden;background:var(--panel-2);display:grid;place-items:center;color:var(--muted);z-index:0}
+.xtools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.xin{flex:1;min-width:0;width:100%;box-sizing:border-box;background:rgba(22,15,13,.6);border:1px solid var(--line);border-radius:12px;color:var(--egg);font:inherit;font-size:16px;padding:10px 12px}
+.xtools .xin{width:auto}
+.xup{justify-content:center;cursor:pointer}
+.xphotos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.xph{padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:1;background:var(--panel-2);cursor:pointer}
+.xph img{width:100%;height:100%;object-fit:cover;display:block}
+.xbigimg{width:100%;border-radius:18px;border:1px solid var(--line)}
+.xcap{font-family:var(--serif);font-style:italic;font-size:1.1rem;margin:0}
+.xnight.new{border-color:var(--gold)}
+.xnvi{font-size:1.15rem;color:#F3D58E}
+.xnde{color:var(--muted)}
+.xres{color:var(--egg);font-size:.9rem}
+.xaudio{width:100%}
+.cta.live{background:linear-gradient(180deg,#F08A7E,var(--cinnabar));color:#fff}
+.leaflet-popup-content p{margin:4px 0 0}
+
 .xgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .xtile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(180deg,var(--panel-2),var(--panel));color:var(--egg);font:inherit;cursor:pointer;min-height:118px}
 .xtile .xem{font-size:1.9rem;line-height:1}
@@ -864,7 +882,7 @@ header{position:relative;z-index:1}
     <button class="chip" id="song-pick" style="align-self:flex-start">🎵 Bài hát chào mừng · Begrüßungslied wählen</button>
     <input type="file" id="song-file" accept="audio/*,.m4a,.mp3" hidden>
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
-    <p class="note" style="margin:0">Phiên bản · Version 67 (Entdecken)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 68 (Karte, Alben, Gute Nacht)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
@@ -873,6 +891,7 @@ header{position:relative;z-index:1}
 <script src="vocab-more.js"></script>
 <script src="grammar.js"></script>
 <script src="app.js"></script>
+<script src="explore2.js"></script>
 <script src="explore.js"></script>
 </body>
 </html>
