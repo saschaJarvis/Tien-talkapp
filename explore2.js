@@ -26,6 +26,13 @@ function resize(file,max,q){return new Promise((ok,no)=>{const img=new Image();i
   const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);ok(c.toDataURL("image/jpeg",q))};
   img.onerror=no;img.src=URL.createObjectURL(file)})}
 
+const VMAX=1150000;
+function vFrame(file,max,q){return new Promise(ok=>{const v=document.createElement("video");v.muted=true;v.playsInline=true;v.setAttribute("playsinline","");v.preload="auto";
+  const u=URL.createObjectURL(file),done=x=>{URL.revokeObjectURL(u);ok(x)};const t=setTimeout(()=>done(""),8000);
+  v.onloadeddata=()=>{try{v.currentTime=Math.min(.5,(v.duration||1)/2)}catch(e){}};
+  v.onseeked=()=>{clearTimeout(t);try{const k=Math.min(1,max/Math.max(v.videoWidth,v.videoHeight));const c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);done(c.toDataURL("image/jpeg",q))}catch(e){done("")}};
+  v.onerror=()=>{clearTimeout(t);done("")};v.src=u})}
+
 // ---------- Orte-Karte ----------
 let map=null, layer=null, pick=null;
 function loadLeaflet(){if(window.L&&window.L.map)return Promise.resolve();return new Promise((ok,no)=>{
@@ -84,25 +91,31 @@ async function renderAlbums(){
   const na=el("div","xtools");na.hidden=true;const ni=el("input","xin");ni.placeholder="Tên album · Name des Albums";const nok=el("button","chip","OK");na.append(ni,nok);b.append(na);
   nw.onclick=()=>{na.hidden=false;ni.focus()};
   nok.onclick=()=>{const v=ni.value.trim();if(v){album=v.slice(0,40);store.set("tien.album",album);renderAlbums()}};ni.onkeydown=e=>{if(e.key==="Enter")nok.click()};
-  const up=el("label","cta xup","📷 Thêm ảnh · Foto hinzufügen");const fi=el("input");fi.type="file";fi.accept="image/*";fi.hidden=true;up.append(fi);b.append(up);
+  const up=el("label","cta xup","📷 Thêm ảnh / video · Foto oder Video");const fi=el("input");fi.type="file";fi.accept="image/*,video/*";fi.hidden=true;up.append(fi);b.append(up);
   const m=el("p","note");m.id="x-msg";b.append(m);
   fi.onchange=async()=>{const f=fi.files&&fi.files[0];if(!f)return;fi.value="";
-    try{msg("Bild wird vorbereitet… · Đang xử lý ảnh…");const big=await resize(f,1280,.78),th=await resize(f,240,.7);
+    const isVid=/^video\//.test(f.type);
+    if(isVid&&f.size>VMAX){msg("⚠️ Video zu groß ("+(f.size/1048576).toFixed(1)+" MB). Höchstens ca. 1,1 MB, also ein paar Sekunden. · Video quá dài, chỉ vài giây thôi.");return}
+    try{msg(isVid?"Video wird vorbereitet… · Đang xử lý video…":"Bild wird vorbereitet… · Đang xử lý ảnh…");
+      let big,th,poster;
+      if(isVid){big=await toB64(f);poster=await vFrame(f,1280,.78);th=await vFrame(f,240,.7)}else{big=await resize(f,1280,.78);th=await resize(f,240,.7);poster=big}
       let info={vi:"",de:"",words:[]};
-      if(TT.appCode()&&navigator.onLine!==false){msg("✨ Sascha sucht Vokabeln im Foto… · Đang tìm từ vựng…");
-        try{const r=await fetch("/api/words",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":TT.appCode()},body:JSON.stringify({image:big.split(",")[1]})});const d=await r.json().catch(()=>({}));if(r.ok)info=d}catch(e){}}
+      if(poster&&TT.appCode()&&navigator.onLine!==false){msg("✨ Sascha sucht Vokabeln im Bild… · Đang tìm từ vựng…");
+        try{const r=await fetch("/api/words",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":TT.appCode()},body:JSON.stringify({image:poster.split(",")[1]})});const d=await r.json().catch(()=>({}));if(r.ok)info=d}catch(e){}}
       msg("Speichern… · Đang lưu…");
-      await iPut("photo",{a:album,th,d:today(),vi:info.vi||"",de:info.de||"",w:info.words||[]},big);msg("✓ Gespeichert · Đã lưu");renderAlbums()}
+      await iPut("photo",{a:album,th:th||"",d:today(),vi:info.vi||"",de:info.de||"",w:info.words||[],vid:isVid?1:0},big);msg("✓ Gespeichert · Đã lưu");renderAlbums()}
     catch(e){msg("⚠️ "+errText(e))}};
   const grid=el("div","xphotos");
-  L0.filter(x=>((x.meta||{}).a||"Chung · Allgemein")===album).reverse().forEach(x=>{const t=el("button","xph");const i=el("img");i.src=(x.meta||{}).th||"";i.alt="";t.append(i);t.onclick=()=>renderPhoto(x);grid.append(t)});
+  L0.filter(x=>((x.meta||{}).a||"Chung · Allgemein")===album).reverse().forEach(x=>{const t=el("button","xph"+((x.meta||{}).vid?" vid":""));const i=el("img");i.src=(x.meta||{}).th||"";i.alt="";t.append(i);t.onclick=()=>renderPhoto(x);grid.append(t)});
   if(!grid.children.length)b.append(el("p","note","Album trống · Noch keine Fotos in diesem Album"));
   b.append(grid);
 }
 async function renderPhoto(x){
   const b=X().box(),m=x.meta||{};b.innerHTML="";const bk=el("button","chip","‹ "+(m.a||"Album"));bk.onclick=renderAlbums;b.append(bk);
-  const img=el("img","xbigimg");img.src=m.th||"";img.alt="";b.append(img);
-  iBlob(x.id).then(s=>{if(s)img.src=s}).catch(()=>{});
+  if(m.vid){const v=el("video","xbigimg");v.controls=true;v.playsInline=true;v.setAttribute("playsinline","");if(m.th)v.poster=m.th;b.append(v);
+    iBlob(x.id).then(s=>{if(s)v.src=s}).catch(()=>{})}
+  else{const img=el("img","xbigimg");img.src=m.th||"";img.alt="";b.append(img);
+    iBlob(x.id).then(s=>{if(s)img.src=s}).catch(()=>{})}
   if(m.vi||m.de)b.append(el("p","xcap",(m.vi||"")+(m.de?" · "+m.de:"")));
   b.append(el("p","note",(m.d||"")+(x.sender?" · "+(x.sender==="sascha"?"Sascha":"Tiên"):"")));
   const W=m.w||[];
