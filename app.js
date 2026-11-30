@@ -1489,7 +1489,7 @@ if("serviceWorker" in navigator){
 function addWords(lang,items,g){const keep=lMode;lMode=lang;const L=vocabList();lMode=keep;let n=0;
   items.forEach(x=>{if(!x.w||!x.m)return;if(L.some(y=>normW(y.w).join(" ")===normW(x.w).join(" ")))return;L.push({w:x.w,p:x.p||"",m:x.m,g:g||"",n:0,ok:0,ts:Date.now(),ex:x.ex,exp:x.exp,exm:x.exm});n++});
   store.set("tien.vocab."+lang,L.slice(-1000));return n}
-window.TT={$,store,speak,speakQueue,translate,listen,errText,showBig,matchPct,sbRpc,addWords,getPair:()=>pair,appCode:()=>appCode,checkBadges,markDay,toast,startLesson,renderStreak,
+window.TT={lMode:()=>lMode,tStats,$,store,speak,speakQueue,translate,listen,errText,showBig,matchPct,sbRpc,addWords,getPair:()=>pair,appCode:()=>appCode,checkBadges,markDay,toast,startLesson,renderStreak,
   vocab:l=>{const k=lMode;lMode=l;try{return vocabList()}finally{lMode=k}}};
 if("speechSynthesis" in window){speechSynthesis.getVoices();}
 })();
