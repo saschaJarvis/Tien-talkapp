@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sascha 3D · Test</title>
+<meta name="theme-color" content="#160F0D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@1,500;1,600&display=swap">
+<style>
+:root{
+  --lacquer:#160F0D; --panel:#221815; --egg:#F4EADA; --muted:#BFAE98;
+  --cinnabar:#C2392D; --gold:#D9A646; --line:rgba(217,166,70,.28);
+  --font:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --serif:"Lora",Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--lacquer);color:var(--egg);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;min-height:100dvh;overflow-x:hidden}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 16px 8px}
+header a{color:var(--gold);text-decoration:none;font-weight:600;font-size:.9rem}
+h1{margin:0;font-family:var(--serif);font-style:italic;font-weight:600;font-size:1.4rem;line-height:1}
+h1 small{display:block;font-family:var(--font);font-style:normal;font-size:.66rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-top:4px}
+.badge{font-size:.7rem;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+#stage{position:relative;flex:1 1 auto;min-height:58dvh;overflow:hidden;
+  background:radial-gradient(circle at 50% 38%,rgba(217,166,70,.30),rgba(194,57,45,.12) 38%,transparent 70%),var(--lacquer)}
+#stage::before{content:"";position:absolute;inset:-50%;opacity:.16;
+  background:repeating-conic-gradient(from 0deg at 50% 44%,#D9A646 0 4deg,transparent 4deg 12deg);
+  -webkit-mask:radial-gradient(circle at 50% 44%,#000 10%,transparent 55%);mask:radial-gradient(circle at 50% 44%,#000 10%,transparent 55%)}
+#stage::after{content:"";position:absolute;inset:0;opacity:.10;pointer-events:none;
+  background:radial-gradient(#F4EADA 1px,transparent 1.4px) 0 0/7px 7px}
+#stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:pan-y}
+#say{position:absolute;left:16px;right:16px;bottom:12px;text-align:center;font-size:1.15rem;font-weight:500;line-height:1.35;
+  text-shadow:0 2px 12px rgba(0,0,0,.8);pointer-events:none;min-height:1.4em}
+#cam{position:absolute;top:8px;right:16px;z-index:2}
+#scanbtn{position:absolute;top:8px;left:16px;z-index:2}
+#scanbtn[aria-pressed="true"]{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff}
+body.headonly #scanbtn{display:none}
+.chip{border:1px solid var(--line);background:rgba(22,15,13,.6);color:var(--egg);border-radius:999px;font:inherit;font-size:.82rem;font-weight:500;padding:8px 13px;cursor:pointer}
+.chip:active{background:rgba(217,166,70,.2)}
+.panel{background:var(--panel);border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+.label{font-size:.66rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:0 0 8px}
+.row{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:0 16px;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.row .chip{flex:none}
+.wardrobe{margin-bottom:8px}
+.wardrobe .chip[aria-pressed="true"]{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff;font-weight:600}
+body.headonly header,body.headonly .panel,body.headonly #cam,body.headonly #say{display:none}
+body.headonly,body.headonly #stage{background:transparent}
+body.headonly #stage::before,body.headonly #stage::after{display:none}
+textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);border-radius:16px;background:rgba(22,15,13,.5);color:var(--egg);font:inherit;font-size:1.05rem;padding:10px 12px;outline:none}
+.go{display:flex;gap:8px;margin-top:8px}
+.cta{flex:1;border:0;border-radius:999px;font:inherit;font-weight:700;font-size:.95rem;padding:12px 10px;cursor:pointer;color:#2A1A06;background:linear-gradient(180deg,#E8BE62,var(--gold))}
+.cta:disabled{opacity:.5}
+.note{font-size:.8rem;color:var(--muted);margin:12px 0 0;font-family:var(--serif);font-style:italic}
+#err{color:#E2675A;font-size:.85rem;margin-top:8px;min-height:1em}
+</style>
+</head>
+<body>
+<header>
+  <a href="./">‹ App</a>
+  <h1>Sascha <small>3D · Testversion</small></h1>
+  <span class="badge">Platzhalter</span>
+</header>
+
+<div id="stage">
+  <button class="chip" id="scanbtn">Einfache Figur</button>
+  <button class="chip" id="cam">Ganze Figur</button>
+  <div id="say"></div>
+</div>
+
+<div class="panel">
+  <p class="label" id="wardrobe-label">Kleiderschrank · antippen zum Umziehen</p>
+  <p class="note" id="wardrobe-note" hidden>Kleiderschrank gibt es vorerst nur bei der einfachen Figur. Für den 3D-Comic kommen eigene Outfits später.</p>
+  <div class="row wardrobe" data-k="hat"><button class="chip" data-v="black">Kappe schwarz</button><button class="chip" data-v="beige">Kappe beige</button><button class="chip" data-v="none">Ohne Kappe</button></div>
+  <div class="row wardrobe" data-k="glasses"><button class="chip" data-v="eyes">Sonnenbrille auf</button><button class="chip" data-v="up">Brille oben</button><button class="chip" data-v="none">Ohne Brille</button></div>
+  <div class="row wardrobe" data-k="outfit"><button class="chip" data-v="hoodie">Hoodie + Shorts</button><button class="chip" data-v="long">Langes Shirt</button><button class="chip" data-v="kandura">Kandura</button></div>
+
+  <p class="label">Probesätze (ohne Internet-Übersetzung)</p>
+  <div class="row" id="samples"></div>
+
+  <p class="label">Eigener Satz, übersetzt und gesprochen</p>
+  <textarea id="text" placeholder="z. B. Möchtest du heute Abend zusammen kochen?"></textarea>
+  <div class="go">
+    <button class="cta" id="to-vi">→ Tiếng Việt</button>
+    <button class="cta" id="to-de">→ Deutsch</button>
+  </div>
+  <div id="err"></div>
+  <p class="note">Das ist eine Platzhalter-Figur zum Ausprobieren. Hier kommt später Saschas echte MetaHuman-Figur hin, mit seiner eigenen Stimme. Figur mit dem Finger drehen.</p>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+
+/* ---------- Bühne ---------- */
+const stage = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x2a1810, 0.9));
+const key = new THREE.DirectionalLight(0xffe2bd, 2.2);
+key.position.set(1.4, 2.6, 2.2); key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -1; key.shadow.camera.right = 1; key.shadow.camera.top = 2.2; key.shadow.camera.bottom = -0.2;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xd9a646, 1.6); rim.position.set(-2, 1.8, -1.5); scene.add(rim);
+const fill = new THREE.PointLight(0xc2392d, 0.6, 6); fill.position.set(-1.5, 1, 1.5); scene.add(fill);
+
+// Boden: weicher goldener Kreis
+const floor = new THREE.Mesh(new THREE.CircleGeometry(0.9, 48),
+  new THREE.MeshStandardMaterial({ color: 0x2c201c, roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.88, 0.9, 64),
+  new THREE.MeshBasicMaterial({ color: 0xd9a646, transparent: true, opacity: 0.5 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
+
+/* ---------- Figur (einfach, aus Grundformen) ---------- */
+// Comic-Look: wenige harte Farbstufen (Toon) und schwarze Umrisslinien
+const toonSteps = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 160, 160, 160, 255, 255, 255, 255, 255]), 3, 1);
+toonSteps.minFilter = toonSteps.magFilter = THREE.NearestFilter; toonSteps.needsUpdate = true;
+const M = (color) => new THREE.MeshToonMaterial({ color, gradientMap: toonSteps });
+const ink = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  uniforms: { color: { value: new THREE.Color(0x120c0a) }, k: { value: 0.0045 } },
+  vertexShader: `uniform float k;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vec3 n = normalize(normalMatrix * normal);
+      mv.xyz += n * k * -mv.z;   // gleich dicke Linie, egal wie weit weg
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `uniform vec3 color; void main(){ gl_FragColor = vec4(color, 1.0); }`,
+});
+const skin = M(0xe6ad8f, 0.55), hairM = M(0xb3a996, 0.95), shirt = M(0x1e1f23, 0.8),
+      pants = M(0x3b3a35, 0.9), shoe = M(0xeeeae2, 0.6), cap = M(0x2a2a30, 0.65), beardM = M(0xd2bf98, 1), beardTip = M(0xe3d6b8, 1), wrinkle = M(0xc98a70),
+      goldM = M(0xd9a646, 0.35, { metalness: 0.8 }), lens = M(0x15130f, 0.1, { metalness: 0.5 }), white = M(0xf6f1ea, 0.3),
+      iris = M(0x6f8aa0, 0.3), dark = M(0x3a1414, 0.9), lip = M(0xc27c6a, 0.5);
+const noInk = new Set();
+const kanduraM = M(0xf4f1ea), frameM = M(0x16130f);
+const mesh = (geo, mat, parent, pos = [0, 0, 0], scale) => {
+  const m = new THREE.Mesh(geo, mat); m.position.set(...pos);
+  if (scale) m.scale.set(...scale);
+  m.castShadow = true; parent.add(m); return m;
+};
+
+const root = new THREE.Group(); scene.add(root);
+const body = new THREE.Group(); root.add(body);
+
+// Beine: Shorts, Waden, weiße Sneaker
+const casual = new THREE.Group(), longShirt = new THREE.Group(); body.add(casual, longShirt);
+for (const s of [-1, 1]) {
+  mesh(new THREE.CapsuleGeometry(0.085, 0.3, 6, 16), pants, casual, [s * 0.1, 0.74, 0]);
+  mesh(new THREE.CapsuleGeometry(0.058, 0.36, 6, 16), skin, body, [s * 0.1, 0.34, 0]);
+  mesh(new THREE.CapsuleGeometry(0.05, 0.13, 4, 12), shoe, body, [s * 0.1, 0.05, 0.04]).rotation.x = Math.PI / 2;
+}
+// Oberkörper
+mesh(new THREE.CapsuleGeometry(0.17, 0.42, 8, 24), shirt, body, [0, 1.2, 0], [1.15, 1, 0.68]);
+mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.12, 24), pants, casual, [0, 0.92, 0], [1.1, 1, 0.7]);
+// Langes schwarzes Shirt bis über die Waden (wie auf Saschas Fotos)
+const robe = mesh(new THREE.CylinderGeometry(0.19, 0.215, 0.66, 28), shirt, longShirt, [0, 0.66, 0], [1.05, 1, 0.72]);
+// Arme mit Schulter- und Ellbogengelenk
+const arms = [], sleeves = [];
+for (const s of [-1, 1]) {
+  const shoulder = new THREE.Group(); shoulder.position.set(s * 0.215, 1.43, 0); body.add(shoulder);
+  mesh(new THREE.SphereGeometry(0.062, 16, 12), shirt, shoulder);
+  mesh(new THREE.CapsuleGeometry(0.055, 0.24, 6, 12), shirt, shoulder, [0, -0.16, 0]);
+  const elbow = new THREE.Group(); elbow.position.set(0, -0.32, 0); shoulder.add(elbow);
+  const sleeve = mesh(new THREE.CapsuleGeometry(0.047, 0.22, 6, 12), shirt, elbow, [0, -0.13, 0]);
+  const forearm = mesh(new THREE.CapsuleGeometry(0.043, 0.22, 6, 12), skin, elbow, [0, -0.13, 0]);
+  sleeves.push([sleeve, forearm]);
+  mesh(new THREE.SphereGeometry(0.05, 16, 12), skin, elbow, [0, -0.29, 0.01], [0.8, 1.1, 0.6]);
+  arms.push({ s, shoulder, elbow });
+}
+// Hals und Kopf
+mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 16), skin, body, [0, 1.55, 0]);
+const head = new THREE.Group(); head.position.set(0, 1.68, 0); body.add(head);
+mesh(new THREE.SphereGeometry(0.115, 32, 24), skin, head, [0, 0.008, 0], [0.88, 1.16, 1]);
+mesh(new THREE.SphereGeometry(0.07, 24, 16), skin, head, [0, -0.065, 0.012], [1.0, 0.8, 0.95]); // Kinn/Kiefer
+// Graue Haare an Seiten und hinten
+mesh(new THREE.SphereGeometry(0.116, 32, 16), hairM, head, [0, 0.004, -0.024], [0.93, 1.02, 1]);
+// Schwarze Kappe mit Schirm und goldenem Abzeichen
+const capG = new THREE.Group(); capG.position.set(0, 0.045, -0.004); capG.rotation.x = -0.12; head.add(capG);
+mesh(new THREE.SphereGeometry(0.127, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), cap, capG, [0, 0, 0], [0.95, 0.85, 1.02]);
+const brim = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 32, 1, false, -Math.PI / 2, Math.PI), cap, capG, [0, 0.002, 0.105], [0.95, 1, 1.05]);
+brim.rotation.x = 0.12;
+mesh(new THREE.CircleGeometry(0.018, 24), goldM, capG, [0, 0.055, 0.112]).rotation.x = -0.5;
+// Ohne Kappe: kurze graue Haare, oben etwas lichter
+const hairTop = mesh(new THREE.SphereGeometry(0.121, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.4), hairM, head, [0, 0.01, -0.012], [0.91, 1.12, 1.0]);
+hairTop.rotation.x = -0.5; // Geheimratsecken: vorne frei
+// Runde Sonnenbrille mit dunklem Rahmen (wie auf Saschas Fotos): auf den Augen oder hochgeschoben
+const glassesG = new THREE.Group(), temples = []; head.add(glassesG);
+for (const s of [-1, 1]) {
+  mesh(new THREE.SphereGeometry(0.022, 20, 12), lens, glassesG, [s * 0.038, 0, 0], [1, 0.9, 0.28]);
+  mesh(new THREE.TorusGeometry(0.022, 0.0025, 8, 24), frameM, glassesG, [s * 0.038, 0, 0.003]);
+  temples.push(mesh(new THREE.BoxGeometry(0.003, 0.003, 0.1), frameM, glassesG, [s * 0.098, 0.008, -0.05]));
+}
+mesh(new THREE.BoxGeometry(0.03, 0.003, 0.003), frameM, glassesG, [0, 0.006, 0.004]);
+// Ohren, Nase
+for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.03, 12, 10), skin, head, [s * 0.1, 0.002, -0.005], [0.45, 1.05, 0.8]);
+mesh(new THREE.CapsuleGeometry(0.009, 0.03, 4, 10), skin, head, [0, 0.004, 0.112]).rotation.x = -0.35; // Nasenrücken
+mesh(new THREE.SphereGeometry(0.019, 16, 12), skin, head, [0, -0.018, 0.12], [1.05, 1.0, 1.05]); // Nasenspitze
+for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.011, 12, 10), skin, head, [s * 0.016, -0.022, 0.111]); // Nasenflügel
+
+// Augen mit Lidern zum Blinzeln
+const eyes = [];
+for (const s of [-1, 1]) {
+  const g = new THREE.Group(); g.position.set(s * 0.037, 0.02, 0.09); head.add(g);
+  mesh(new THREE.SphereGeometry(0.019, 16, 12), white, g);
+  const ir = mesh(new THREE.SphereGeometry(0.011, 16, 12), iris, g, [0, 0, 0.012]);
+  mesh(new THREE.SphereGeometry(0.0045, 12, 8), M(0x0a0705, 0.2), ir, [0, 0, 0.007]);
+  const lid = mesh(new THREE.SphereGeometry(0.0205, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), skin, g);
+  lid.rotation.x = -0.25;
+  const brow = mesh(new THREE.CapsuleGeometry(0.0055, 0.03, 4, 8), hairM, head, [s * 0.04, 0.045, 0.104]);
+  brow.rotation.z = Math.PI / 2 + s * 0.18; // buschig, leicht schräg
+  eyes.push({ g, ir, lid, brow, s });
+}
+// Mund: Innenraum, Zähne, Lippen
+const mouth = new THREE.Group(); mouth.position.set(0, -0.052, 0.104); head.add(mouth);
+const inner = mesh(new THREE.SphereGeometry(0.02, 20, 12), dark, mouth, [0, 0, -0.004], [1.3, 0.1, 0.4]);
+const teeth = mesh(new THREE.BoxGeometry(0.026, 0.006, 0.006), white, mouth, [0, 0.004, -0.002]);
+const upper = mesh(new THREE.CapsuleGeometry(0.0055, 0.03, 4, 10), lip, mouth, [0, 0.003, 0.002]);
+upper.rotation.z = Math.PI / 2;
+const lower = mesh(new THREE.CapsuleGeometry(0.0065, 0.026, 4, 10), lip, mouth, [0, -0.004, 0.002]);
+lower.rotation.z = Math.PI / 2;
+const chin = head.children[1];
+for (const m of [inner, teeth, upper, lower]) noInk.add(m);
+// Langer, spitz zulaufender blond-grauer Bart (bewegt sich mit dem Kiefer) und Schnurrbart
+const beard = new THREE.Group(); head.add(beard);
+mesh(new THREE.SphereGeometry(0.075, 24, 16), beardM, beard, [0, -0.1, 0.04], [1.05, 0.95, 0.85]);       // Kinn
+const point = mesh(new THREE.ConeGeometry(0.068, 0.2, 24), beardM, beard, [0, -0.2, 0.045], [1, 1, 0.7]); // Spitze nach unten
+point.rotation.x = Math.PI + 0.12;
+mesh(new THREE.ConeGeometry(0.03, 0.07, 16), beardTip, beard, [0, -0.29, 0.055], [1, 1, 0.7]).rotation.x = Math.PI + 0.12;
+for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.042, 20, 12), beardM, beard, [s * 0.07, -0.05, 0.03], [0.55, 1.25, 0.95]); // Wangen
+for (const s of [-1, 1]) {
+  const m = mesh(new THREE.CapsuleGeometry(0.0062, 0.03, 4, 10), beardM, head, [s * 0.018, -0.04, 0.114]);
+  m.rotation.z = Math.PI / 2 + s * 0.45;   // Schnurrbart hängt seitlich runter
+}
+
+// Umrisslinien an alle Teile hängen (außer Mund-Innenleben und Pupillen)
+const inked = [];
+root.traverse((o) => { if (o.isMesh && !noInk.has(o) && o.material !== iris && o.material !== dark) inked.push(o); });
+for (const o of inked) { const l = new THREE.Mesh(o.geometry, ink); l.castShadow = false; o.add(l); }
+
+/* ---------- Kleiderschrank ---------- */
+const DEFAULT_LOOK = { hat: "black", glasses: "up", outfit: "hoodie" };
+const look = (() => { try { return { ...DEFAULT_LOOK, ...JSON.parse(localStorage.getItem("tien.avatarLook2") || "{}") }; } catch (e) { return { ...DEFAULT_LOOK }; } })();
+// Teile, deren Stoff je nach Outfit die Farbe wechselt
+const clothMeshes = [];
+body.traverse((o) => { if (o.isMesh && o.material === shirt) clothMeshes.push(o); });
+function applyLook() {
+  const hatOn = look.hat !== "none";
+  capG.visible = hatOn; hairTop.visible = !hatOn;
+  cap.color.set(look.hat === "beige" ? 0xc9a46a : 0x2a2a30);
+  glassesG.visible = look.glasses !== "none";
+  if (look.glasses === "eyes") { glassesG.position.set(0, 0.02, 0.112); glassesG.rotation.set(0, 0, 0); }
+  else if (hatOn) { glassesG.position.set(0, 0.112, 0.098); glassesG.rotation.set(-0.75, 0, 0); }
+  else { glassesG.position.set(0, 0.1, 0.085); glassesG.rotation.set(-0.95, 0, 0); }
+  for (const t of temples) t.visible = look.glasses === "eyes";
+  const o = look.outfit;
+  casual.visible = o === "hoodie"; longShirt.visible = o !== "hoodie";
+  // Kandura: weiß, bis zu den Knöcheln, lange Ärmel. Langes Shirt: schwarz, kurze Ärmel.
+  for (const m of clothMeshes) m.material = o === "kandura" ? kanduraM : shirt;
+  robe.scale.set(o === "kandura" ? 1.1 : 1.05, o === "kandura" ? 1.38 : 1, 0.72);
+  robe.position.y = o === "kandura" ? 0.535 : 0.66;
+  for (const [sl, fa] of sleeves) { sl.visible = o !== "long"; fa.visible = o === "long"; }
+  document.querySelectorAll(".wardrobe").forEach((row) =>
+    row.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(look[row.dataset.k] === b.dataset.v))));
+  try { localStorage.setItem("tien.avatarLook2", JSON.stringify(look)); } catch (e) {}
+}
+document.querySelectorAll(".wardrobe .chip").forEach((b) => {
+  b.onclick = () => { look[b.parentElement.dataset.k] = b.dataset.v; applyLook(); };
+});
+applyLook();
+
+/* ---------- 3D-Comic-Sascha (Meshy-Modell, ohne Knochen) ----------
+   Das Modell hat kein Skelett. Kopf, Kiefer und Atmen bewegen wir deshalb direkt im Grafik-Shader:
+   alles oberhalb des Halses dreht sich um den Hals, die Bart-/Kinnpartie unter dem Mund geht beim Sprechen runter. */
+const meshyG = new THREE.Group(); scene.add(meshyG); meshyG.visible = false;
+const MU = { uHead: { value: new THREE.Vector3() }, uJaw: { value: 0 }, uBreath: { value: 0 } };
+let meshyLoaded = false, figure = "meshy";
+try { figure = localStorage.getItem("tien.avatarFigure") || "meshy"; } catch (e) {}
+function patchMeshy(mat) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, MU);
+    sh.vertexShader = "uniform vec3 uHead; uniform float uJaw; uniform float uBreath;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      // Modell-Maße (Meshy): Füße bei y=-0.95, Hals bei y~0.64, Mund bei y~0.72, Gesicht zeigt nach +z
+      float ax = abs(transformed.x);
+      // Kiefer/Bart unter dem Mund nach unten
+      float wj = (1.0 - smoothstep(0.70, 0.725, transformed.y)) * smoothstep(0.57, 0.63, transformed.y)
+               * (1.0 - smoothstep(0.06, 0.11, ax)) * smoothstep(-0.02, 0.06, transformed.z);
+      transformed.y -= uJaw * 0.02 * wj;
+      // Atmen: Brust etwas weiter
+      float wb = smoothstep(0.1, 0.35, transformed.y) * (1.0 - smoothstep(0.5, 0.62, transformed.y));
+      transformed.xz *= 1.0 + uBreath * 0.012 * wb;
+      // Kopf dreht um den Hals
+      float wh = smoothstep(0.6, 0.68, transformed.y) * (1.0 - smoothstep(0.14, 0.22, ax));
+      vec3 q = transformed - vec3(0.0, 0.64, 0.0);
+      vec3 a = uHead * wh;
+      mat3 rx = mat3(1.0,0.0,0.0, 0.0,cos(a.x),sin(a.x), 0.0,-sin(a.x),cos(a.x));
+      mat3 ry = mat3(cos(a.y),0.0,-sin(a.y), 0.0,1.0,0.0, sin(a.y),0.0,cos(a.y));
+      mat3 rz = mat3(cos(a.z),sin(a.z),0.0, -sin(a.z),cos(a.z),0.0, 0.0,0.0,1.0);
+      transformed = ry * rx * rz * q + vec3(0.0, 0.64, 0.0);`);
+  };
+}
+async function loadMeshy() {
+  if (meshyLoaded) return; meshyLoaded = true;
+  try {
+    const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+    const g = await new GLTFLoader().loadAsync("sascha-comic.glb");
+    const o = g.scene;
+    o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.material.roughness = 0.85; m.material.metalness = 0;
+      // etwas Eigenleuchten aus der Comic-Textur, damit das Gesicht hell und freundlich bleibt
+      m.material.emissive = new THREE.Color(0xffffff); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 0.4;
+      patchMeshy(m.material); m.frustumCulled = false; } });
+    const k = 1.82 / 1.903; o.scale.setScalar(k); o.position.y = 0.951 * k; // Füße auf den Boden
+    meshyG.add(o);
+  } catch (e) { meshyLoaded = false; figure = "simple"; applyFigure(); sayEl.textContent = "3D-Figur konnte nicht geladen werden."; }
+}
+function applyFigure() {
+  const m = figure === "meshy";
+  meshyG.visible = m; root.visible = !m;
+  document.getElementById("scanbtn").textContent = m ? "Einfache Figur" : "3D-Comic";
+  document.querySelectorAll(".wardrobe, #wardrobe-label").forEach((el) => (el.hidden = m));
+  document.getElementById("wardrobe-note").hidden = !m;
+  try { localStorage.setItem("tien.avatarFigure", figure); } catch (e) {}
+  if (m) loadMeshy();
+}
+document.getElementById("scanbtn").onclick = () => { figure = figure === "meshy" ? "simple" : "meshy"; applyFigure(); };
+
+/* ---------- Kamera: nah oder ganze Figur ---------- */
+const VIEWS = { near: { pos: [0, 1.64, 1.3], look: [0, 1.58, 0] }, full: { pos: [0, 1.15, 4.1], look: [0, 0.95, 0] } };
+// Nur-Kopf-Modus für den Kreis in der Begrüßung: avatar.html?kopf=1
+const headOnly = new URLSearchParams(location.search).has("kopf");
+if (headOnly) { document.body.classList.add("headonly"); VIEWS.near = { pos: [0, 1.68, 0.8], look: [0, 1.64, 0] }; floor.visible = ring.visible = false; }
+let view = "near";
+const camPos = new THREE.Vector3(...VIEWS.near.pos), camLook = new THREE.Vector3(...VIEWS.near.look);
+const curLook = camLook.clone();
+camera.position.copy(camPos);
+document.getElementById("cam").onclick = (e) => {
+  view = view === "near" ? "full" : "near";
+  e.target.textContent = view === "near" ? "Ganze Figur" : "Nah";
+  camPos.set(...VIEWS[view].pos); camLook.set(...VIEWS[view].look);
+};
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  // schmale Handys: etwas weiter weg, damit der Kopf nicht abgeschnitten wird
+  camera.fov = w / h < 0.8 ? 36 : 30;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+
+// Mit dem Finger drehen
+let drag = null, spin = 0, spinTarget = 0;
+renderer.domElement.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, s: spinTarget }; });
+addEventListener("pointermove", (e) => { if (drag) spinTarget = drag.s + (e.clientX - drag.x) * 0.01; });
+addEventListener("pointerup", () => { drag = null; });
+
+/* ---------- Mundbewegung aus dem Text (Lippensync) ---------- */
+// Jeder Buchstabe bekommt eine Mundform: wie weit offen, wie breit.
+function shapeOf(ch) {
+  const c = ch.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace("đ", "d");
+  if ("a".includes(c)) return [0.95, 0.6];
+  if ("e".includes(c)) return [0.6, 0.85];
+  if ("iy".includes(c)) return [0.35, 1];
+  if ("o".includes(c)) return [0.75, 0.3];
+  if ("u".includes(c)) return [0.4, 0.15];
+  if ("mbp".includes(c)) return [0, 0.55];
+  if ("fv".includes(c)) return [0.15, 0.7];
+  if (/[a-z]/.test(c)) return [0.25, 0.6];
+  if (/[.,!?;:]/.test(c)) return [0, 0.5, 0.18]; // kurze Pause
+  return [0.05, 0.55];
+}
+const CHAR_SEC = 1 / 13; // ungefähr 13 Buchstaben pro Sekunde
+let speech = null; // {text, idx, t0}
+const mouthNow = { open: 0, wide: 0.55 };
+
+function mouthTarget(now) {
+  if (!speech) return [0, 0.55];
+  const el = (now - speech.t0) / 1000;
+  // Zeichen ab dem letzten Wort-Signal weiterzählen
+  let i = speech.idx, t = 0;
+  while (i < speech.text.length) {
+    const d = shapeOf(speech.text[i])[2] || CHAR_SEC;
+    if (t + d > el) break;
+    t += d; i++;
+  }
+  if (i >= speech.text.length) return [0, 0.55];
+  return shapeOf(speech.text[i]);
+}
+
+const VOICE_LANG = { vi: "vi-VN", de: "de-DE", en: "en-US" };
+const sayEl = document.getElementById("say");
+function say(text, lang) {
+  sayEl.textContent = text;
+  const begin = () => { speech = { text, idx: 0, t0: performance.now() }; };
+  if (!("speechSynthesis" in window)) { begin(); setTimeout(() => (speech = null), text.length * CHAR_SEC * 1000 + 400); return; }
+  // iPhone: cancel() direkt vor speak() verschluckt manchmal den Ton, daher nur wenn nötig
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  speechSynthesis.resume();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = VOICE_LANG[lang]; u.rate = 0.95; u.volume = 1;
+  const v = speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith(lang));
+  if (v) u.voice = v;
+  let started = false;
+  u.onstart = () => { started = true; begin(); };
+  u.onboundary = (e) => { if (speech && e.name === "word") { speech.idx = e.charIndex; speech.t0 = performance.now(); } };
+  u.onend = u.onerror = () => { speech = null; };
+  speechSynthesis.speak(u);
+  // Falls das Handy stumm ist oder keine Stimme startet: Mund trotzdem bewegen
+  setTimeout(() => { if (!started) { begin(); setTimeout(() => (speech = null), text.length * CHAR_SEC * 1000 + 300); } }, 900);
+}
+
+// Eingebettet (z. B. im Kreis der Begrüßung): die App spricht selbst und sagt der Figur nur Bescheid.
+// parent: iframe.contentWindow.postMessage({ type: "avatar-talk", text: "Xin chào", on: true }, location.origin)
+//         ... und am Ende { type: "avatar-talk", on: false }
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== "avatar-talk") return;
+  if (e.data.on) speech = { text: String(e.data.text || "a a a a a a a a a a a a"), idx: 0, t0: performance.now() };
+  else speech = null;
+});
+
+/* ---------- Leben: Atmen, Blinzeln, Blick, Gesten ---------- */
+let nextBlink = 1.5, blinkT = -1;
+const pointer = new THREE.Vector2();
+addEventListener("pointermove", (e) => { pointer.set(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); });
+
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, now = performance.now();
+  const talking = !!speech;
+
+  // Kamera weich nachführen
+  camera.position.lerp(camPos, 1 - Math.pow(0.02, dt));
+  curLook.lerp(camLook, 1 - Math.pow(0.02, dt));
+  camera.lookAt(curLook);
+
+  // Drehen mit dem Finger, sonst langsam zurück nach vorne
+  if (!drag) spinTarget *= 1 - Math.min(1, dt * 0.8);
+  spin += (spinTarget - spin) * Math.min(1, dt * 8);
+  root.rotation.y = spin; meshyG.rotation.y = spin;
+
+  // Atmen und leichtes Wiegen
+  body.position.y = Math.sin(t * 1.6) * 0.004;
+  body.rotation.z = Math.sin(t * 0.5) * 0.008;
+
+  // Kopf: schaut zum Finger, nickt beim Sprechen leicht
+  const nod = talking ? Math.sin(t * 5.2) * 0.035 + Math.sin(t * 2.1) * 0.02 : 0;
+  head.rotation.y += ((pointer.x * 0.25 + Math.sin(t * 0.4) * 0.06) - head.rotation.y) * Math.min(1, dt * 3);
+  head.rotation.x += ((pointer.y * 0.12 + nod) - head.rotation.x) * Math.min(1, dt * 5);
+  head.rotation.z = Math.sin(t * 0.7) * 0.025;
+
+  // Augen folgen dem Finger, Blinzeln alle paar Sekunden
+  nextBlink -= dt;
+  if (nextBlink < 0) { blinkT = 0; nextBlink = 2 + Math.random() * 4; }
+  let lidClose = 0;
+  if (blinkT >= 0) { blinkT += dt; lidClose = Math.sin(Math.min(1, blinkT / 0.16) * Math.PI); if (blinkT > 0.16) blinkT = -1; }
+  for (const e of eyes) {
+    e.ir.position.x = pointer.x * 0.004; e.ir.position.y = -pointer.y * 0.003;
+    e.lid.rotation.x = -0.75 - lidClose * 1.0; // etwas schwere Lider wie auf den Fotos
+    e.brow.position.y = 0.045 + (talking ? Math.max(0, Math.sin(t * 3.1)) * 0.004 : 0);
+  }
+
+  // Mund
+  const [o, w] = mouthTarget(now);
+  mouthNow.open += (o - mouthNow.open) * Math.min(1, dt * 22);
+  mouthNow.wide += (w - mouthNow.wide) * Math.min(1, dt * 18);
+  const op = mouthNow.open, wd = 0.7 + mouthNow.wide * 0.5;
+  inner.scale.set(1.3 * wd, 0.1 + op * 1.2, 0.5);
+  inner.position.y = -op * 0.009;
+  upper.scale.set(1, wd, 1); lower.scale.set(1, wd, 1);
+  upper.position.y = 0.003 + op * 0.002;
+  lower.position.y = -0.004 - op * 0.02;
+  teeth.visible = op > 0.25;
+  chin.position.y = -0.065 - op * 0.012;
+  beard.position.y = -op * 0.014;
+  // 3D-Comic: gleiche Kopf- und Mundbewegung über den Shader
+  MU.uHead.value.set(head.rotation.x, head.rotation.y, head.rotation.z);
+  MU.uJaw.value = op; MU.uBreath.value = Math.sin(t * 1.6);
+  meshyG.position.y = body.position.y; meshyG.rotation.z = body.rotation.z;
+
+  // Arme: locker hängen, beim Sprechen kleine Gesten
+  for (const a of arms) {
+    const g = talking ? (Math.sin(t * 2.3 + a.s) * 0.5 + 0.5) : 0;
+    a.shoulder.rotation.z = a.s * (0.08 + Math.sin(t * 1.6) * 0.01);
+    a.shoulder.rotation.x += ((-0.05 - g * 0.35 * (a.s > 0 ? 1 : 0.4)) - a.shoulder.rotation.x) * Math.min(1, dt * 3);
+    a.elbow.rotation.x += ((-0.15 - g * 0.9 * (a.s > 0 ? 1 : 0.4)) - a.elbow.rotation.x) * Math.min(1, dt * 3);
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- Bedienung ---------- */
+const SAMPLES = [
+  { t: "Xin chào em, hôm nay em thế nào?", l: "vi" },
+  { t: "Anh nhớ em nhiều lắm.", l: "vi" },
+  { t: "Hallo Tien, wie geht es dir heute?", l: "de" },
+  { t: "Ich bin stolz auf dich.", l: "de" },
+  { t: "Let's practice English together!", l: "en" },
+];
+const samplesEl = document.getElementById("samples");
+for (const s of SAMPLES) {
+  const b = document.createElement("button"); b.className = "chip"; b.textContent = s.t;
+  b.onclick = () => say(s.t, s.l); samplesEl.append(b);
+}
+
+// iPhone: Sprachausgabe beim ersten Tippen freischalten
+// (Kein stummes Freischalten mehr: das störte auf manchen iPhones den ersten echten Satz.)
+
+let appCode = "";
+try { appCode = JSON.parse(localStorage.getItem("tien.code") || '""'); } catch (e) {}
+const err = document.getElementById("err");
+async function translateAndSay(from, to, btn) {
+  const text = document.getElementById("text").value.trim();
+  err.textContent = "";
+  if (!text) { err.textContent = "Bitte zuerst einen Satz eingeben."; return; }
+  if (!appCode) { err.textContent = "Kein App-Code gespeichert. Bitte erst in der App beim Zahnrad eintragen."; return; }
+  document.querySelectorAll(".cta").forEach((b) => (b.disabled = true));
+  sayEl.textContent = "…";
+  try {
+    const r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": appCode }, body: JSON.stringify({ text, from, to }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw d.error || "upstream";
+    say(d.translation, to);
+  } catch (e) {
+    sayEl.textContent = "";
+    err.textContent = e === "wrong_code" ? "Der App-Code stimmt nicht." : "Übersetzung gerade nicht möglich. Die Probesätze oben gehen trotzdem.";
+  } finally {
+    document.querySelectorAll(".cta").forEach((b) => (b.disabled = false));
+  }
+}
+document.getElementById("to-vi").onclick = (e) => translateAndSay("de", "vi", e.target);
+document.getElementById("to-de").onclick = (e) => translateAndSay("vi", "de", e.target);
+applyFigure();
+</script>
+</body>
+</html>

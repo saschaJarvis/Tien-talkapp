@@ -268,9 +268,9 @@ header{position:relative;z-index:1}
 .home .micdot svg{width:38px;height:38px}
 .home .hint2{font-size:.85rem;color:var(--muted);margin-top:-6px}
 .quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:440px}
-.quick button{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel-2),var(--panel));color:var(--egg);border-radius:18px;padding:12px 6px;font:inherit;font-weight:600;font-size:.9rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
-.quick button small{font-weight:400;font-size:.72rem;color:var(--muted)}
-.quick button.wide{grid-column:1/-1;flex-direction:row;justify-content:center;gap:8px}
+.quick button,.quick a.q3d{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel-2),var(--panel));color:var(--egg);border-radius:18px;padding:12px 6px;font:inherit;font-weight:600;font-size:.9rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.quick button small,.quick a.q3d small{font-weight:400;font-size:.72rem;color:var(--muted)}
+.quick button.wide,.quick a.q3d{grid-column:1/-1;flex-direction:row;justify-content:center;gap:8px}
 #l-avg{display:flex;align-items:center;gap:4px}
 .trend{display:flex;flex-direction:column;align-items:center;font-weight:700;font-size:.72rem;line-height:1.05}
 .trend i{font-style:normal;font-size:1.15rem}
@@ -408,7 +408,7 @@ header{position:relative;z-index:1}
 .calleg{display:flex;gap:10px;flex-wrap:wrap;font-size:.7rem;color:var(--muted)}
 .calleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .sheet .card{max-height:92vh;overflow:auto}
-.quick button .em{font-size:1.4rem;line-height:1.2}
+.quick button .em,.quick a.q3d .em{font-size:1.4rem;line-height:1.2}
 .home-type{display:flex;gap:8px;width:100%;max-width:440px}
 .home-type input{flex:1}
 .learn-head{display:flex;align-items:center;gap:10px}
@@ -451,6 +451,8 @@ header{position:relative;z-index:1}
 .dch.tprog{background:linear-gradient(135deg,rgba(111,211,155,.22),rgba(34,24,21,.9) 70%);border-color:rgba(111,211,155,.6)}.tp-lv{font-weight:700;color:var(--gold);font-size:.9rem}
 .tpkpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.tpkpi div{border:1px solid var(--line);border-radius:14px;padding:8px 10px;background:var(--panel);display:flex;flex-direction:column}.tpkpi small{color:var(--muted);font-size:.72rem}.tpkpi b{font-size:1.1rem}
 .tprow{display:grid;grid-template-columns:78px 1fr;gap:2px 10px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}.tpd{font-size:.8rem;color:var(--muted)}.tpbar{height:10px;border-radius:6px;background:rgba(22,15,13,.7);overflow:hidden}.tpbar i{display:block;height:100%;background:linear-gradient(90deg,#6FD39B,#D9A646);border-radius:6px}.tpv{grid-column:2;font-size:.78rem}
+.home a.ava-ring{position:relative;text-decoration:none}.b3d{position:absolute;right:6px;bottom:6px;background:linear-gradient(180deg,#E0B457,#C9962F);color:#2a1a10;font-weight:800;font-size:.72rem;border-radius:999px;padding:3px 8px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.quick a.q3d{text-decoration:none}
 .dch{width:100%;max-width:440px;border:1px solid rgba(217,166,70,.6);border-radius:18px;padding:12px 14px;background:linear-gradient(135deg,rgba(194,57,45,.35),rgba(34,24,21,.9) 70%);color:var(--egg);font:inherit;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .dch.all{border-color:#6FD39B}
 .dch-row{display:flex;align-items:center;gap:10px}.dch-ic{font-size:1.4rem}.dch-tx{flex:1;min-width:0;display:flex;flex-direction:column}.dch-tx b{font-size:.95rem}.dch-tx small{color:var(--muted);font-size:.74rem}
@@ -672,7 +674,7 @@ header{position:relative;z-index:1}
       <div class="hchips"><button class="streak cefr" id="h-cefr" aria-label="Lernstufen"></button>
       <span class="streak" id="streak" role="button" tabindex="0">🔥 0 ngày học</span></div>
       <button class="level" id="h-level" aria-label="Belohnungen"></button>
-      <span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span>
+      <a href="avatar.html" class="ava-ring" title="Sascha in 3D"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span><span class="b3d">3D</span></a>
       <div class="say-bubble" role="button" title="Antippen zum Vorlesen"><div class="vi" id="h-say">Chào em! Hôm nay em muốn làm gì?</div><div class="sub" id="h-sub">Hallo! Was möchtest du heute machen?</div></div>
       <div class="you-said" id="h-heard"></div>
       <button class="micdot" id="h-mic" aria-label="Mit Sascha sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -685,6 +687,7 @@ header{position:relative;z-index:1}
         <button data-go="convo"><span class="em">💬</span>Trò chuyện<small>Gespräch</small></button>
         <button data-go="phrases"><span class="em">📖</span>Câu mẫu<small>Sätze</small></button>
         <button data-go="calendar" class="wide"><span class="em">📅</span>Lịch học<small>Kalender</small></button>
+        <a href="avatar.html" class="wide q3d"><span class="em">🧑‍🎨</span>Anh Sascha 3D<small>Sascha in 3D</small></a>
         <button data-go="duel" class="wide"><span class="em">⚔️</span>Đấu với Sascha<small>Duell Tien gegen Sascha</small></button>
         <button data-go="learn-vi" class="wide"><span class="em">👩‍🏫🇻🇳</span>Học tiếng Việt<small>Vietnamesisch lernen (Sascha)</small></button>
       </div>
@@ -973,7 +976,7 @@ header{position:relative;z-index:1}
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
     <button class="chip" id="tg-test" style="align-self:flex-start">📨 Telegram testen (für Sascha)</button>
     <p class="note" id="tg-msg" style="margin:0"></p>
-    <p class="note" style="margin:0">Phiên bản · Version 77 (Lernzeit für Sascha)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 78 (Sascha in 3D)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
