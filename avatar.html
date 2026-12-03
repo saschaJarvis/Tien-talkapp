@@ -18,6 +18,7 @@
   --serif:"Lora",Georgia,"Times New Roman",serif;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%}
 body{background:var(--lacquer);color:var(--egg);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;
   display:flex;flex-direction:column;min-height:100dvh;overflow-x:hidden}
@@ -48,6 +49,7 @@ body.headonly #scanbtn{display:none}
 .row::-webkit-scrollbar{display:none}
 .row .chip{flex:none}
 .wardrobe{margin-bottom:8px}
+#outfits .chip[aria-pressed="true"]{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff;font-weight:600}
 .wardrobe .chip[aria-pressed="true"]{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff;font-weight:600}
 body.headonly header,body.headonly .panel,body.headonly #cam,body.headonly #say{display:none}
 body.headonly,body.headonly #stage{background:transparent}
@@ -75,7 +77,7 @@ textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);bor
 
 <div class="panel">
   <p class="label" id="wardrobe-label">Kleiderschrank · antippen zum Umziehen</p>
-  <p class="note" id="wardrobe-note" hidden>Kleiderschrank gibt es vorerst nur bei der einfachen Figur. Für den 3D-Comic kommen eigene Outfits später.</p>
+  <div id="meshy-wardrobe" hidden><p class="label">Kleiderschrank · Tủ quần áo</p><div class="row" id="outfits"></div></div>
   <div class="row wardrobe" data-k="hat"><button class="chip" data-v="black">Kappe schwarz</button><button class="chip" data-v="beige">Kappe beige</button><button class="chip" data-v="none">Ohne Kappe</button></div>
   <div class="row wardrobe" data-k="glasses"><button class="chip" data-v="eyes">Sonnenbrille auf</button><button class="chip" data-v="up">Brille oben</button><button class="chip" data-v="none">Ohne Brille</button></div>
   <div class="row wardrobe" data-k="outfit"><button class="chip" data-v="hoodie">Hoodie + Shorts</button><button class="chip" data-v="long">Langes Shirt</button><button class="chip" data-v="kandura">Kandura</button></div>
@@ -314,26 +316,51 @@ function patchMeshy(mat) {
       transformed = ry * rx * rz * q + vec3(0.0, 0.64, 0.0);`);
   };
 }
+// Jedes Outfit ist eine eigene Meshy-Figur (Kleidung ist fest im Modell). Neue Outfits einfach hier ergänzen.
+const OUTFITS = [
+  { id: "schwarz", file: "sascha-comic.glb", label: "Rote Kappe · schwarzes Shirt" },
+  { id: "kandura", file: "sascha-kandura.glb", label: "Weiße Kandura" },
+];
+let outfit = "schwarz";
+try { outfit = localStorage.getItem("tien.avatarOutfit") || "schwarz"; } catch (e) {}
+if (!OUTFITS.some((o) => o.id === outfit)) outfit = "schwarz";
+const outfitCache = {};
 async function loadMeshy() {
-  if (meshyLoaded) return; meshyLoaded = true;
+  const want = outfit, def = OUTFITS.find((o) => o.id === want);
+  meshyG.children.forEach((c) => (c.visible = c.userData.outfit === want));
+  if (outfitCache[want]) return;
+  outfitCache[want] = "loading";
+  sayEl.textContent = "Lädt …";
   try {
     const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-    const g = await new GLTFLoader().loadAsync("sascha-comic.glb");
+    const g = await new GLTFLoader().loadAsync(def.file);
     const o = g.scene;
     o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.material.roughness = 0.85; m.material.metalness = 0;
       // etwas Eigenleuchten aus der Comic-Textur, damit das Gesicht hell und freundlich bleibt
       m.material.emissive = new THREE.Color(0xffffff); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 0.4;
       patchMeshy(m.material); m.frustumCulled = false; } });
     const k = 1.82 / 1.903; o.scale.setScalar(k); o.position.y = 0.951 * k; // Füße auf den Boden
-    meshyG.add(o);
-  } catch (e) { meshyLoaded = false; figure = "simple"; applyFigure(); sayEl.textContent = "3D-Figur konnte nicht geladen werden."; }
+    o.userData.outfit = want; o.visible = outfit === want;
+    meshyG.add(o); outfitCache[want] = o; sayEl.textContent = "";
+  } catch (e) {
+    delete outfitCache[want]; sayEl.textContent = "";
+    if (!Object.keys(outfitCache).length) { figure = "simple"; applyFigure(); sayEl.textContent = "3D-Figur konnte nicht geladen werden."; }
+  }
 }
+const outfitsEl = document.getElementById("outfits");
+for (const o of OUTFITS) {
+  const b = document.createElement("button"); b.className = "chip"; b.textContent = o.label; b.dataset.v = o.id;
+  b.onclick = () => { outfit = o.id; try { localStorage.setItem("tien.avatarOutfit", outfit); } catch (e) {} markOutfit(); loadMeshy(); };
+  outfitsEl.append(b);
+}
+function markOutfit() { outfitsEl.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === outfit))); }
+markOutfit();
 function applyFigure() {
   const m = figure === "meshy";
   meshyG.visible = m; root.visible = !m;
   document.getElementById("scanbtn").textContent = m ? "Einfache Figur" : "3D-Comic";
   document.querySelectorAll(".wardrobe, #wardrobe-label").forEach((el) => (el.hidden = m));
-  document.getElementById("wardrobe-note").hidden = !m;
+  document.getElementById("meshy-wardrobe").hidden = !m;
   try { localStorage.setItem("tien.avatarFigure", figure); } catch (e) {}
   if (m) loadMeshy();
 }
