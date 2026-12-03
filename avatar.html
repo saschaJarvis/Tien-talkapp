@@ -408,9 +408,11 @@ function say(text, lang) {
   sayEl.textContent = text;
   const begin = () => { speech = { text, idx: 0, t0: performance.now() }; };
   if (!("speechSynthesis" in window)) { begin(); setTimeout(() => (speech = null), text.length * CHAR_SEC * 1000 + 400); return; }
-  speechSynthesis.cancel();
+  // iPhone: cancel() direkt vor speak() verschluckt manchmal den Ton, daher nur wenn nötig
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  speechSynthesis.resume();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = VOICE_LANG[lang]; u.rate = 0.95;
+  u.lang = VOICE_LANG[lang]; u.rate = 0.95; u.volume = 1;
   const v = speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith(lang));
   if (v) u.voice = v;
   let started = false;
@@ -518,10 +520,7 @@ for (const s of SAMPLES) {
 }
 
 // iPhone: Sprachausgabe beim ersten Tippen freischalten
-addEventListener("pointerdown", function unlock() {
-  if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }
-  removeEventListener("pointerdown", unlock);
-}, { once: true });
+// (Kein stummes Freischalten mehr: das störte auf manchen iPhones den ersten echten Satz.)
 
 let appCode = "";
 try { appCode = JSON.parse(localStorage.getItem("tien.code") || '""'); } catch (e) {}
