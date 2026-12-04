@@ -453,7 +453,50 @@ audioSess("playback");
   try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.rate = 2; ttsKeep.push(u); speechSynthesis.speak(u); ttsUnlocked = true; } catch (er) {}
 }, { capture: true, passive: true }));
 const sayEl = document.getElementById("say");
+// Saschas eigene Stimme (Stimm-KI auf seinem Laptop über /api/voice). Läuft der Laptop nicht, spricht die iPhone-Stimme.
+const SV = { off: 0, el: null, unlocked: false, cache: new Map(),
+  SILENT: "data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" };
+const svCode = () => { try { return JSON.parse(localStorage.getItem("tien.code") || '""'); } catch (e) { return ""; } };
+const svOn = () => { let on = true; try { on = JSON.parse(localStorage.getItem("tien.svoice") ?? "true"); } catch (e) {} return on !== false && !!svCode() && navigator.onLine !== false && Date.now() > SV.off; };
+const svEl = () => { if (!SV.el) { SV.el = new Audio(); SV.el.preload = "auto"; } return SV.el; };
+["touchend", "click", "pointerdown", "keydown"].forEach((t) => document.addEventListener(t, (e) => {
+  if (SV.unlocked || !e.isTrusted) return;
+  const a = svEl(); try { a.src = SV.SILENT; const pr = a.play(); if (pr && pr.then) pr.then(() => { SV.unlocked = true; try { a.pause(); } catch (x) {} }).catch(() => {}); else SV.unlocked = true; } catch (x) {}
+}, { capture: true, passive: true }));
+function svFetch(t, lang) {
+  const k = lang + "|" + t; if (SV.cache.has(k)) return SV.cache.get(k);
+  const ctl = typeof AbortController !== "undefined" ? new AbortController() : null, lim = Math.min(25000, 6000 + t.length * 150);
+  const tm = setTimeout(() => { try { ctl && ctl.abort(); } catch (e) {} }, lim);
+  const p = fetch("/api/voice", { method: "POST", signal: ctl ? ctl.signal : undefined, headers: { "Content-Type": "application/json", "x-app-code": svCode() }, body: JSON.stringify({ text: t, lang }) })
+    .then((r) => { if ([401, 501, 503].includes(r.status)) { SV.off = Date.now() + 60000; return null; } if (!r.ok) { if (r.status >= 500) SV.off = Date.now() + 120000; return null; } return r.json(); })
+    .then((j) => (j && j.audio ? "data:audio/mpeg;base64," + j.audio : null)).catch(() => null).finally(() => clearTimeout(tm));
+  SV.cache.set(k, p); p.then((u) => { if (!u) SV.cache.delete(k); }); return p;
+}
+let sayTok = 0;
+// Gibt ein Versprechen zurück, das erfüllt ist, wenn der Satz zu Ende gesprochen ist
 function say(text, lang) {
+  const my = ++sayTok;
+  try { svEl().pause(); } catch (e) {}
+  if (!svOn() || !["de", "en", "vi"].includes(lang)) { webSay(text, lang); return webDone(); }
+  sayEl.textContent = text;
+  return svFetch(String(text).trim(), lang).then((url) => new Promise((res) => {
+    if (my !== sayTok) return res();
+    if (!url) { webSay(text, lang); return webDone().then(res); }
+    const a = svEl(); let fin = false, stT = null, enT = null;
+    const done = () => { if (fin) return; fin = true; clearTimeout(stT); clearTimeout(enT); a.onended = a.onerror = a.onplaying = null; speech = null; res(); };
+    const bad = () => { if (fin) return; fin = true; clearTimeout(stT); clearTimeout(enT); a.onended = a.onerror = a.onplaying = null; try { a.pause(); } catch (e) {} if (my === sayTok) { webSay(text, lang); webDone().then(res); } else res(); };
+    a.onended = done; a.onerror = bad;
+    a.onplaying = () => { clearTimeout(stT); speech = { text, idx: 0, t0: performance.now() };
+      const d = isFinite(a.duration) && a.duration > 0 ? a.duration : text.length * 0.12; enT = setTimeout(done, d * 1000 + 2500); };
+    stT = setTimeout(bad, 4000);
+    a.src = url; try { const pr = a.play(); if (pr && pr.catch) pr.catch(bad); } catch (e) { bad(); }
+  }));
+}
+async function webDone() {
+  await new Promise((r) => setTimeout(r, 400)); const t0 = Date.now();
+  while (("speechSynthesis" in window) && (speechSynthesis.speaking || speechSynthesis.pending) && Date.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 150));
+}
+function webSay(text, lang) {
   sayEl.textContent = text;
   const begin = () => { speech = { text, idx: 0, t0: performance.now() }; };
   if (!("speechSynthesis" in window)) { begin(); setTimeout(() => (speech = null), text.length * CHAR_SEC * 1000 + 400); return; }
@@ -604,10 +647,7 @@ let chatHist = []; try { chatHist = JSON.parse(sessionStorage.getItem("tien.avat
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function sayAll(parts) {
   for (const p of parts) {
-    say(p.t, p.l);
-    await wait(400);
-    const t0 = Date.now();
-    while (("speechSynthesis" in window) && (speechSynthesis.speaking || speechSynthesis.pending) && Date.now() - t0 < 30000) await wait(150);
+    await say(p.t, p.l);
     await wait(200);
   }
 }
