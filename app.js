@@ -42,6 +42,11 @@ const BUILTIN=[
 
 let PHRASES=BUILTIN.slice(), WORDS=[];
 const $=id=>document.getElementById(id);
+// Server-Anfragen nicht ewig warten lassen (sonst dreht sich der Kreis endlos, wenn das Netz hängt)
+if(!window.__ttFetch){window.__ttFetch=window.fetch.bind(window);window.fetch=(u,o)=>{o=o||{};
+  if(typeof u==="string"&&u.startsWith("/api/")&&!o.signal&&window.AbortController){const c=new AbortController();o={...o,signal:c.signal};const t=setTimeout(()=>c.abort(),60000);
+    return window.__ttFetch(u,o).finally(()=>clearTimeout(t))}
+  return window.__ttFetch(u,o)}}
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const DOTS='<span class="dots"><i></i><i></i><i></i></span>';
@@ -155,16 +160,7 @@ $("go").onclick=async()=>{
 
 function speak(text,lang){
   if(!text) return;
-  webSpeak(text,lang);
-}
-function webSpeak(text,lang){
-  if(!("speechSynthesis" in window)) return;
-  const u=new SpeechSynthesisUtterance(text); u.lang=SPEECH[lang]; u.rate=.95;
-  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(lang));
-  if(v) u.voice=v;
-  const talk=on=>document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));
-  u.onstart=()=>talk(true); u.onend=u.onerror=()=>talk(false);
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  speakQueue([{t:text,lang}]);
 }
 $("speak").onclick=()=>speak(lastOut.text,lastOut.lang);
 
@@ -221,7 +217,7 @@ function listen(lang,btn,field,done,msg,onText,opts){
   const SILENCE=opts.silence||1800;
   const fin=()=>{want=false;clearTimeout(timer);try{r&&r.stop()}catch(e){}};
   let r=null;
-  const off=()=>{if(onText)onText(null);lis=null;btn.classList.remove("live");btn.closest(".side")?.classList.remove("live");clearTimeout(timer)};
+  const off=()=>{TTS.micDone();if(onText)onText(null);lis=null;btn.classList.remove("live");btn.closest(".side")?.classList.remove("live");clearTimeout(timer)};
   const run=()=>{
     r=new SRC(); r.lang=SPEECH[lang]; r.interimResults=true; r.continuous=true; r.maxAlternatives=opts.target?5:1;
     r.onstart=()=>msg("Anh đang nghe… · Ich höre zu…");
@@ -242,6 +238,7 @@ function listen(lang,btn,field,done,msg,onText,opts){
     };
     r.start();
   };
+  TTS.micStart();
   lis={stop:fin}; btn.classList.add("live"); btn.closest(".side")?.classList.add("live");
   try{run()}catch(e){off();fallback("Mikrofon konnte nicht starten. Bitte das Tastatur-Mikrofon nutzen.");return}
   timer=setTimeout(fin,10000);
@@ -375,26 +372,84 @@ if(!store.get("tien.welcomed",false)) setTimeout(()=>{const sp=document.getEleme
 
 
 // ---------- Sascha: Startseite mit Sprachsteuerung ----------
-// Sauber nacheinander vorlesen: jeder Teil einmal, in seiner Sprache, erst wenn der vorige fertig ist (iPhone verschluckt sonst Teile oder doppelt)
+// ---------- Vorlesen (iPhone-fest) ----------
+// Das iPhone spielt Sprache erst ab, wenn sie einmal direkt bei einem Tippen gestartet wurde. Vorher bleibt alles stumm
+// (z. B. die Lehrer-Antwort, die nach dem Laden kommt). Darum wird die Stimme beim ersten Tippen irgendwo still "aufgeweckt".
+// Außerdem: Stimmen laden spät, das iPhone bleibt manchmal hängen (spricht nie zu Ende) und vergisst Sätze, die zu früh weggeworfen werden.
+const TTS=(()=>{
+  const ok="speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;
+  let voices=[], unlocked=false, keep=[], micEnd=0, warned=false;
+  const loadVoices=()=>{try{const v=speechSynthesis.getVoices();if(v&&v.length)voices=v}catch(e){}};
+  if(ok){loadVoices();try{speechSynthesis.addEventListener("voiceschanged",loadVoices)}catch(e){}}
+  function voiceFor(lang){
+    if(!voices.length)loadVoices();
+    const want=(SPEECH[lang]||lang).toLowerCase(), norm=v=>(v.lang||"").toLowerCase().replace("_","-");
+    const all=voices.filter(v=>norm(v)===want), loose=voices.filter(v=>norm(v).startsWith(lang));
+    const list=all.length?all:loose;
+    // lieber eine bessere (erweiterte/Premium) Stimme, keine Spaß-Stimmen
+    const fun=/bells|bubbles|cellos|zarvox|whisper|trinoids|organ|jester|bahh|boing|wobble|superstar|bad news|good news|albert|fred|junior|ralph|kathy|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy/i;
+    return list.find(v=>v.default&&!fun.test(v.name))||list.find(v=>v.localService!==false&&!/bells|bubbles|cellos|zarvox|whisper|trinoids|organ|jester|bahh|boing|wobble|superstar|bad news|good news/i.test(v.name))||list[0]||null;
+  }
+  function unlock(e){
+    if(e&&e.isTrusted===false) return;
+    if(!ok) return;
+    try{if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}
+    if(unlocked) return;
+    try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.rate=2;keep.push(u);speechSynthesis.speak(u);unlocked=true}catch(e){}
+  }
+  ["pointerdown","touchend","click","keydown"].forEach(t=>document.addEventListener(t,unlock,{capture:true,passive:true}));
+  // Ton über den Lautsprecher, auch im Stumm-Modus (Safari 17+). Während das Mikrofon läuft, entscheidet das iPhone selbst.
+  const session=t=>{try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}};
+  session("playback");
+  // Nach dem Zurückkommen in die App kann die Stimme pausiert sein
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&ok){try{speechSynthesis.resume()}catch(e){}}});
+  // Lange Texte in Sätze teilen: das iPhone bricht sehr lange Ansagen sonst manchmal ab
+  function chunks(t){
+    t=String(t).replace(/\s+/g," ").trim(); if(t.length<=180) return t?[t]:[];
+    const out=[]; let cur="";
+    for(const s of t.split(/(?<=[.!?…;:])\s+/)){ if((cur+" "+s).trim().length>180&&cur){out.push(cur.trim());cur=s} else cur=(cur+" "+s).trim() }
+    if(cur) out.push(cur.trim()); return out;
+  }
+  function hint(){
+    if(warned) return; warned=true;
+    try{toast("🔈 Kein Ton? Lautstärke-Taste drücken und Stumm-Modus ausschalten. · Không nghe? Bấm nút âm lượng, tắt chế độ im lặng.")}catch(e){}
+  }
+  return {ok,voiceFor,chunks,hint,keep:u=>{keep.push(u);if(keep.length>30)keep=keep.slice(-30)},
+    micStart:()=>session("auto"), micDone:()=>{micEnd=Date.now();setTimeout(()=>session("playback"),300)}, micWait:()=>Math.max(0,650-(Date.now()-micEnd)),
+    isUnlocked:()=>unlocked};
+})();
 let sqToken=0;
 function speakQueue(parts){
-  if(!("speechSynthesis" in window)||!parts||!parts.length) return;
-  const my=++sqToken; speechSynthesis.cancel();
+  if(!TTS.ok||!parts||!parts.length) return;
+  const my=++sqToken;
+  try{speechSynthesis.cancel()}catch(e){}
   const talk=on=>document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));
   const clean=t=>String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").trim();
-  const list=parts.map(p=>({t:clean(p.t),lang:p.lang,slow:p.slow})).filter(p=>p.t);
-  let i=0;
-  const next=()=>{
+  const list=[]; parts.forEach(p=>TTS.chunks(clean(p.t)).forEach(t=>list.push({t,lang:p.lang,slow:p.slow})));
+  if(!list.length) return;
+  let i=0, startedAny=false;
+  const next=(retry)=>{
     if(my!==sqToken) return;
     if(i>=list.length){talk(false);return}
-    const p=list[i++], u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]; u.rate=p.slow?.8:.95;
-    const vs=speechSynthesis.getVoices(), want=(SPEECH[p.lang]||p.lang).toLowerCase();
-    const v=vs.find(v=>v.lang&&v.lang.toLowerCase().replace("_","-")===want)||vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith(p.lang)); if(v)u.voice=v;
-    let done=false; const go=()=>{if(done)return;done=true;setTimeout(next,250)};
-    u.onend=go; u.onerror=go; u.onstart=()=>talk(true);
+    const p=retry||list[i++], u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]||p.lang; u.rate=p.slow?.8:.95; u.volume=1;
+    const v=TTS.voiceFor(p.lang); if(v) u.voice=v;
+    TTS.keep(u);
+    let done=false, started=false, startT=null, endT=null;
+    const go=()=>{if(done)return;done=true;clearTimeout(startT);clearTimeout(endT);setTimeout(()=>next(),200)};
+    u.onstart=()=>{started=startedAny=true;talk(true);clearTimeout(startT);
+      // Sicherheitsnetz: falls das iPhone das Ende nie meldet, trotzdem weitermachen
+      endT=setTimeout(()=>{if(my===sqToken&&!done){try{speechSynthesis.cancel()}catch(e){};go()}},4000+p.t.length*(p.slow?140:110))};
+    u.onend=go;
+    u.onerror=e=>{if(e&&(e.error==="interrupted"||e.error==="canceled")&&my!==sqToken)return;go()};
+    // Hängt die Stimme (startet nicht), einmal neu anstoßen, sonst Hinweis zeigen
+    startT=setTimeout(()=>{if(started||done||my!==sqToken)return;
+      try{speechSynthesis.cancel()}catch(e){}
+      if(!retry){done=true;setTimeout(()=>next(p),250)} else {if(!startedAny)TTS.hint();done=true;setTimeout(()=>next(),100)}},3000);
+    try{if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}
     speechSynthesis.speak(u);
   };
-  setTimeout(next,120);
+  // Kurz warten (nach "cancel" und nach dem Mikrofon, das iPhone schaltet den Ton sonst zu spät zurück)
+  setTimeout(()=>next(),150+TTS.micWait());
 }
 function goView(v){
   const b=document.querySelector(`.tabbar button[data-view="${v}"]`);
@@ -900,12 +955,12 @@ function setupMic(){
   let rec=null, chunks=[], stream=null;
 
   async function startRecording(){
-    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    TTS.micStart(); stream=await navigator.mediaDevices.getUserMedia({audio:true});
     const type=["audio/mp4","audio/webm"].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||"";
     rec=new MediaRecorder(stream,type?{mimeType:type}:undefined); chunks=[];
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
     rec.onstop=async()=>{
-      stream.getTracks().forEach(t=>t.stop()); setLive(false);
+      stream.getTracks().forEach(t=>t.stop()); setLive(false); TTS.micDone();
       const blob=new Blob(chunks,{type:rec.mimeType||"audio/mp4"}); rec=null;
       if(blob.size<1500){note("Nichts gehört. Bitte den Knopf antippen, sprechen und dann noch einmal tippen.");return}
       const o=$("out"); o.className="out"; o.innerHTML=DOTS; note("");
@@ -958,6 +1013,14 @@ $("search").addEventListener("input",renderPhrases);
 $("open-settings").onclick=()=>{$("code").value=appCode;$("settings").hidden=false};
 $("settings-close").onclick=()=>{$("settings").hidden=true};
 $("autospeak").checked=store.get("tien.autospeak",true);
+// Stimmen testen: liest je einen Satz auf Vietnamesisch, Deutsch und Englisch und zeigt, welche Stimmen das Handy hat
+$("tts-test").onclick=()=>{
+  const info=$("tts-info"); info.hidden=false;
+  if(!TTS.ok){info.textContent="Dieses Gerät kann nicht vorlesen.";return}
+  const row=l=>{const v=TTS.voiceFor(l);return ({vi:"🇻🇳",de:"🇩🇪",en:"🇬🇧"})[l]+" "+(v?v.name:"⚠ keine Stimme · không có giọng")};
+  info.textContent=["vi","de","en"].map(row).join("   ")+"  ·  Không nghe gì? Bấm nút tăng âm lượng, tắt chế độ im lặng. · Nichts gehört? Lauter stellen, Stumm-Modus aus.";
+  speakQueue([{t:"Xin chào em yêu.",lang:"vi"},{t:"Hallo, mein Schatz.",lang:"de"},{t:"Hello, my love.",lang:"en"}]);
+};
 $("autospeak").onchange=e=>store.set("tien.autospeak",e.target.checked);
 $("settings-save").onclick=()=>{appCode=$("code").value.trim();store.set("tien.code",appCode);$("settings").hidden=true;setStatus()};
 if(window.navigator.standalone||matchMedia("(display-mode: standalone)").matches) $("install-hint").hidden=true;
@@ -1478,7 +1541,15 @@ if(!appCode) $("settings").hidden=false;
 // Updates automatisch holen: beim Öffnen und bei jeder Rückkehr in die App nach neuer Version schauen, dann einmal neu laden.
 if("serviceWorker" in navigator){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
-  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!hadCtrl||reloaded)return;reloaded=true;location.reload()});
+  // Neue Version nicht mitten im Lernen laden (das brach Sprechen/Lektionen ab): erst neu laden, wenn die App im Hintergrund ist
+  // oder 3 Minuten lang nichts passiert (keine Eingabe, kein Vorlesen, kein Mikrofon).
+  let pend=false, lastAct=Date.now();
+  ["pointerdown","keydown"].forEach(t=>document.addEventListener(t,()=>{lastAct=Date.now()},{capture:true,passive:true}));
+  const busy=()=>(typeof lis!=="undefined"&&lis)||(window.speechSynthesis&&speechSynthesis.speaking)||Date.now()-lastAct<180000;
+  const doReload=()=>{if(reloaded)return;reloaded=true;location.reload()};
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!hadCtrl||reloaded)return;pend=true;if(document.visibilityState==="hidden"||!busy())doReload()});
+  document.addEventListener("visibilitychange",()=>{if(pend&&document.visibilityState==="hidden")doReload()});
+  setInterval(()=>{if(pend&&!busy())doReload()},15000);
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{
     const check=()=>reg.update().catch(()=>{});
     document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check()});

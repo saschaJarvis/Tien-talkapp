@@ -442,6 +442,16 @@ function mouthTarget(now) {
 }
 
 const VOICE_LANG = { vi: "vi-VN", de: "de-DE", en: "en-US" };
+// iPhone: Sprache bleibt stumm, bis sie einmal direkt bei einem Tippen gestartet wurde. Darum beim ersten Tippen still aufwecken.
+let ttsUnlocked = false; const ttsKeep = [];
+const audioSess = (t) => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) {} };
+audioSess("playback");
+["pointerdown", "touchend", "click", "keydown"].forEach((t) => document.addEventListener(t, (e) => {
+  if (!e.isTrusted || !("speechSynthesis" in window)) return;
+  try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch (er) {}
+  if (ttsUnlocked) return;
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.rate = 2; ttsKeep.push(u); speechSynthesis.speak(u); ttsUnlocked = true; } catch (er) {}
+}, { capture: true, passive: true }));
 const sayEl = document.getElementById("say");
 function say(text, lang) {
   sayEl.textContent = text;
@@ -452,8 +462,10 @@ function say(text, lang) {
   speechSynthesis.resume();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = VOICE_LANG[lang]; u.rate = 0.95; u.volume = 1;
-  const v = speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith(lang));
+  const vs = speechSynthesis.getVoices(), want = (VOICE_LANG[lang] || lang).toLowerCase(), nl = (v) => (v.lang || "").toLowerCase().replace("_", "-");
+  const v = vs.find((v) => nl(v) === want) || vs.find((v) => nl(v).startsWith(lang));
   if (v) u.voice = v;
+  ttsKeep.push(u); if (ttsKeep.length > 20) ttsKeep.splice(0, ttsKeep.length - 20);
   let started = false;
   u.onstart = () => { started = true; begin(); };
   u.onboundary = (e) => { if (speech && e.name === "word") { speech.idx = e.charIndex; speech.t0 = performance.now(); } };
@@ -624,11 +636,13 @@ micB.onclick = () => {
   err.textContent = ""; heardEl.textContent = "🎙 …";
   if (!SR) { err.textContent = "Spracherkennung geht hier nicht. Bitte ins Textfeld tippen und dort das Mikrofon der Tastatur nutzen · Hãy dùng micro trên bàn phím."; tin.focus(); return; }
   if ("speechSynthesis" in window) speechSynthesis.cancel();
+  audioSess("auto");
   let want = true, txt = "", base = "", timer = 0, fails = 0, lastErr = "";
   const fin = () => { want = false; clearTimeout(timer); try { rec && rec.stop(); } catch (e) {} };
   recStop = fin;
   const done = () => {
     recStop = null; rec = null; micB.classList.remove("live"); clearTimeout(timer);
+    setTimeout(() => audioSess("playback"), 300);
     const v = txt.trim();
     if (v) { tin.value = ""; talk(v); return; }
     if (lastErr === "not-allowed" || lastErr === "audio-capture") err.textContent = "Bitte Mikrofon erlauben: Einstellungen → Safari → Mikrofon · Hãy cho phép micro.";
