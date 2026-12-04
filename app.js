@@ -418,20 +418,53 @@ const TTS=(()=>{
     micStart:()=>session("auto"), micDone:()=>{micEnd=Date.now();setTimeout(()=>session("playback"),300)}, micWait:()=>Math.max(0,650-(Date.now()-micEnd)),
     isUnlocked:()=>unlocked};
 })();
+// Saschas eigene Stimme (Stimm-KI auf seinem Laptop, über /api/voice). Ist sie nicht da (Laptop aus), spricht die iPhone-Stimme.
+const SV={off:0,cache:new Map(),el:null,SILENT:"data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"};
+function svOn(){return store.get("tien.svoice",true)&&!!appCode&&navigator.onLine!==false&&Date.now()>SV.off}
+function svEl(){if(!SV.el){SV.el=new Audio();SV.el.preload="auto"}return SV.el}
+// iPhone spielt Ton erst nach einem Tippen: beim ersten Tippen das Audio-Element einmal stumm starten
+document.addEventListener("pointerdown",function un(e){if(e&&e.isTrusted===false)return;const a=svEl();if(!a.src){a.src=SV.SILENT;a.play().catch(()=>{})}document.removeEventListener("pointerdown",un,true)},true);
+function svFetch(t,lang){
+  const k=lang+"|"+t; if(SV.cache.has(k)) return SV.cache.get(k);
+  const p=fetch("/api/voice",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text:t,lang})})
+    .then(r=>{if(r.status===503||r.status===501||r.status===401){SV.off=Date.now()+60000;return null}return r.ok?r.json():null})
+    .then(j=>j&&j.audio?"data:audio/mpeg;base64,"+j.audio:null).catch(()=>null);
+  SV.cache.set(k,p); p.then(u=>{if(!u)SV.cache.delete(k)}); return p;
+}
 let sqToken=0;
 function speakQueue(parts){
-  if(!TTS.ok||!parts||!parts.length) return;
+  const useSV=svOn();
+  if((!TTS.ok&&!useSV)||!parts||!parts.length) return;
   const my=++sqToken;
   try{speechSynthesis.cancel()}catch(e){}
+  try{svEl().pause()}catch(e){}
   const talk=on=>document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));
   const clean=t=>String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").trim();
   const list=[]; parts.forEach(p=>TTS.chunks(clean(p.t)).forEach(t=>list.push({t,lang:p.lang,slow:p.slow})));
   if(!list.length) return;
+  if(useSV) list.forEach(p=>svFetch(p.t,p.lang)); // alle Teile gleich anfragen, dann laufen sie ohne Pause nacheinander
   let i=0, startedAny=false;
   const next=(retry)=>{
     if(my!==sqToken) return;
     if(i>=list.length){talk(false);return}
-    const p=retry||list[i++], u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]||p.lang; u.rate=p.slow?.8:.95; u.volume=1;
+    const p=retry||list[i++];
+    if(useSV&&!retry&&!p.web){
+      svFetch(p.t,p.lang).then(url=>{
+        if(my!==sqToken) return;
+        const fb=()=>{if(p.web)return;p.web=true;web(p)};
+        if(!url) return fb();
+        const a=svEl(); let fin=false; const end=()=>{if(fin)return;fin=true;setTimeout(()=>next(),200)};
+        a.onended=end; a.onerror=fb; a.onplaying=()=>{startedAny=true;talk(true)};
+        a.src=url; a.playbackRate=p.slow?.8:1; try{a.preservesPitch=true}catch(e){}
+        a.play().catch(fb);
+      });
+      return;
+    }
+    web(p,retry);
+  };
+  const web=(p,retry)=>{
+    if(!TTS.ok) return setTimeout(()=>next(),50);
+    const u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]||p.lang; u.rate=p.slow?.8:.95; u.volume=1;
     const v=TTS.voiceFor(p.lang); if(v) u.voice=v;
     TTS.keep(u);
     let done=false, started=false, startT=null, endT=null;
@@ -1013,6 +1046,7 @@ $("search").addEventListener("input",renderPhrases);
 $("open-settings").onclick=()=>{$("code").value=appCode;$("settings").hidden=false};
 $("settings-close").onclick=()=>{$("settings").hidden=true};
 $("autospeak").checked=store.get("tien.autospeak",true);
+$("svoice").checked=store.get("tien.svoice",true);$("svoice").onchange=e=>{store.set("tien.svoice",e.target.checked);SV.off=0};
 // Stimmen testen: liest je einen Satz auf Vietnamesisch, Deutsch und Englisch und zeigt, welche Stimmen das Handy hat
 $("tts-test").onclick=()=>{
   const info=$("tts-info"); info.hidden=false;
