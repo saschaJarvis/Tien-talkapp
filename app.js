@@ -376,6 +376,33 @@ if(!store.get("tien.welcomed",false)) setTimeout(()=>{const sp=document.getEleme
 // Das iPhone spielt Sprache erst ab, wenn sie einmal direkt bei einem Tippen gestartet wurde. Vorher bleibt alles stumm
 // (z. B. die Lehrer-Antwort, die nach dem Laden kommt). Darum wird die Stimme beim ersten Tippen irgendwo still "aufgeweckt".
 // Außerdem: Stimmen laden spät, das iPhone bleibt manchmal hängen (spricht nie zu Ende) und vergisst Sätze, die zu früh weggeworfen werden.
+// ---------- 3D-Sascha als Hauptfigur auf der Startseite ----------
+// Lädt die 3D-Figur (avatar.html?hero=1) in den großen Kreis. Bis sie fertig ist, und immer wenn 3D auf dem Gerät nicht geht,
+// bleibt das Comic-Foto. Der Mund bewegt sich, wenn die App spricht. Ist die Startseite nicht sichtbar, pausiert die 3D-Grafik.
+const Hero=(()=>{
+  let fr=null, ready=false, failed=false, tmr=null;
+  const box=()=>document.getElementById("h-hero");
+  const can3d=()=>{try{const c=document.createElement("canvas");return !!(window.WebGLRenderingContext&&(c.getContext("webgl2")||c.getContext("webgl")))}catch(e){return false}};
+  const send=m=>{try{fr&&fr.contentWindow&&fr.contentWindow.postMessage(m,location.origin)}catch(e){}};
+  function fail(why){if(failed)return;failed=true;ready=false;window.diag&&window.diag("hero-fail",why);const b=box();if(b)b.classList.remove("on3d");if(fr){fr.remove();fr=null}clearTimeout(tmr)}
+  function load(){
+    const b=box(); if(!b||fr||failed) return;
+    if(store.get("tien.hero3d",true)===false){return}
+    if(!can3d()){fail("no-webgl");return}
+    fr=document.createElement("iframe"); fr.className="hero-fr"; fr.title="Sascha 3D"; fr.setAttribute("aria-hidden","true"); fr.tabIndex=-1;
+    fr.src="avatar.html?hero=1"; b.append(fr);
+    tmr=setTimeout(()=>{if(!ready)fail("timeout")},25000);
+  }
+  addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||!fr||e.source!==fr.contentWindow)return;
+    if(e.data.type==="avatar-ready"){ready=true;clearTimeout(tmr);const b=box();if(b)b.classList.add("on3d");vis()}
+    if(e.data.type==="avatar-fail")fail("inner")});
+  function vis(){const v=document.getElementById("view-home");send({type:"avatar-pause",on:!(v&&!v.hidden&&document.visibilityState==="visible")})}
+  document.addEventListener("visibilitychange",vis);
+  // Startseite sichtbar? Dann laden (erst nach dem Start, damit die App schnell bleibt) bzw. weiterlaufen lassen
+  const watch=()=>{const v=document.getElementById("view-home");if(!v)return;new MutationObserver(()=>{if(!v.hidden)setTimeout(load,300);vis()}).observe(v,{attributes:true,attributeFilter:["hidden"]});if(!v.hidden)setTimeout(load,1200)};
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",watch);else setTimeout(watch,0);
+  return {talk:(on,t)=>{if(ready)send({type:"avatar-talk",on,text:String(t||"")})},reload:()=>{failed=false;ready=false;const b=box();if(b)b.classList.remove("on3d");if(fr){fr.remove();fr=null}load()}};
+})();
 const TTS=(()=>{
   const ok="speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;
   let voices=[], unlocked=false, keep=[], micEnd=0, warned=false;
@@ -442,7 +469,7 @@ function speakQueue(parts){
   const my=++sqToken;
   try{speechSynthesis.cancel()}catch(e){}
   try{svEl().pause()}catch(e){}
-  const talk=on=>document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));
+  const talk=(on,t)=>{document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));Hero.talk(on,t)};
   const clean=t=>String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").trim();
   const list=[]; parts.forEach(p=>TTS.chunks(clean(p.t)).forEach(t=>list.push({t,lang:p.lang,slow:p.slow})));
   if(!list.length) return;
@@ -463,7 +490,7 @@ function speakQueue(parts){
         const bad=()=>{if(fin)return;fin=true;qBad=true;window.diag&&window.diag("sv-play-fail",p.lang+" unlocked="+SV.unlocked);clr();try{a.pause()}catch(e){}if(my===sqToken)fb()};
         a.onended=end; a.onerror=bad;
         // Wächter: startet der Ton nicht oder meldet nie sein Ende, geht es trotzdem weiter
-        a.onplaying=()=>{if(!SV.okLog){SV.okLog=1;window.diag&&window.diag("sv-ok",p.lang)}startedAny=true;talk(true);clearTimeout(stT);
+        a.onplaying=()=>{if(!SV.okLog){SV.okLog=1;window.diag&&window.diag("sv-ok",p.lang)}startedAny=true;talk(true,p.t);clearTimeout(stT);
           const d=isFinite(a.duration)&&a.duration>0?a.duration/(p.slow?.8:1):p.t.length*.12;
           enT=setTimeout(()=>{if(my===sqToken&&!fin){try{a.pause()}catch(e){}end()}},d*1000+2500)};
         stT=setTimeout(bad,4000);
@@ -481,7 +508,7 @@ function speakQueue(parts){
     TTS.keep(u);
     let done=false, started=false, startT=null, endT=null;
     const go=()=>{if(done)return;done=true;clearTimeout(startT);clearTimeout(endT);setTimeout(()=>next(),200)};
-    u.onstart=()=>{if(!window.__ttsOk){window.__ttsOk=1;window.diag&&window.diag("tts-ok",p.lang+" "+(u.voice?u.voice.name:"default"))}started=startedAny=true;talk(true);clearTimeout(startT);
+    u.onstart=()=>{if(!window.__ttsOk){window.__ttsOk=1;window.diag&&window.diag("tts-ok",p.lang+" "+(u.voice?u.voice.name:"default"))}started=startedAny=true;talk(true,p.t);clearTimeout(startT);
       // Sicherheitsnetz: falls das iPhone das Ende nie meldet, trotzdem weitermachen
       endT=setTimeout(()=>{if(my===sqToken&&!done){try{speechSynthesis.cancel()}catch(e){};go()}},4000+p.t.length*(p.slow?140:110))};
     u.onend=go;
@@ -1058,6 +1085,7 @@ $("search").addEventListener("input",renderPhrases);
 $("open-settings").onclick=()=>{$("code").value=appCode;$("settings").hidden=false};
 $("settings-close").onclick=()=>{$("settings").hidden=true};
 $("autospeak").checked=store.get("tien.autospeak",true);
+$("hero3d").checked=store.get("tien.hero3d",true);$("hero3d").onchange=e=>{store.set("tien.hero3d",e.target.checked);Hero.reload()};
 $("svoice").checked=store.get("tien.svoice",true);$("svoice").onchange=e=>{store.set("tien.svoice",e.target.checked);SV.off=0};
 // Stimmen testen: liest je einen Satz auf Vietnamesisch, Deutsch und Englisch und zeigt, welche Stimmen das Handy hat
 $("tts-test").onclick=()=>{

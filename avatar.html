@@ -20,6 +20,8 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
+:root{color-scheme:dark}
+html:has(body.headonly){background:transparent}
 body{background:var(--lacquer);color:var(--egg);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;
   display:flex;flex-direction:column;min-height:100dvh;overflow-x:hidden}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 16px 8px}
@@ -111,6 +113,9 @@ textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);bor
 // Bedienung der 3D-Seite (Reden, Mikrofon, Probesätze, Übersetzen). Läuft unabhängig von der 3D-Grafik:
 // Lädt die Grafik auf dem iPhone nicht oder langsam, funktionieren alle Knöpfe trotzdem.
 window.AVS = window.AVS || { speech: null };
+// Eingebettet auf der Startseite: der App Bescheid geben (fertig / geht nicht) und auf Pause hören
+window.AVS.tell = (type) => { try { if (parent !== window) parent.postMessage({ type }, location.origin); } catch (e) {} };
+addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "avatar-pause") window.AVS.paused = !!e.data.on; });
 (function () {
 const CHAR_SEC = 1 / 13;
 const VOICE_LANG = { vi: "vi-VN", de: "de-DE", en: "en-US" };
@@ -304,6 +309,7 @@ tin.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("talk-go
 setTimeout(() => {
   if (window.AVS.ready3d) return;
   window.diag && window.diag("3d-not-ready", "nach 12 s");
+  window.AVS.tell("avatar-fail");
   const st = document.getElementById("stage");
   if (st && !st.querySelector("canvas") && !st.querySelector(".fallback")) {
     const im = document.createElement("img"); im.className = "fallback"; im.src = "icons/sascha.jpg"; im.alt = "Sascha";
@@ -564,8 +570,11 @@ async function loadMeshy() {
     const k = 1.82 / 1.903; o.scale.setScalar(k); o.position.y = 0.951 * k; // Füße auf den Boden
     o.userData.outfit = want; o.visible = outfit === want;
     meshyG.add(o); outfitCache[want] = o; sayEl.textContent = "";
+    AVS.tell("avatar-ready");
   } catch (e) {
     delete outfitCache[want]; sayEl.textContent = "";
+    window.diag && window.diag("glb-fail", def.file + " " + String(e && e.message).slice(0, 120));
+    if (headOnly) AVS.tell("avatar-fail");
     if (!Object.keys(outfitCache).length) { figure = "simple"; applyFigure(); document.getElementById("say").textContent = "3D-Figur konnte nicht geladen werden."; }
   }
 }
@@ -584,15 +593,16 @@ function applyFigure() {
   document.querySelectorAll(".wardrobe, #wardrobe-label").forEach((el) => (el.hidden = m));
   document.getElementById("meshy-wardrobe").hidden = !m;
   try { localStorage.setItem("tien.avatarFigure", figure); } catch (e) {}
-  if (m) loadMeshy();
+  if (m) loadMeshy(); else AVS.tell("avatar-ready");
 }
 document.getElementById("scanbtn").onclick = () => { figure = figure === "meshy" ? "simple" : "meshy"; applyFigure(); };
 
 /* ---------- Kamera: nah oder ganze Figur ---------- */
 const VIEWS = { near: { pos: [0, 1.64, 1.3], look: [0, 1.58, 0] }, full: { pos: [0, 1.15, 4.1], look: [0, 0.95, 0] } };
 // Nur-Kopf-Modus für den Kreis in der Begrüßung: avatar.html?kopf=1
-const headOnly = new URLSearchParams(location.search).has("kopf");
-if (headOnly) { document.body.classList.add("headonly"); VIEWS.near = { pos: [0, 1.68, 0.8], look: [0, 1.64, 0] }; floor.visible = ring.visible = false; }
+const QS = new URLSearchParams(location.search), hero = QS.has("hero");
+const headOnly = QS.has("kopf") || hero;
+if (headOnly) { document.body.classList.add("headonly"); VIEWS.near = hero ? { pos: [0, 1.56, 1.45], look: [0, 1.5, 0] } : { pos: [0, 1.68, 0.8], look: [0, 1.64, 0] }; floor.visible = ring.visible = false; }
 let view = "near";
 const camPos = new THREE.Vector3(...VIEWS.near.pos), camLook = new THREE.Vector3(...VIEWS.near.look);
 const curLook = camLook.clone();
@@ -718,7 +728,7 @@ function frame() {
     a.elbow.rotation.x += ((-0.15 - g * 0.9 * (a.s > 0 ? 1 : 0.4)) - a.elbow.rotation.x) * Math.min(1, dt * 3);
   }
 
-  renderer.render(scene, camera);
+  if (!AVS.paused) renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 AVS.ready3d = true;

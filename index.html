@@ -603,6 +603,12 @@ header{position:relative;z-index:1}
 .xsub b{font-size:1.25rem;line-height:1.3;color:var(--egg)}
 .xsub small{color:var(--muted);font-size:.82rem}
 .xsub.me{border-color:rgba(194,57,45,.5)}
+.hero{position:relative;display:grid;place-items:center;width:min(100%,340px);height:280px;margin:0 auto;text-decoration:none;border-radius:28px;overflow:hidden}
+.hero .ava-ring{transition:opacity .6s}
+.hero .hero-fr{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;pointer-events:none;opacity:0;transition:opacity .8s}
+.hero.on3d .hero-fr{opacity:1}.hero.on3d .ava-ring{opacity:0}
+.hero.on3d{background:radial-gradient(circle at 50% 45%,rgba(217,166,70,.18),transparent 65%)}
+.hero .b3d{right:14px;bottom:14px}
 </style>
 
 <style>
@@ -671,15 +677,17 @@ header{position:relative;z-index:1}
   <section id="view-home" class="view" hidden>
     <div class="home">
       <button class="dch tprog" id="h-tien" hidden aria-label="Tiens Lernen"></button>
-      <button class="dch" id="h-chal" aria-label="Challenges"></button>
-      <div class="hchips"><button class="streak cefr" id="h-cefr" aria-label="Lernstufen"></button>
-      <span class="streak" id="streak" role="button" tabindex="0">🔥 0 ngày học</span></div>
-      <button class="level" id="h-level" aria-label="Belohnungen"></button>
-      <a href="avatar.html" class="ava-ring" title="Sascha in 3D"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span><span class="b3d">3D</span></a>
+      <a href="avatar.html" class="hero" id="h-hero" title="Sascha in 3D"><span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><span class="b3d">3D</span></a>
       <div class="say-bubble" role="button" title="Antippen zum Vorlesen"><div class="vi" id="h-say">Chào em! Hôm nay em muốn làm gì?</div><div class="sub" id="h-sub">Hallo! Was möchtest du heute machen?</div></div>
       <div class="you-said" id="h-heard"></div>
       <button class="micdot" id="h-mic" aria-label="Mit Sascha sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <div class="hint2">Nhấn và nói với anh · Antippen und mit mir sprechen</div>
+      <div class="home-type"><input class="field" id="h-in" placeholder="Hoặc viết ở đây… · Oder schreiben…" autocomplete="off"><button class="cta" id="h-send" style="padding:10px 16px">➤</button></div>
+      <button class="dch" id="h-chal" aria-label="Challenges"></button>
+      <div class="hchips"><button class="streak cefr" id="h-cefr" aria-label="Lernstufen"></button>
+      <span class="streak" id="streak" role="button" tabindex="0">🔥 0 ngày học</span></div>
+      <button class="level" id="h-level" aria-label="Belohnungen"></button>
+      
       <div class="quick">
         <button data-go="learn-de"><span class="em">👨‍🏫🇩🇪</span>Học tiếng Đức<small>Deutsch lernen</small></button>
         <button data-go="learn-en"><span class="em">👨‍🏫🇬🇧</span>Học tiếng Anh<small>Englisch lernen</small></button>
@@ -692,7 +700,6 @@ header{position:relative;z-index:1}
         <button data-go="duel" class="wide"><span class="em">⚔️</span>Đấu với Sascha<small>Duell Tien gegen Sascha</small></button>
         <button data-go="learn-vi" class="wide"><span class="em">👩‍🏫🇻🇳</span>Học tiếng Việt<small>Vietnamesisch lernen (Sascha)</small></button>
       </div>
-      <div class="home-type"><input class="field" id="h-in" placeholder="Hoặc viết ở đây… · Oder schreiben…" autocomplete="off"><button class="cta" id="h-send" style="padding:10px 16px">➤</button></div>
     </div>
   </section>
 
@@ -973,6 +980,7 @@ header{position:relative;z-index:1}
     <div class="row"><span class="spacer"></span><button class="chip" id="settings-close">Abbrechen</button><button class="cta" id="settings-save">Speichern</button></div>
     <label class="row" style="gap:10px;align-items:center"><input type="checkbox" id="svoice" style="width:22px;height:22px"><span>🎙️ Giọng thật của Sascha · Saschas echte Stimme<br><small class="note" style="margin:0">Nur wenn Saschas Laptop läuft, sonst iPhone-Stimme</small></span></label>
     <label class="row" style="gap:10px;align-items:center"><input type="checkbox" id="autospeak" style="width:22px;height:22px"><span>🔊 Tự động đọc một lần · Jede Nachricht einmal vorlesen<br><small class="note" style="margin:0">Aus: nur anzeigen, Vorlesen per Lautsprecher-Knopf</small></span></label>
+    <label class="row" style="gap:10px;align-items:center"><input type="checkbox" id="hero3d" style="width:22px;height:22px"><span>🧑‍🎨 Sascha 3D trên trang chủ · 3D-Sascha auf der Startseite<br><small class="note" style="margin:0">Aus: Foto statt 3D (spart Akku)</small></span></label>
     <button class="chip" id="tts-test" style="align-self:flex-start">🔈 Thử giọng đọc · Stimmen testen</button>
     <small class="note" id="tts-info" style="margin:0" hidden></small>
     <button class="chip" id="song-pick" style="align-self:flex-start">🎵 Bài hát chào mừng · Begrüßungslied wählen</button>
@@ -980,7 +988,7 @@ header{position:relative;z-index:1}
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
     <button class="chip" id="tg-test" style="align-self:flex-start">📨 Telegram testen (für Sascha)</button>
     <p class="note" id="tg-msg" style="margin:0"></p>
-    <p class="note" style="margin:0">Phiên bản · Version 87 (3D-Knöpfe repariert, Fehlerschreiber)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 88 (3D-Sascha auf der Startseite)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
