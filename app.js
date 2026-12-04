@@ -427,8 +427,8 @@ function svUnlock(e){if(SV.unlocked||(e&&e.isTrusted===false))return;const a=svE
 ["touchend","click","pointerdown","keydown"].forEach(t=>document.addEventListener(t,svUnlock,{capture:true,passive:true}));
 function svFetch(t,lang){
   const k=lang+"|"+t; if(SV.cache.has(k)) return SV.cache.get(k);
-  // Zeitlimit je nach Satzlänge (der Laptop braucht etwa 2 s pro Sekunde Sprache), danach iPhone-Stimme
-  const ctl=typeof AbortController!=="undefined"?new AbortController():null, lim=Math.min(20000,5000+t.length*80);
+  // Zeitlimit je nach Satzlänge (der Laptop braucht gut 2 s pro Sekunde Sprache, kurzer Satz ca. 8-10 s), danach iPhone-Stimme
+  const ctl=typeof AbortController!=="undefined"?new AbortController():null, lim=Math.min(25000,6000+t.length*150);
   const tm=setTimeout(()=>{try{ctl&&ctl.abort()}catch(e){}},lim);
   const p=fetch("/api/voice",{method:"POST",signal:ctl?ctl.signal:undefined,headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text:t,lang})})
     .then(r=>{if(r.status===503||r.status===501||r.status===401){SV.off=Date.now()+60000;return null}
