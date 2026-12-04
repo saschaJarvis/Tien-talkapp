@@ -617,18 +617,34 @@ async function talk(text) {
     err.textContent = e === "wrong_code" ? "Der App-Code stimmt nicht." : "Anh chưa trả lời được, thử lại nhé · Gerade keine Antwort, bitte nochmal.";
   } finally { micB.disabled = false; }
 }
-let rec = null;
+// Wie das Mikrofon auf der Startseite: läuft weiter, bis 1,8 s Stille; iPhone beendet manchmal früh, dann neu starten.
+let rec = null, recStop = null;
 micB.onclick = () => {
-  if (rec) { rec.stop(); return; }
-  if (!SR) { err.textContent = "Mikrofon geht hier nicht. Bitte im Textfeld das Mikrofon der Tastatur nutzen."; tin.focus(); return; }
+  if (recStop) { recStop(); return; }
+  err.textContent = ""; heardEl.textContent = "🎙 …";
+  if (!SR) { err.textContent = "Spracherkennung geht hier nicht. Bitte ins Textfeld tippen und dort das Mikrofon der Tastatur nutzen · Hãy dùng micro trên bàn phím."; tin.focus(); return; }
   if ("speechSynthesis" in window) speechSynthesis.cancel();
-  rec = new SR(); rec.lang = "vi-VN"; rec.interimResults = true; rec.continuous = false;
-  let txt = "";
-  rec.onstart = () => { micB.classList.add("live"); heardEl.textContent = "Anh đang nghe… · Ich höre zu…"; };
-  rec.onresult = (e) => { txt = Array.from(e.results).map((x) => x[0].transcript).join(""); heardEl.textContent = txt; };
-  rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") err.textContent = "Bitte Mikrofon erlauben: Einstellungen → Safari → Mikrofon."; };
-  rec.onend = () => { micB.classList.remove("live"); rec = null; if (txt.trim()) talk(txt); else if (!err.textContent) heardEl.textContent = "Anh chưa nghe thấy gì · Nichts gehört, nochmal antippen."; };
-  try { rec.start(); } catch (e) { rec = null; micB.classList.remove("live"); }
+  let want = true, txt = "", base = "", timer = 0, fails = 0, lastErr = "";
+  const fin = () => { want = false; clearTimeout(timer); try { rec && rec.stop(); } catch (e) {} };
+  recStop = fin;
+  const done = () => {
+    recStop = null; rec = null; micB.classList.remove("live"); clearTimeout(timer);
+    const v = txt.trim();
+    if (v) { tin.value = ""; talk(v); return; }
+    if (lastErr === "not-allowed" || lastErr === "audio-capture") err.textContent = "Bitte Mikrofon erlauben: Einstellungen → Safari → Mikrofon · Hãy cho phép micro.";
+    else if (lastErr === "service-not-allowed") err.textContent = "Spracherkennung ist hier gesperrt. Bitte ins Textfeld tippen und das Tastatur-Mikrofon nutzen.";
+    else heardEl.textContent = "Anh chưa nghe thấy gì · Nichts gehört, bitte nochmal antippen.";
+  };
+  const run = () => {
+    rec = new SR(); rec.lang = "vi-VN"; rec.interimResults = true; rec.continuous = true;
+    rec.onstart = () => { micB.classList.add("live"); if (!txt) heardEl.textContent = "Anh đang nghe… · Ich höre zu…"; };
+    rec.onresult = (e) => { let t = ""; for (const x of e.results) t += x[0].transcript; txt = (base ? base + " " : "") + t; heardEl.textContent = txt; tin.value = txt; clearTimeout(timer); timer = setTimeout(fin, 1800); };
+    rec.onerror = (e) => { lastErr = e.error || ""; fails++; if (["not-allowed", "service-not-allowed", "audio-capture"].includes(lastErr) || fails > 3) want = false; };
+    rec.onend = () => { base = txt; if (txt.trim()) want = false; if (want) { try { run(); return; } catch (e) {} } done(); };
+    rec.start();
+  };
+  try { run(); } catch (e) { recStop = null; micB.classList.remove("live"); err.textContent = "Mikrofon konnte nicht starten. Bitte ins Textfeld tippen."; return; }
+  timer = setTimeout(fin, 10000);
 };
 document.getElementById("talk-go").onclick = () => { const v = tin.value; tin.value = ""; talk(v); };
 tin.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("talk-go").click(); };
