@@ -419,16 +419,23 @@ const TTS=(()=>{
     isUnlocked:()=>unlocked};
 })();
 // Saschas eigene Stimme (Stimm-KI auf seinem Laptop, über /api/voice). Ist sie nicht da (Laptop aus), spricht die iPhone-Stimme.
-const SV={off:0,cache:new Map(),el:null,SILENT:"data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"};
+const SV={off:0,slow:0,unlocked:false,cache:new Map(),el:null,SILENT:"data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"};
 function svOn(){return store.get("tien.svoice",true)&&!!appCode&&navigator.onLine!==false&&Date.now()>SV.off}
 function svEl(){if(!SV.el){SV.el=new Audio();SV.el.preload="auto"}return SV.el}
 // iPhone spielt Ton erst nach einem Tippen: beim ersten Tippen das Audio-Element einmal stumm starten
-document.addEventListener("pointerdown",function un(e){if(e&&e.isTrusted===false)return;const a=svEl();if(!a.src){a.src=SV.SILENT;a.play().catch(()=>{})}document.removeEventListener("pointerdown",un,true)},true);
+function svUnlock(e){if(SV.unlocked||(e&&e.isTrusted===false))return;const a=svEl();try{a.src=SV.SILENT;const pr=a.play();if(pr&&pr.then)pr.then(()=>{SV.unlocked=true;try{a.pause()}catch(x){}}).catch(()=>{});else SV.unlocked=true}catch(x){}}
+["touchend","click","pointerdown","keydown"].forEach(t=>document.addEventListener(t,svUnlock,{capture:true,passive:true}));
 function svFetch(t,lang){
   const k=lang+"|"+t; if(SV.cache.has(k)) return SV.cache.get(k);
-  const p=fetch("/api/voice",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text:t,lang})})
-    .then(r=>{if(r.status===503||r.status===501||r.status===401){SV.off=Date.now()+60000;return null}return r.ok?r.json():null})
-    .then(j=>j&&j.audio?"data:audio/mpeg;base64,"+j.audio:null).catch(()=>null);
+  // Zeitlimit je nach Satzlänge (der Laptop braucht etwa 2 s pro Sekunde Sprache), danach iPhone-Stimme
+  const ctl=typeof AbortController!=="undefined"?new AbortController():null, lim=Math.min(20000,5000+t.length*80);
+  const tm=setTimeout(()=>{try{ctl&&ctl.abort()}catch(e){}},lim);
+  const p=fetch("/api/voice",{method:"POST",signal:ctl?ctl.signal:undefined,headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text:t,lang})})
+    .then(r=>{if(r.status===503||r.status===501||r.status===401){SV.off=Date.now()+60000;return null}
+      if(!r.ok){if(r.status>=500)SV.off=Date.now()+120000;return null}return r.json()})
+    .then(j=>{if(j&&j.audio){SV.slow=0;return "data:audio/mpeg;base64,"+j.audio}return null})
+    .catch(()=>{if(++SV.slow>=2){SV.off=Date.now()+120000;SV.slow=0}return null})
+    .finally(()=>clearTimeout(tm));
   SV.cache.set(k,p); p.then(u=>{if(!u)SV.cache.delete(k)}); return p;
 }
 let sqToken=0;
@@ -453,10 +460,18 @@ function speakQueue(parts){
         if(my!==sqToken) return;
         const fb=()=>{if(p.web)return;p.web=true;web(p)};
         if(!url) return fb();
-        const a=svEl(); let fin=false; const end=()=>{if(fin)return;fin=true;setTimeout(()=>next(),200)};
-        a.onended=end; a.onerror=fb; a.onplaying=()=>{startedAny=true;talk(true)};
+        const a=svEl(); let fin=false, stT=null, enT=null;
+        const clr=()=>{clearTimeout(stT);clearTimeout(enT);a.onended=a.onerror=a.onplaying=null};
+        const end=()=>{if(fin)return;fin=true;clr();setTimeout(()=>next(),200)};
+        const bad=()=>{if(fin)return;fin=true;clr();try{a.pause()}catch(e){}if(my===sqToken)fb()};
+        a.onended=end; a.onerror=bad;
+        // Wächter: startet der Ton nicht oder meldet nie sein Ende, geht es trotzdem weiter
+        a.onplaying=()=>{startedAny=true;talk(true);clearTimeout(stT);
+          const d=isFinite(a.duration)&&a.duration>0?a.duration/(p.slow?.8:1):p.t.length*.12;
+          enT=setTimeout(()=>{if(my===sqToken&&!fin){try{a.pause()}catch(e){}end()}},d*1000+2500)};
+        stT=setTimeout(bad,4000);
         a.src=url; a.playbackRate=p.slow?.8:1; try{a.preservesPitch=true}catch(e){}
-        a.play().catch(fb);
+        try{const pr=a.play();if(pr&&pr.catch)pr.catch(bad)}catch(e){bad()}
       });
       return;
     }
