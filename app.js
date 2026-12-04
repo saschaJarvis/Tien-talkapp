@@ -418,20 +418,68 @@ const TTS=(()=>{
     micStart:()=>session("auto"), micDone:()=>{micEnd=Date.now();setTimeout(()=>session("playback"),300)}, micWait:()=>Math.max(0,650-(Date.now()-micEnd)),
     isUnlocked:()=>unlocked};
 })();
+// Saschas eigene Stimme (Stimm-KI auf seinem Laptop, über /api/voice). Ist sie nicht da (Laptop aus), spricht die iPhone-Stimme.
+const SV={off:0,slow:0,unlocked:false,cache:new Map(),el:null,SILENT:"data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"};
+function svOn(){return store.get("tien.svoice",true)&&!!appCode&&navigator.onLine!==false&&Date.now()>SV.off}
+function svEl(){if(!SV.el){SV.el=new Audio();SV.el.preload="auto"}return SV.el}
+// iPhone spielt Ton erst nach einem Tippen: beim ersten Tippen das Audio-Element einmal stumm starten
+function svUnlock(e){if(SV.unlocked||(e&&e.isTrusted===false))return;const a=svEl();try{a.src=SV.SILENT;const pr=a.play();if(pr&&pr.then)pr.then(()=>{SV.unlocked=true;try{a.pause()}catch(x){}}).catch(()=>{});else SV.unlocked=true}catch(x){}}
+["touchend","click","pointerdown","keydown"].forEach(t=>document.addEventListener(t,svUnlock,{capture:true,passive:true}));
+function svFetch(t,lang){
+  const k=lang+"|"+t; if(SV.cache.has(k)) return SV.cache.get(k);
+  // Zeitlimit je nach Satzlänge (der Laptop braucht gut 2 s pro Sekunde Sprache, kurzer Satz ca. 8-10 s), danach iPhone-Stimme
+  const ctl=typeof AbortController!=="undefined"?new AbortController():null, lim=Math.min(25000,6000+t.length*150);
+  const tm=setTimeout(()=>{try{ctl&&ctl.abort()}catch(e){}},lim);
+  const p=fetch("/api/voice",{method:"POST",signal:ctl?ctl.signal:undefined,headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text:t,lang})})
+    .then(r=>{if(r.status===503||r.status===501||r.status===401){SV.off=Date.now()+60000;return null}
+      if(!r.ok){if(r.status>=500)SV.off=Date.now()+120000;return null}return r.json()})
+    .then(j=>{if(j&&j.audio){SV.slow=0;return "data:audio/mpeg;base64,"+j.audio}return null})
+    .catch(()=>{if(++SV.slow>=2){SV.off=Date.now()+120000;SV.slow=0}return null})
+    .finally(()=>clearTimeout(tm));
+  SV.cache.set(k,p); p.then(u=>{if(!u)SV.cache.delete(k)}); return p;
+}
 let sqToken=0;
 function speakQueue(parts){
-  if(!TTS.ok||!parts||!parts.length) return;
+  const useSV=svOn();
+  if((!TTS.ok&&!useSV)||!parts||!parts.length) return;
   const my=++sqToken;
   try{speechSynthesis.cancel()}catch(e){}
+  try{svEl().pause()}catch(e){}
   const talk=on=>document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));
   const clean=t=>String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").trim();
   const list=[]; parts.forEach(p=>TTS.chunks(clean(p.t)).forEach(t=>list.push({t,lang:p.lang,slow:p.slow})));
   if(!list.length) return;
-  let i=0, startedAny=false;
+  if(useSV) list.forEach(p=>{p.pr=svFetch(p.t,p.lang)}); // alle Teile gleich anfragen, dann laufen sie ohne Pause nacheinander
+  let i=0, startedAny=false, qBad=false;
   const next=(retry)=>{
     if(my!==sqToken) return;
     if(i>=list.length){talk(false);return}
-    const p=retry||list[i++], u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]||p.lang; u.rate=p.slow?.8:.95; u.volume=1;
+    const p=retry||list[i++];
+    if(useSV&&!retry&&!p.web&&!qBad&&Date.now()>SV.off&&p.pr){
+      p.pr.then(url=>{
+        if(my!==sqToken) return;
+        const fb=()=>{if(p.web)return;p.web=true;web(p)};
+        if(!url){qBad=true;return fb()}
+        const a=svEl(); let fin=false, stT=null, enT=null;
+        const clr=()=>{clearTimeout(stT);clearTimeout(enT);a.onended=a.onerror=a.onplaying=null};
+        const end=()=>{if(fin)return;fin=true;clr();setTimeout(()=>next(),200)};
+        const bad=()=>{if(fin)return;fin=true;qBad=true;clr();try{a.pause()}catch(e){}if(my===sqToken)fb()};
+        a.onended=end; a.onerror=bad;
+        // Wächter: startet der Ton nicht oder meldet nie sein Ende, geht es trotzdem weiter
+        a.onplaying=()=>{startedAny=true;talk(true);clearTimeout(stT);
+          const d=isFinite(a.duration)&&a.duration>0?a.duration/(p.slow?.8:1):p.t.length*.12;
+          enT=setTimeout(()=>{if(my===sqToken&&!fin){try{a.pause()}catch(e){}end()}},d*1000+2500)};
+        stT=setTimeout(bad,4000);
+        a.src=url; a.playbackRate=p.slow?.8:1; try{a.preservesPitch=true}catch(e){}
+        try{const pr=a.play();if(pr&&pr.catch)pr.catch(bad)}catch(e){bad()}
+      });
+      return;
+    }
+    web(p,retry);
+  };
+  const web=(p,retry)=>{
+    if(!TTS.ok) return setTimeout(()=>next(),50);
+    const u=new SpeechSynthesisUtterance(p.t); u.lang=SPEECH[p.lang]||p.lang; u.rate=p.slow?.8:.95; u.volume=1;
     const v=TTS.voiceFor(p.lang); if(v) u.voice=v;
     TTS.keep(u);
     let done=false, started=false, startT=null, endT=null;
@@ -1013,6 +1061,7 @@ $("search").addEventListener("input",renderPhrases);
 $("open-settings").onclick=()=>{$("code").value=appCode;$("settings").hidden=false};
 $("settings-close").onclick=()=>{$("settings").hidden=true};
 $("autospeak").checked=store.get("tien.autospeak",true);
+$("svoice").checked=store.get("tien.svoice",true);$("svoice").onchange=e=>{store.set("tien.svoice",e.target.checked);SV.off=0};
 // Stimmen testen: liest je einen Satz auf Vietnamesisch, Deutsch und Englisch und zeigt, welche Stimmen das Handy hat
 $("tts-test").onclick=()=>{
   const info=$("tts-info"); info.hidden=false;
