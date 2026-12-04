@@ -449,21 +449,21 @@ function speakQueue(parts){
   const clean=t=>String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").trim();
   const list=[]; parts.forEach(p=>TTS.chunks(clean(p.t)).forEach(t=>list.push({t,lang:p.lang,slow:p.slow})));
   if(!list.length) return;
-  if(useSV) list.forEach(p=>svFetch(p.t,p.lang)); // alle Teile gleich anfragen, dann laufen sie ohne Pause nacheinander
-  let i=0, startedAny=false;
+  if(useSV) list.forEach(p=>{p.pr=svFetch(p.t,p.lang)}); // alle Teile gleich anfragen, dann laufen sie ohne Pause nacheinander
+  let i=0, startedAny=false, qBad=false;
   const next=(retry)=>{
     if(my!==sqToken) return;
     if(i>=list.length){talk(false);return}
     const p=retry||list[i++];
-    if(useSV&&!retry&&!p.web){
-      svFetch(p.t,p.lang).then(url=>{
+    if(useSV&&!retry&&!p.web&&!qBad&&Date.now()>SV.off&&p.pr){
+      p.pr.then(url=>{
         if(my!==sqToken) return;
         const fb=()=>{if(p.web)return;p.web=true;web(p)};
-        if(!url) return fb();
+        if(!url){qBad=true;return fb()}
         const a=svEl(); let fin=false, stT=null, enT=null;
         const clr=()=>{clearTimeout(stT);clearTimeout(enT);a.onended=a.onerror=a.onplaying=null};
         const end=()=>{if(fin)return;fin=true;clr();setTimeout(()=>next(),200)};
-        const bad=()=>{if(fin)return;fin=true;clr();try{a.pause()}catch(e){}if(my===sqToken)fb()};
+        const bad=()=>{if(fin)return;fin=true;qBad=true;clr();try{a.pause()}catch(e){}if(my===sqToken)fb()};
         a.onended=end; a.onerror=bad;
         // Wächter: startet der Ton nicht oder meldet nie sein Ende, geht es trotzdem weiter
         a.onplaying=()=>{startedAny=true;talk(true);clearTimeout(stT);
