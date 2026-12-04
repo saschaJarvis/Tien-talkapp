@@ -59,6 +59,13 @@ textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);bor
 .cta{flex:1;border:0;border-radius:999px;font:inherit;font-weight:700;font-size:.95rem;padding:12px 10px;cursor:pointer;color:#2A1A06;background:linear-gradient(180deg,#E8BE62,var(--gold))}
 .cta:disabled{opacity:.5}
 .note{font-size:.8rem;color:var(--muted);margin:12px 0 0;font-family:var(--serif);font-style:italic}
+.talk{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.talk input{flex:1;min-width:0;border:1px solid var(--line);border-radius:999px;background:rgba(22,15,13,.5);color:var(--egg);font:inherit;font-size:1rem;padding:11px 14px;outline:none}
+.mic{flex:none;width:64px;height:64px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#E2675A,var(--cinnabar));box-shadow:0 6px 18px rgba(194,57,45,.45)}
+.mic svg{width:28px;height:28px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+.mic.live{animation:pulse 1s infinite}@keyframes pulse{50%{box-shadow:0 0 0 12px rgba(194,57,45,.15)}}
+.cta.send{flex:none;padding:12px 16px}
+#heard{font-size:.85rem;color:var(--muted);min-height:1.2em;margin:0 0 12px}
 #err{color:#E2675A;font-size:.85rem;margin-top:8px;min-height:1em}
 </style>
 </head>
@@ -76,6 +83,10 @@ textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);bor
 </div>
 
 <div class="panel">
+  <p class="label">Nói chuyện với anh · Mit Sascha reden</p>
+  <div class="talk"><button class="mic" id="mic" aria-label="Sprechen · Nói"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <input id="talk-in" autocomplete="off" placeholder="Nói hoặc viết… · Sprechen oder tippen…"><button class="cta send" id="talk-go">➤</button></div>
+  <div id="heard"></div>
   <p class="label" id="wardrobe-label">Kleiderschrank · antippen zum Umziehen</p>
   <div id="meshy-wardrobe" hidden><p class="label">Kleiderschrank · Tủ quần áo</p><div class="row" id="outfits"></div></div>
   <div class="row wardrobe" data-k="hat"><button class="chip" data-v="black">Kappe schwarz</button><button class="chip" data-v="beige">Kappe beige</button><button class="chip" data-v="none">Ohne Kappe</button></div>
@@ -574,6 +585,53 @@ async function translateAndSay(from, to, btn) {
 }
 document.getElementById("to-vi").onclick = (e) => translateAndSay("de", "vi", e.target);
 document.getElementById("to-de").onclick = (e) => translateAndSay("vi", "de", e.target);
+/* ---------- Mit Sascha reden: Mikrofon (Vietnamesisch) oder Tippen, Antwort vom KI-Lehrer, die Figur spricht ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micB = document.getElementById("mic"), tin = document.getElementById("talk-in"), heardEl = document.getElementById("heard");
+let chatHist = []; try { chatHist = JSON.parse(sessionStorage.getItem("tien.avatarChat") || "[]"); } catch (e) {}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function sayAll(parts) {
+  for (const p of parts) {
+    say(p.t, p.l);
+    await wait(400);
+    const t0 = Date.now();
+    while (("speechSynthesis" in window) && (speechSynthesis.speaking || speechSynthesis.pending) && Date.now() - t0 < 30000) await wait(150);
+    await wait(200);
+  }
+}
+async function talk(text) {
+  text = String(text || "").trim(); if (!text) return;
+  err.textContent = ""; heardEl.textContent = "„" + text + "“";
+  if (!appCode) { err.textContent = "Kein App-Code gespeichert. Bitte erst in der App beim Zahnrad eintragen."; return; }
+  chatHist.push({ role: "user", text }); chatHist = chatHist.slice(-12);
+  sayEl.textContent = "…"; micB.disabled = true;
+  try {
+    const r = await fetch("/api/teacher", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": appCode }, body: JSON.stringify({ mode: "chat", history: chatHist }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw d.error || "upstream";
+    chatHist.push({ role: "assistant", text: d.text }); try { sessionStorage.setItem("tien.avatarChat", JSON.stringify(chatHist)); } catch (e) {}
+    const parts = String(d.text).split("\n").map((l) => l.match(/^\s*(VI|DE|EN)\s*:\s*(.+)$/i)).filter(Boolean).map((m) => ({ l: m[1].toLowerCase(), t: m[2].replace(/\*\*/g, "").trim() }));
+    await sayAll(parts.length ? parts : [{ l: "vi", t: String(d.text) }]);
+  } catch (e) {
+    sayEl.textContent = "";
+    err.textContent = e === "wrong_code" ? "Der App-Code stimmt nicht." : "Anh chưa trả lời được, thử lại nhé · Gerade keine Antwort, bitte nochmal.";
+  } finally { micB.disabled = false; }
+}
+let rec = null;
+micB.onclick = () => {
+  if (rec) { rec.stop(); return; }
+  if (!SR) { err.textContent = "Mikrofon geht hier nicht. Bitte im Textfeld das Mikrofon der Tastatur nutzen."; tin.focus(); return; }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  rec = new SR(); rec.lang = "vi-VN"; rec.interimResults = true; rec.continuous = false;
+  let txt = "";
+  rec.onstart = () => { micB.classList.add("live"); heardEl.textContent = "Anh đang nghe… · Ich höre zu…"; };
+  rec.onresult = (e) => { txt = Array.from(e.results).map((x) => x[0].transcript).join(""); heardEl.textContent = txt; };
+  rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") err.textContent = "Bitte Mikrofon erlauben: Einstellungen → Safari → Mikrofon."; };
+  rec.onend = () => { micB.classList.remove("live"); rec = null; if (txt.trim()) talk(txt); else if (!err.textContent) heardEl.textContent = "Anh chưa nghe thấy gì · Nichts gehört, nochmal antippen."; };
+  try { rec.start(); } catch (e) { rec = null; micB.classList.remove("live"); }
+};
+document.getElementById("talk-go").onclick = () => { const v = tin.value; tin.value = ""; talk(v); };
+tin.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("talk-go").click(); };
 applyFigure();
 </script>
 </body>
