@@ -115,7 +115,7 @@ async function translate(text,from,to){
     r=await fetch("/api/translate",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text,from,to,who:store.get("tien.who","partner"),context:(typeof hist!=="undefined"?hist:[]).slice(0,4).reverse().map(h=>({src:h.src,t:h.t}))})});
   }catch(e){throw {code:"offline"}}
   const data=await r.json().catch(()=>({}));
-  if(!r.ok) throw {code:data.error||"upstream"};
+  if(!r.ok){window.diag&&window.diag("api-translate",r.status+" "+(data.error||""));throw {code:data.error||"upstream"}}
   return String(data.translation||"").trim();
 }
 function errText(e){
@@ -228,7 +228,7 @@ function listen(lang,btn,field,done,msg,onText,opts){
       if(v===lastTxt)return; lastTxt=v; heard=true; field.value=v; clearTimeout(timer);
       if(onText&&onText(v)===true){fin();return}
       timer=setTimeout(fin,SILENCE)};
-    r.onerror=e=>{lastErr=e.error||"";fails++;if(["not-allowed","service-not-allowed","audio-capture"].includes(lastErr)||fails>3)want=false};
+    r.onerror=e=>{lastErr=e.error||"";fails++;window.diag&&window.diag("mic-error",lastErr+" lang="+lang);if(["not-allowed","service-not-allowed","audio-capture"].includes(lastErr)||fails>3)want=false};
     r.onend=()=>{base=field.value.trim();if(heard&&base)want=false;if(want){try{run();return}catch(e){}}
       off();
       if(field.value.trim()){msg("");done();return}
@@ -398,9 +398,6 @@ const TTS=(()=>{
     try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.rate=2;keep.push(u);speechSynthesis.speak(u);unlocked=true}catch(e){}
   }
   ["pointerdown","touchend","click","keydown"].forEach(t=>document.addEventListener(t,unlock,{capture:true,passive:true}));
-  // Ton über den Lautsprecher, auch im Stumm-Modus (Safari 17+). Während das Mikrofon läuft, entscheidet das iPhone selbst.
-  const session=t=>{try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}};
-  session("playback");
   // Nach dem Zurückkommen in die App kann die Stimme pausiert sein
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&ok){try{speechSynthesis.resume()}catch(e){}}});
   // Lange Texte in Sätze teilen: das iPhone bricht sehr lange Ansagen sonst manchmal ab
@@ -415,7 +412,7 @@ const TTS=(()=>{
     try{toast("🔈 Kein Ton? Lautstärke-Taste drücken und Stumm-Modus ausschalten. · Không nghe? Bấm nút âm lượng, tắt chế độ im lặng.")}catch(e){}
   }
   return {ok,voiceFor,chunks,hint,keep:u=>{keep.push(u);if(keep.length>30)keep=keep.slice(-30)},
-    micStart:()=>session("auto"), micDone:()=>{micEnd=Date.now();setTimeout(()=>session("playback"),300)}, micWait:()=>Math.max(0,650-(Date.now()-micEnd)),
+    micStart:()=>{}, micDone:()=>{micEnd=Date.now()}, micWait:()=>Math.max(0,650-(Date.now()-micEnd)),
     isUnlocked:()=>unlocked};
 })();
 // Saschas eigene Stimme (Stimm-KI auf seinem Laptop, über /api/voice). Ist sie nicht da (Laptop aus), spricht die iPhone-Stimme.
@@ -459,14 +456,14 @@ function speakQueue(parts){
       p.pr.then(url=>{
         if(my!==sqToken) return;
         const fb=()=>{if(p.web)return;p.web=true;web(p)};
-        if(!url){qBad=true;return fb()}
+        if(!url){qBad=true;window.diag&&window.diag("sv-none",p.lang+" off="+(SV.off>Date.now()));return fb()}
         const a=svEl(); let fin=false, stT=null, enT=null;
         const clr=()=>{clearTimeout(stT);clearTimeout(enT);a.onended=a.onerror=a.onplaying=null};
         const end=()=>{if(fin)return;fin=true;clr();setTimeout(()=>next(),200)};
-        const bad=()=>{if(fin)return;fin=true;qBad=true;clr();try{a.pause()}catch(e){}if(my===sqToken)fb()};
+        const bad=()=>{if(fin)return;fin=true;qBad=true;window.diag&&window.diag("sv-play-fail",p.lang+" unlocked="+SV.unlocked);clr();try{a.pause()}catch(e){}if(my===sqToken)fb()};
         a.onended=end; a.onerror=bad;
         // Wächter: startet der Ton nicht oder meldet nie sein Ende, geht es trotzdem weiter
-        a.onplaying=()=>{startedAny=true;talk(true);clearTimeout(stT);
+        a.onplaying=()=>{if(!SV.okLog){SV.okLog=1;window.diag&&window.diag("sv-ok",p.lang)}startedAny=true;talk(true);clearTimeout(stT);
           const d=isFinite(a.duration)&&a.duration>0?a.duration/(p.slow?.8:1):p.t.length*.12;
           enT=setTimeout(()=>{if(my===sqToken&&!fin){try{a.pause()}catch(e){}end()}},d*1000+2500)};
         stT=setTimeout(bad,4000);
@@ -484,15 +481,15 @@ function speakQueue(parts){
     TTS.keep(u);
     let done=false, started=false, startT=null, endT=null;
     const go=()=>{if(done)return;done=true;clearTimeout(startT);clearTimeout(endT);setTimeout(()=>next(),200)};
-    u.onstart=()=>{started=startedAny=true;talk(true);clearTimeout(startT);
+    u.onstart=()=>{if(!window.__ttsOk){window.__ttsOk=1;window.diag&&window.diag("tts-ok",p.lang+" "+(u.voice?u.voice.name:"default"))}started=startedAny=true;talk(true);clearTimeout(startT);
       // Sicherheitsnetz: falls das iPhone das Ende nie meldet, trotzdem weitermachen
       endT=setTimeout(()=>{if(my===sqToken&&!done){try{speechSynthesis.cancel()}catch(e){};go()}},4000+p.t.length*(p.slow?140:110))};
     u.onend=go;
-    u.onerror=e=>{if(e&&(e.error==="interrupted"||e.error==="canceled")&&my!==sqToken)return;go()};
+    u.onerror=e=>{if(e&&(e.error==="interrupted"||e.error==="canceled")&&my!==sqToken)return;window.diag&&window.diag("tts-error",(e&&e.error)+" "+p.lang);go()};
     // Hängt die Stimme (startet nicht), einmal neu anstoßen, sonst Hinweis zeigen
     startT=setTimeout(()=>{if(started||done||my!==sqToken)return;
       try{speechSynthesis.cancel()}catch(e){}
-      if(!retry){done=true;setTimeout(()=>next(p),250)} else {if(!startedAny)TTS.hint();done=true;setTimeout(()=>next(),100)}},3000);
+      if(!retry){window.diag&&window.diag("tts-nostart",p.lang+" voice="+(u.voice?u.voice.name:"none")+" unlocked="+TTS.isUnlocked()+" speaking="+speechSynthesis.speaking+" paused="+speechSynthesis.paused);done=true;setTimeout(()=>next(p),250)} else {window.diag&&window.diag("tts-giveup",p.lang);if(!startedAny)TTS.hint();done=true;setTimeout(()=>next(),100)}},3000);
     try{if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}
     speechSynthesis.speak(u);
   };
@@ -631,7 +628,7 @@ async function teacherCall(mode,history,scenario){
   if(navigator.onLine===false) throw {code:"offline"};
   if(!appCode) throw {code:"no_code"};
   let r; try{r=await fetch("/api/teacher",{method:"POST",headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({mode,history,scenario:scenario||"",voice:!!(mode!=="chat"&&typeof lVoice!=="undefined"&&lVoice),level:(mode==="de"||mode==="en")&&window.TTL?TTL.label(mode):""})})}catch(e){throw {code:"offline"}}
-  const d=await r.json().catch(()=>({})); if(!r.ok) throw {code:d.error||"upstream"}; return d.text;
+  const d=await r.json().catch(()=>({})); if(!r.ok){window.diag&&window.diag("api-teacher",r.status+" "+(d.error||""));throw {code:d.error||"upstream"}} return d.text;
 }
 function parseTagged(text){
   const out=[]; text.split(/\n+/).forEach(l=>{l=l.replace(/\*\*/g,"").replace(/^\s*[-*•>#]+\s*/,"");if(/^\s*(SCORE|GOAL|STEP|DONE|INTRO|PRON|VOCAB)\s*:/i.test(l))return;const m=l.match(/^\s*(VI|DE|EN)\s*:\s*(.*)$/i);

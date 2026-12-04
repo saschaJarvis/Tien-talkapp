@@ -68,6 +68,7 @@ textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);bor
 #heard{font-size:.85rem;color:var(--muted);min-height:1.2em;margin:0 0 12px}
 #err{color:#E2675A;font-size:.85rem;margin-top:8px;min-height:1em}
 </style>
+<script src="diag.js"></script>
 </head>
 <body>
 <header>
@@ -106,9 +107,218 @@ textarea{width:100%;min-height:64px;resize:none;border:1px solid var(--line);bor
   <p class="note">Figur mit dem Finger drehen · Xoay hình bằng ngón tay.</p>
 </div>
 
+<script>
+// Bedienung der 3D-Seite (Reden, Mikrofon, Probesätze, Übersetzen). Läuft unabhängig von der 3D-Grafik:
+// Lädt die Grafik auf dem iPhone nicht oder langsam, funktionieren alle Knöpfe trotzdem.
+window.AVS = window.AVS || { speech: null };
+(function () {
+const CHAR_SEC = 1 / 13;
+const VOICE_LANG = { vi: "vi-VN", de: "de-DE", en: "en-US" };
+// iPhone: Sprache bleibt stumm, bis sie einmal direkt bei einem Tippen gestartet wurde. Darum beim ersten Tippen still aufwecken.
+let ttsUnlocked = false; const ttsKeep = [];
+["pointerdown", "touchend", "click", "keydown"].forEach((t) => document.addEventListener(t, (e) => {
+  if (!e.isTrusted || !("speechSynthesis" in window)) return;
+  try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch (er) {}
+  if (ttsUnlocked) return;
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.rate = 2; ttsKeep.push(u); speechSynthesis.speak(u); ttsUnlocked = true; } catch (er) {}
+}, { capture: true, passive: true }));
+const sayEl = document.getElementById("say");
+// Saschas eigene Stimme (Stimm-KI auf seinem Laptop über /api/voice). Läuft der Laptop nicht, spricht die iPhone-Stimme.
+const SV = { off: 0, el: null, unlocked: false, cache: new Map(),
+  SILENT: "data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" };
+const svCode = () => { try { return JSON.parse(localStorage.getItem("tien.code") || '""'); } catch (e) { return ""; } };
+const svOn = () => { let on = true; try { on = JSON.parse(localStorage.getItem("tien.svoice") ?? "true"); } catch (e) {} return on !== false && !!svCode() && navigator.onLine !== false && Date.now() > SV.off; };
+const svEl = () => { if (!SV.el) { SV.el = new Audio(); SV.el.preload = "auto"; } return SV.el; };
+["touchend", "click", "pointerdown", "keydown"].forEach((t) => document.addEventListener(t, (e) => {
+  if (SV.unlocked || !e.isTrusted) return;
+  const a = svEl(); try { a.src = SV.SILENT; const pr = a.play(); if (pr && pr.then) pr.then(() => { SV.unlocked = true; try { a.pause(); } catch (x) {} }).catch(() => {}); else SV.unlocked = true; } catch (x) {}
+}, { capture: true, passive: true }));
+function svFetch(t, lang) {
+  const k = lang + "|" + t; if (SV.cache.has(k)) return SV.cache.get(k);
+  const ctl = typeof AbortController !== "undefined" ? new AbortController() : null, lim = Math.min(25000, 6000 + t.length * 150);
+  const tm = setTimeout(() => { try { ctl && ctl.abort(); } catch (e) {} }, lim);
+  const p = fetch("/api/voice", { method: "POST", signal: ctl ? ctl.signal : undefined, headers: { "Content-Type": "application/json", "x-app-code": svCode() }, body: JSON.stringify({ text: t, lang }) })
+    .then((r) => { if ([401, 501, 503].includes(r.status)) { SV.off = Date.now() + 60000; return null; } if (!r.ok) { if (r.status >= 500) SV.off = Date.now() + 120000; return null; } return r.json(); })
+    .then((j) => (j && j.audio ? "data:audio/mpeg;base64," + j.audio : null)).catch(() => null).finally(() => clearTimeout(tm));
+  SV.cache.set(k, p); p.then((u) => { if (!u) SV.cache.delete(k); }); return p;
+}
+let sayTok = 0;
+// Gibt ein Versprechen zurück, das erfüllt ist, wenn der Satz zu Ende gesprochen ist
+function say(text, lang) {
+  const my = ++sayTok;
+  try { svEl().pause(); } catch (e) {}
+  if (!svOn() || !["de", "en", "vi"].includes(lang)) { webSay(text, lang); return webDone(); }
+  sayEl.textContent = text;
+  return svFetch(String(text).trim(), lang).then((url) => new Promise((res) => {
+    if (my !== sayTok) return res();
+    if (!url) { window.diag && window.diag("sv-none", lang); webSay(text, lang); return webDone().then(res); }
+    const a = svEl(); let fin = false, stT = null, enT = null;
+    const done = () => { if (fin) return; fin = true; clearTimeout(stT); clearTimeout(enT); a.onended = a.onerror = a.onplaying = null; AVS.speech = null; res(); };
+    const bad = (ev) => { window.diag && window.diag("sv-play-fail", lang + " unlocked=" + SV.unlocked + " err=" + (a.error ? a.error.code : "") + " " + (ev && ev.name ? ev.name : (ev && ev.type) || "timeout")); if (fin) return; fin = true; clearTimeout(stT); clearTimeout(enT); a.onended = a.onerror = a.onplaying = null; try { a.pause(); } catch (e) {} if (my === sayTok) { webSay(text, lang); webDone().then(res); } else res(); };
+    a.onended = done; a.onerror = bad;
+    a.onplaying = () => { if (!SV.okLog) { SV.okLog = 1; window.diag && window.diag("sv-ok", lang); } clearTimeout(stT); AVS.speech = { text, idx: 0, t0: performance.now() };
+      const d = isFinite(a.duration) && a.duration > 0 ? a.duration : text.length * 0.12; enT = setTimeout(done, d * 1000 + 2500); };
+    stT = setTimeout(bad, 4000);
+    a.src = url; try { const pr = a.play(); if (pr && pr.catch) pr.catch(bad); } catch (e) { bad(); }
+  }));
+}
+async function webDone() {
+  await new Promise((r) => setTimeout(r, 400)); const t0 = Date.now();
+  while (("speechSynthesis" in window) && (speechSynthesis.speaking || speechSynthesis.pending) && Date.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 150));
+}
+function webSay(text, lang) {
+  sayEl.textContent = text;
+  const begin = () => { AVS.speech = { text, idx: 0, t0: performance.now() }; };
+  if (!("speechSynthesis" in window)) { begin(); setTimeout(() => (AVS.speech = null), text.length * CHAR_SEC * 1000 + 400); return; }
+  // iPhone: cancel() direkt vor speak() verschluckt manchmal den Ton, daher nur wenn nötig
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  speechSynthesis.resume();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = VOICE_LANG[lang]; u.rate = 0.95; u.volume = 1;
+  const vs = speechSynthesis.getVoices(), want = (VOICE_LANG[lang] || lang).toLowerCase(), nl = (v) => (v.lang || "").toLowerCase().replace("_", "-");
+  const v = vs.find((v) => nl(v) === want) || vs.find((v) => nl(v).startsWith(lang));
+  if (v) u.voice = v;
+  ttsKeep.push(u); if (ttsKeep.length > 20) ttsKeep.splice(0, ttsKeep.length - 20);
+  let started = false;
+  u.onstart = () => { if (!window.__ttsOk) { window.__ttsOk = 1; window.diag && window.diag("tts-ok", lang + " " + (u.voice ? u.voice.name : "default")); } started = true; begin(); };
+  u.onboundary = (e) => { if (AVS.speech && e.name === "word") { AVS.speech.idx = e.charIndex; AVS.speech.t0 = performance.now(); } };
+  u.onend = u.onerror = () => { AVS.speech = null; };
+  speechSynthesis.speak(u);
+  // Falls das Handy stumm ist oder keine Stimme startet: Mund trotzdem bewegen
+  setTimeout(() => { if (!started) { window.diag && window.diag("tts-nostart", lang + " voices=" + speechSynthesis.getVoices().length + " unlocked=" + ttsUnlocked); begin(); setTimeout(() => (AVS.speech = null), text.length * CHAR_SEC * 1000 + 300); } }, 900);
+}
+
+// Eingebettet (z. B. im Kreis der Begrüßung): die App spricht selbst und sagt der Figur nur Bescheid.
+// parent: iframe.contentWindow.postMessage({ type: "avatar-talk", text: "Xin chào", on: true }, location.origin)
+//         ... und am Ende { type: "avatar-talk", on: false }
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== "avatar-talk") return;
+  if (e.data.on) AVS.speech = { text: String(e.data.text || "a a a a a a a a a a a a"), idx: 0, t0: performance.now() };
+  else AVS.speech = null;
+});
+
+/* ---------- Bedienung ---------- */
+const SAMPLES = [
+  { t: "Xin chào em, hôm nay em thế nào?", l: "vi" },
+  { t: "Anh nhớ em nhiều lắm.", l: "vi" },
+  { t: "Hallo Tien, wie geht es dir heute?", l: "de" },
+  { t: "Ich bin stolz auf dich.", l: "de" },
+  { t: "Let's practice English together!", l: "en" },
+];
+const samplesEl = document.getElementById("samples");
+for (const s of SAMPLES) {
+  const b = document.createElement("button"); b.className = "chip"; b.textContent = s.t;
+  b.onclick = () => say(s.t, s.l); samplesEl.append(b);
+}
+
+// iPhone: Sprachausgabe beim ersten Tippen freischalten
+// (Kein stummes Freischalten mehr: das störte auf manchen iPhones den ersten echten Satz.)
+
+let appCode = "";
+try { appCode = JSON.parse(localStorage.getItem("tien.code") || '""'); } catch (e) {}
+const err = document.getElementById("err");
+async function translateAndSay(from, to, btn) {
+  const text = document.getElementById("text").value.trim();
+  err.textContent = "";
+  if (!text) { err.textContent = "Bitte zuerst einen Satz eingeben."; return; }
+  if (!appCode) { err.textContent = "Kein App-Code gespeichert. Bitte erst in der App beim Zahnrad eintragen."; return; }
+  document.querySelectorAll(".cta").forEach((b) => (b.disabled = true));
+  sayEl.textContent = "…";
+  try {
+    const r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": appCode }, body: JSON.stringify({ text, from, to }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw d.error || "upstream";
+    say(d.translation, to);
+  } catch (e) {
+    sayEl.textContent = "";
+    err.textContent = e === "wrong_code" ? "Der App-Code stimmt nicht." : "Übersetzung gerade nicht möglich. Die Probesätze oben gehen trotzdem.";
+  } finally {
+    document.querySelectorAll(".cta").forEach((b) => (b.disabled = false));
+  }
+}
+document.getElementById("to-vi").onclick = (e) => translateAndSay("de", "vi", e.target);
+document.getElementById("to-de").onclick = (e) => translateAndSay("vi", "de", e.target);
+/* ---------- Mit Sascha reden: Mikrofon (Vietnamesisch) oder Tippen, Antwort vom KI-Lehrer, die Figur spricht ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micB = document.getElementById("mic"), tin = document.getElementById("talk-in"), heardEl = document.getElementById("heard");
+let chatHist = []; try { chatHist = JSON.parse(sessionStorage.getItem("tien.avatarChat") || "[]"); } catch (e) {}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function sayAll(parts) {
+  for (const p of parts) {
+    await say(p.t, p.l);
+    await wait(200);
+  }
+}
+async function talk(text) {
+  text = String(text || "").trim(); if (!text) return;
+  err.textContent = ""; heardEl.textContent = "„" + text + "“";
+  if (!appCode) { err.textContent = "Kein App-Code gespeichert. Bitte erst in der App beim Zahnrad eintragen."; return; }
+  chatHist.push({ role: "user", text }); chatHist = chatHist.slice(-12);
+  sayEl.textContent = "…"; micB.disabled = true;
+  try {
+    const r = await fetch("/api/teacher", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": appCode }, body: JSON.stringify({ mode: "chat", history: chatHist }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw d.error || "upstream";
+    chatHist.push({ role: "assistant", text: d.text }); try { sessionStorage.setItem("tien.avatarChat", JSON.stringify(chatHist)); } catch (e) {}
+    const parts = String(d.text).split("\n").map((l) => l.match(/^\s*(VI|DE|EN)\s*:\s*(.+)$/i)).filter(Boolean).map((m) => ({ l: m[1].toLowerCase(), t: m[2].replace(/\*\*/g, "").trim() }));
+    await sayAll(parts.length ? parts : [{ l: "vi", t: String(d.text) }]);
+  } catch (e) {
+    window.diag && window.diag("talk-fail", String(e && (e.message || e)));
+    sayEl.textContent = "";
+    err.textContent = e === "wrong_code" ? "Der App-Code stimmt nicht." : "Anh chưa trả lời được, thử lại nhé · Gerade keine Antwort, bitte nochmal.";
+  } finally { micB.disabled = false; }
+}
+// Wie das Mikrofon auf der Startseite: läuft weiter, bis 1,8 s Stille; iPhone beendet manchmal früh, dann neu starten.
+let rec = null, recStop = null;
+micB.onclick = () => {
+  if (recStop) { recStop(); return; }
+  err.textContent = ""; heardEl.textContent = "🎙 …";
+  if (!SR) { err.textContent = "Spracherkennung geht hier nicht. Bitte ins Textfeld tippen und dort das Mikrofon der Tastatur nutzen · Hãy dùng micro trên bàn phím."; tin.focus(); return; }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  let want = true, txt = "", base = "", timer = 0, fails = 0, lastErr = "";
+  const fin = () => { want = false; clearTimeout(timer); try { rec && rec.stop(); } catch (e) {} };
+  recStop = fin;
+  const done = () => {
+    recStop = null; rec = null; micB.classList.remove("live"); clearTimeout(timer);
+    const v = txt.trim();
+    if (v) { tin.value = ""; talk(v); return; }
+    if (lastErr === "not-allowed" || lastErr === "audio-capture") err.textContent = "Bitte Mikrofon erlauben: Einstellungen → Safari → Mikrofon · Hãy cho phép micro.";
+    else if (lastErr === "service-not-allowed") err.textContent = "Spracherkennung ist hier gesperrt. Bitte ins Textfeld tippen und das Tastatur-Mikrofon nutzen.";
+    else heardEl.textContent = "Anh chưa nghe thấy gì · Nichts gehört, bitte nochmal antippen.";
+  };
+  const run = () => {
+    rec = new SR(); rec.lang = "vi-VN"; rec.interimResults = true; rec.continuous = true;
+    rec.onstart = () => { micB.classList.add("live"); if (!txt) heardEl.textContent = "Anh đang nghe… · Ich höre zu…"; };
+    rec.onresult = (e) => { let t = ""; for (const x of e.results) t += x[0].transcript; txt = (base ? base + " " : "") + t; heardEl.textContent = txt; tin.value = txt; clearTimeout(timer); timer = setTimeout(fin, 1800); };
+    rec.onerror = (e) => { lastErr = e.error || ""; fails++; window.diag && window.diag("mic-error", lastErr); if (["not-allowed", "service-not-allowed", "audio-capture"].includes(lastErr) || fails > 3) want = false; };
+    rec.onend = () => { base = txt; if (txt.trim()) want = false; if (want) { try { run(); return; } catch (e) {} } done(); };
+    rec.start();
+  };
+  try { run(); } catch (e) { recStop = null; micB.classList.remove("live"); err.textContent = "Mikrofon konnte nicht starten. Bitte ins Textfeld tippen."; return; }
+  timer = setTimeout(fin, 10000);
+};
+document.getElementById("talk-go").onclick = () => { const v = tin.value; tin.value = ""; talk(v); };
+tin.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("talk-go").click(); };
+
+// Lädt die 3D-Grafik nicht (altes Handy, schlechtes Netz, Grafikfehler): Foto zeigen, Reden geht trotzdem
+setTimeout(() => {
+  if (window.AVS.ready3d) return;
+  window.diag && window.diag("3d-not-ready", "nach 12 s");
+  const st = document.getElementById("stage");
+  if (st && !st.querySelector("canvas") && !st.querySelector(".fallback")) {
+    const im = document.createElement("img"); im.className = "fallback"; im.src = "icons/sascha.jpg"; im.alt = "Sascha";
+    im.style.cssText = "position:absolute;left:50%;top:45%;width:58%;max-width:260px;aspect-ratio:1;object-fit:cover;border-radius:50%;transform:translate(-50%,-50%);border:3px solid var(--gold,#D9A646)";
+    st.append(im);
+    if (!sayEl.textContent) sayEl.textContent = "3D lädt gerade nicht · Reden geht trotzdem";
+  }
+}, 12000);
+})();
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from "three";
+const AVS = window.AVS;
+const sayEl = document.getElementById("say");
 
 /* ---------- Bühne ---------- */
 const stage = document.getElementById("stage");
@@ -356,7 +566,7 @@ async function loadMeshy() {
     meshyG.add(o); outfitCache[want] = o; sayEl.textContent = "";
   } catch (e) {
     delete outfitCache[want]; sayEl.textContent = "";
-    if (!Object.keys(outfitCache).length) { figure = "simple"; applyFigure(); sayEl.textContent = "3D-Figur konnte nicht geladen werden."; }
+    if (!Object.keys(outfitCache).length) { figure = "simple"; applyFigure(); document.getElementById("say").textContent = "3D-Figur konnte nicht geladen werden."; }
   }
 }
 const outfitsEl = document.getElementById("outfits");
@@ -424,108 +634,22 @@ function shapeOf(ch) {
   return [0.05, 0.55];
 }
 const CHAR_SEC = 1 / 13; // ungefähr 13 Buchstaben pro Sekunde
-let speech = null; // {text, idx, t0}
+// Mundbewegung: der Bedien-Teil (eigenes Skript oben) setzt window.AVS.speech = {text, idx, t0}
 const mouthNow = { open: 0, wide: 0.55 };
 
 function mouthTarget(now) {
-  if (!speech) return [0, 0.55];
-  const el = (now - speech.t0) / 1000;
+  if (!AVS.speech) return [0, 0.55];
+  const el = (now - AVS.speech.t0) / 1000;
   // Zeichen ab dem letzten Wort-Signal weiterzählen
-  let i = speech.idx, t = 0;
-  while (i < speech.text.length) {
-    const d = shapeOf(speech.text[i])[2] || CHAR_SEC;
+  let i = AVS.speech.idx, t = 0;
+  while (i < AVS.speech.text.length) {
+    const d = shapeOf(AVS.speech.text[i])[2] || CHAR_SEC;
     if (t + d > el) break;
     t += d; i++;
   }
-  if (i >= speech.text.length) return [0, 0.55];
-  return shapeOf(speech.text[i]);
+  if (i >= AVS.speech.text.length) return [0, 0.55];
+  return shapeOf(AVS.speech.text[i]);
 }
-
-const VOICE_LANG = { vi: "vi-VN", de: "de-DE", en: "en-US" };
-// iPhone: Sprache bleibt stumm, bis sie einmal direkt bei einem Tippen gestartet wurde. Darum beim ersten Tippen still aufwecken.
-let ttsUnlocked = false; const ttsKeep = [];
-const audioSess = (t) => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) {} };
-audioSess("playback");
-["pointerdown", "touchend", "click", "keydown"].forEach((t) => document.addEventListener(t, (e) => {
-  if (!e.isTrusted || !("speechSynthesis" in window)) return;
-  try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch (er) {}
-  if (ttsUnlocked) return;
-  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.rate = 2; ttsKeep.push(u); speechSynthesis.speak(u); ttsUnlocked = true; } catch (er) {}
-}, { capture: true, passive: true }));
-const sayEl = document.getElementById("say");
-// Saschas eigene Stimme (Stimm-KI auf seinem Laptop über /api/voice). Läuft der Laptop nicht, spricht die iPhone-Stimme.
-const SV = { off: 0, el: null, unlocked: false, cache: new Map(),
-  SILENT: "data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" };
-const svCode = () => { try { return JSON.parse(localStorage.getItem("tien.code") || '""'); } catch (e) { return ""; } };
-const svOn = () => { let on = true; try { on = JSON.parse(localStorage.getItem("tien.svoice") ?? "true"); } catch (e) {} return on !== false && !!svCode() && navigator.onLine !== false && Date.now() > SV.off; };
-const svEl = () => { if (!SV.el) { SV.el = new Audio(); SV.el.preload = "auto"; } return SV.el; };
-["touchend", "click", "pointerdown", "keydown"].forEach((t) => document.addEventListener(t, (e) => {
-  if (SV.unlocked || !e.isTrusted) return;
-  const a = svEl(); try { a.src = SV.SILENT; const pr = a.play(); if (pr && pr.then) pr.then(() => { SV.unlocked = true; try { a.pause(); } catch (x) {} }).catch(() => {}); else SV.unlocked = true; } catch (x) {}
-}, { capture: true, passive: true }));
-function svFetch(t, lang) {
-  const k = lang + "|" + t; if (SV.cache.has(k)) return SV.cache.get(k);
-  const ctl = typeof AbortController !== "undefined" ? new AbortController() : null, lim = Math.min(25000, 6000 + t.length * 150);
-  const tm = setTimeout(() => { try { ctl && ctl.abort(); } catch (e) {} }, lim);
-  const p = fetch("/api/voice", { method: "POST", signal: ctl ? ctl.signal : undefined, headers: { "Content-Type": "application/json", "x-app-code": svCode() }, body: JSON.stringify({ text: t, lang }) })
-    .then((r) => { if ([401, 501, 503].includes(r.status)) { SV.off = Date.now() + 60000; return null; } if (!r.ok) { if (r.status >= 500) SV.off = Date.now() + 120000; return null; } return r.json(); })
-    .then((j) => (j && j.audio ? "data:audio/mpeg;base64," + j.audio : null)).catch(() => null).finally(() => clearTimeout(tm));
-  SV.cache.set(k, p); p.then((u) => { if (!u) SV.cache.delete(k); }); return p;
-}
-let sayTok = 0;
-// Gibt ein Versprechen zurück, das erfüllt ist, wenn der Satz zu Ende gesprochen ist
-function say(text, lang) {
-  const my = ++sayTok;
-  try { svEl().pause(); } catch (e) {}
-  if (!svOn() || !["de", "en", "vi"].includes(lang)) { webSay(text, lang); return webDone(); }
-  sayEl.textContent = text;
-  return svFetch(String(text).trim(), lang).then((url) => new Promise((res) => {
-    if (my !== sayTok) return res();
-    if (!url) { webSay(text, lang); return webDone().then(res); }
-    const a = svEl(); let fin = false, stT = null, enT = null;
-    const done = () => { if (fin) return; fin = true; clearTimeout(stT); clearTimeout(enT); a.onended = a.onerror = a.onplaying = null; speech = null; res(); };
-    const bad = () => { if (fin) return; fin = true; clearTimeout(stT); clearTimeout(enT); a.onended = a.onerror = a.onplaying = null; try { a.pause(); } catch (e) {} if (my === sayTok) { webSay(text, lang); webDone().then(res); } else res(); };
-    a.onended = done; a.onerror = bad;
-    a.onplaying = () => { clearTimeout(stT); speech = { text, idx: 0, t0: performance.now() };
-      const d = isFinite(a.duration) && a.duration > 0 ? a.duration : text.length * 0.12; enT = setTimeout(done, d * 1000 + 2500); };
-    stT = setTimeout(bad, 4000);
-    a.src = url; try { const pr = a.play(); if (pr && pr.catch) pr.catch(bad); } catch (e) { bad(); }
-  }));
-}
-async function webDone() {
-  await new Promise((r) => setTimeout(r, 400)); const t0 = Date.now();
-  while (("speechSynthesis" in window) && (speechSynthesis.speaking || speechSynthesis.pending) && Date.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 150));
-}
-function webSay(text, lang) {
-  sayEl.textContent = text;
-  const begin = () => { speech = { text, idx: 0, t0: performance.now() }; };
-  if (!("speechSynthesis" in window)) { begin(); setTimeout(() => (speech = null), text.length * CHAR_SEC * 1000 + 400); return; }
-  // iPhone: cancel() direkt vor speak() verschluckt manchmal den Ton, daher nur wenn nötig
-  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-  speechSynthesis.resume();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = VOICE_LANG[lang]; u.rate = 0.95; u.volume = 1;
-  const vs = speechSynthesis.getVoices(), want = (VOICE_LANG[lang] || lang).toLowerCase(), nl = (v) => (v.lang || "").toLowerCase().replace("_", "-");
-  const v = vs.find((v) => nl(v) === want) || vs.find((v) => nl(v).startsWith(lang));
-  if (v) u.voice = v;
-  ttsKeep.push(u); if (ttsKeep.length > 20) ttsKeep.splice(0, ttsKeep.length - 20);
-  let started = false;
-  u.onstart = () => { started = true; begin(); };
-  u.onboundary = (e) => { if (speech && e.name === "word") { speech.idx = e.charIndex; speech.t0 = performance.now(); } };
-  u.onend = u.onerror = () => { speech = null; };
-  speechSynthesis.speak(u);
-  // Falls das Handy stumm ist oder keine Stimme startet: Mund trotzdem bewegen
-  setTimeout(() => { if (!started) { begin(); setTimeout(() => (speech = null), text.length * CHAR_SEC * 1000 + 300); } }, 900);
-}
-
-// Eingebettet (z. B. im Kreis der Begrüßung): die App spricht selbst und sagt der Figur nur Bescheid.
-// parent: iframe.contentWindow.postMessage({ type: "avatar-talk", text: "Xin chào", on: true }, location.origin)
-//         ... und am Ende { type: "avatar-talk", on: false }
-addEventListener("message", (e) => {
-  if (e.origin !== location.origin || !e.data || e.data.type !== "avatar-talk") return;
-  if (e.data.on) speech = { text: String(e.data.text || "a a a a a a a a a a a a"), idx: 0, t0: performance.now() };
-  else speech = null;
-});
 
 /* ---------- Leben: Atmen, Blinzeln, Blick, Gesten ---------- */
 let nextBlink = 1.5, blinkT = -1;
@@ -535,7 +659,7 @@ addEventListener("pointermove", (e) => { pointer.set(e.clientX / innerWidth * 2 
 const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, now = performance.now();
-  const talking = !!speech;
+  const talking = !!AVS.speech;
 
   // Kamera weich nachführen
   camera.position.lerp(camPos, 1 - Math.pow(0.02, dt));
@@ -597,111 +721,9 @@ function frame() {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
+AVS.ready3d = true;
 requestAnimationFrame(frame);
 
-/* ---------- Bedienung ---------- */
-const SAMPLES = [
-  { t: "Xin chào em, hôm nay em thế nào?", l: "vi" },
-  { t: "Anh nhớ em nhiều lắm.", l: "vi" },
-  { t: "Hallo Tien, wie geht es dir heute?", l: "de" },
-  { t: "Ich bin stolz auf dich.", l: "de" },
-  { t: "Let's practice English together!", l: "en" },
-];
-const samplesEl = document.getElementById("samples");
-for (const s of SAMPLES) {
-  const b = document.createElement("button"); b.className = "chip"; b.textContent = s.t;
-  b.onclick = () => say(s.t, s.l); samplesEl.append(b);
-}
-
-// iPhone: Sprachausgabe beim ersten Tippen freischalten
-// (Kein stummes Freischalten mehr: das störte auf manchen iPhones den ersten echten Satz.)
-
-let appCode = "";
-try { appCode = JSON.parse(localStorage.getItem("tien.code") || '""'); } catch (e) {}
-const err = document.getElementById("err");
-async function translateAndSay(from, to, btn) {
-  const text = document.getElementById("text").value.trim();
-  err.textContent = "";
-  if (!text) { err.textContent = "Bitte zuerst einen Satz eingeben."; return; }
-  if (!appCode) { err.textContent = "Kein App-Code gespeichert. Bitte erst in der App beim Zahnrad eintragen."; return; }
-  document.querySelectorAll(".cta").forEach((b) => (b.disabled = true));
-  sayEl.textContent = "…";
-  try {
-    const r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": appCode }, body: JSON.stringify({ text, from, to }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw d.error || "upstream";
-    say(d.translation, to);
-  } catch (e) {
-    sayEl.textContent = "";
-    err.textContent = e === "wrong_code" ? "Der App-Code stimmt nicht." : "Übersetzung gerade nicht möglich. Die Probesätze oben gehen trotzdem.";
-  } finally {
-    document.querySelectorAll(".cta").forEach((b) => (b.disabled = false));
-  }
-}
-document.getElementById("to-vi").onclick = (e) => translateAndSay("de", "vi", e.target);
-document.getElementById("to-de").onclick = (e) => translateAndSay("vi", "de", e.target);
-/* ---------- Mit Sascha reden: Mikrofon (Vietnamesisch) oder Tippen, Antwort vom KI-Lehrer, die Figur spricht ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const micB = document.getElementById("mic"), tin = document.getElementById("talk-in"), heardEl = document.getElementById("heard");
-let chatHist = []; try { chatHist = JSON.parse(sessionStorage.getItem("tien.avatarChat") || "[]"); } catch (e) {}
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function sayAll(parts) {
-  for (const p of parts) {
-    await say(p.t, p.l);
-    await wait(200);
-  }
-}
-async function talk(text) {
-  text = String(text || "").trim(); if (!text) return;
-  err.textContent = ""; heardEl.textContent = "„" + text + "“";
-  if (!appCode) { err.textContent = "Kein App-Code gespeichert. Bitte erst in der App beim Zahnrad eintragen."; return; }
-  chatHist.push({ role: "user", text }); chatHist = chatHist.slice(-12);
-  sayEl.textContent = "…"; micB.disabled = true;
-  try {
-    const r = await fetch("/api/teacher", { method: "POST", headers: { "Content-Type": "application/json", "x-app-code": appCode }, body: JSON.stringify({ mode: "chat", history: chatHist }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw d.error || "upstream";
-    chatHist.push({ role: "assistant", text: d.text }); try { sessionStorage.setItem("tien.avatarChat", JSON.stringify(chatHist)); } catch (e) {}
-    const parts = String(d.text).split("\n").map((l) => l.match(/^\s*(VI|DE|EN)\s*:\s*(.+)$/i)).filter(Boolean).map((m) => ({ l: m[1].toLowerCase(), t: m[2].replace(/\*\*/g, "").trim() }));
-    await sayAll(parts.length ? parts : [{ l: "vi", t: String(d.text) }]);
-  } catch (e) {
-    sayEl.textContent = "";
-    err.textContent = e === "wrong_code" ? "Der App-Code stimmt nicht." : "Anh chưa trả lời được, thử lại nhé · Gerade keine Antwort, bitte nochmal.";
-  } finally { micB.disabled = false; }
-}
-// Wie das Mikrofon auf der Startseite: läuft weiter, bis 1,8 s Stille; iPhone beendet manchmal früh, dann neu starten.
-let rec = null, recStop = null;
-micB.onclick = () => {
-  if (recStop) { recStop(); return; }
-  err.textContent = ""; heardEl.textContent = "🎙 …";
-  if (!SR) { err.textContent = "Spracherkennung geht hier nicht. Bitte ins Textfeld tippen und dort das Mikrofon der Tastatur nutzen · Hãy dùng micro trên bàn phím."; tin.focus(); return; }
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
-  audioSess("auto");
-  let want = true, txt = "", base = "", timer = 0, fails = 0, lastErr = "";
-  const fin = () => { want = false; clearTimeout(timer); try { rec && rec.stop(); } catch (e) {} };
-  recStop = fin;
-  const done = () => {
-    recStop = null; rec = null; micB.classList.remove("live"); clearTimeout(timer);
-    setTimeout(() => audioSess("playback"), 300);
-    const v = txt.trim();
-    if (v) { tin.value = ""; talk(v); return; }
-    if (lastErr === "not-allowed" || lastErr === "audio-capture") err.textContent = "Bitte Mikrofon erlauben: Einstellungen → Safari → Mikrofon · Hãy cho phép micro.";
-    else if (lastErr === "service-not-allowed") err.textContent = "Spracherkennung ist hier gesperrt. Bitte ins Textfeld tippen und das Tastatur-Mikrofon nutzen.";
-    else heardEl.textContent = "Anh chưa nghe thấy gì · Nichts gehört, bitte nochmal antippen.";
-  };
-  const run = () => {
-    rec = new SR(); rec.lang = "vi-VN"; rec.interimResults = true; rec.continuous = true;
-    rec.onstart = () => { micB.classList.add("live"); if (!txt) heardEl.textContent = "Anh đang nghe… · Ich höre zu…"; };
-    rec.onresult = (e) => { let t = ""; for (const x of e.results) t += x[0].transcript; txt = (base ? base + " " : "") + t; heardEl.textContent = txt; tin.value = txt; clearTimeout(timer); timer = setTimeout(fin, 1800); };
-    rec.onerror = (e) => { lastErr = e.error || ""; fails++; if (["not-allowed", "service-not-allowed", "audio-capture"].includes(lastErr) || fails > 3) want = false; };
-    rec.onend = () => { base = txt; if (txt.trim()) want = false; if (want) { try { run(); return; } catch (e) {} } done(); };
-    rec.start();
-  };
-  try { run(); } catch (e) { recStop = null; micB.classList.remove("live"); err.textContent = "Mikrofon konnte nicht starten. Bitte ins Textfeld tippen."; return; }
-  timer = setTimeout(fin, 10000);
-};
-document.getElementById("talk-go").onclick = () => { const v = tin.value; tin.value = ""; talk(v); };
-tin.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("talk-go").click(); };
 applyFigure();
 </script>
 </body>

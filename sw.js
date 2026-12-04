@@ -1,6 +1,6 @@
 // App-Hülle speichern, damit die App auch ohne Internet startet.
-const SHELL = "tien-shell-v86";
-const FILES = ["./", "index.html", "app.js", "explore.js", "explore2.js", "care.js","daily.js","levels.js","progress.js", "vocab-base.js", "vocab-ex.js", "vocab-more.js", "grammar.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg", "icons/trongdong.svg", "icons/lotus-line.svg"];
+const SHELL = "tien-shell-v87";
+const FILES = ["./", "index.html", "app.js", "explore.js", "explore2.js", "care.js","daily.js","levels.js","progress.js", "vocab-base.js", "vocab-ex.js", "vocab-more.js", "grammar.js", "diag.js", "avatar.html", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg", "icons/trongdong.svg", "icons/lotus-line.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
@@ -18,6 +18,11 @@ self.addEventListener("fetch", (e) => {
   // Sprachpaket: aus dem Paket-Speicher
   if (url.pathname.includes("/packs/")) {
     e.respondWith(caches.open("tien-packs").then((c) => c.match(e.request).then((r) => r || fetch(e.request))));
+    return;
+  }
+  // 3D-Bibliothek (feste Version): einmal laden, dann vom Handy. So startet die 3D-Seite schneller und auch bei schlechtem Netz.
+  if (url.host === "cdn.jsdelivr.net" && url.pathname.includes("@")) {
+    e.respondWith(caches.open("tien-cdn").then((c) => c.match(e.request).then((r) => r || fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()).catch(() => {}); return res; }))));
     return;
   }
   // Schriften von Google: einmal laden, dann speichern
