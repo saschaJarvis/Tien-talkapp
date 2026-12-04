@@ -1,9 +1,9 @@
 // App-Hülle speichern, damit die App auch ohne Internet startet.
-const SHELL = "tien-shell-v7";
-const FILES = ["./", "index.html", "app.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg"];
+const SHELL = "tien-shell-v82";
+const FILES = ["./", "index.html", "app.js", "explore.js", "explore2.js", "care.js","daily.js","levels.js","progress.js", "vocab-base.js", "vocab-ex.js", "vocab-more.js", "grammar.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg", "icons/trongdong.svg", "icons/lotus-line.svg"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(
@@ -25,10 +25,15 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.open(SHELL).then((c) => c.match(e.request).then((r) => r || fetch(e.request).then((res) => { c.put(e.request, res.clone()); return res; }))));
     return;
   }
-  // App: erst Netz (für Updates), sonst gespeicherte Version
-  e.respondWith(
-    fetch(e.request)
-      .then((res) => { if (res.ok && url.origin === location.origin) caches.open(SHELL).then((c) => c.put(e.request, res.clone())); return res; })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match("index.html")))
-  );
+  // App: sofort aus dem Speicher (schneller Start). Jede neue Version hat einen neuen SHELL-Namen,
+  // lädt beim Installieren alle Dateien frisch und lädt die Seite dann einmal neu. So passen die Dateien immer zusammen.
+  if (url.origin === location.origin) {
+    e.respondWith(caches.open(SHELL).then((c) => c.match(e.request, { ignoreSearch: true }).then((hit) => hit ||
+      fetch(e.request, { cache: "no-cache" }).then((res) => {
+        if (res.ok) { const copy = res.clone(); c.put(e.request, copy).catch(() => {}); }
+        return res;
+      }).catch(() => c.match("index.html")))));
+    return;
+  }
+  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
 });
