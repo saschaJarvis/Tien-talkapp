@@ -1559,8 +1559,8 @@ function pRender(){const box=$("p-box");box.replaceChildren();
 function pCodeCard(c){c.innerHTML=`<small>Raum-Code · Mã phòng (geheim halten)</small><b class="pcode"></b><div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center"><button class="chip" data-a="copy">📋 Kopieren</button><button class="chip" data-a="share">📤 Link teilen</button><button class="chip" data-a="out">🚪 Trennen</button></div>`;
   c.querySelector(".pcode").textContent=pair.room;
   const link=location.origin+"/#pair="+pair.room;
-  c.querySelector('[data-a="copy"]').onclick=()=>{try{navigator.clipboard.writeText(pair.room);toast("📋 Kopiert")}catch(e){}};
-  c.querySelector('[data-a="share"]').onclick=()=>{if(navigator.share)navigator.share({title:"Tien TalkApp",text:"Unser Chat 💞",url:link}).catch(()=>{});else{try{navigator.clipboard.writeText(link);toast("📋 Link kopiert")}catch(e){}}};
+  c.querySelector('[data-a="copy"]').onclick=()=>{try{navigator.clipboard.writeText(pair.room).then(()=>toast("📋 Kopiert"),()=>toast("Kopieren ging nicht · Bitte Code abschreiben"))}catch(e){}};
+  c.querySelector('[data-a="share"]').onclick=()=>{if(navigator.share)navigator.share({title:"Tien TalkApp",text:"Unser Chat 💞",url:link}).catch(()=>{});else{try{navigator.clipboard.writeText(link).then(()=>toast("📋 Link kopiert"),()=>toast("Kopieren ging nicht"))}catch(e){}}};
   c.querySelector('[data-a="out"]').onclick=()=>{pair=null;store.set("tien.pair",null);pMsgs=[];store.set("tien.pchat",[]);pRender()}}
 function pSetup(box,code){
   const c=document.createElement("div");c.className="vcard";
