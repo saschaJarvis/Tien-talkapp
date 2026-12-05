@@ -1,74 +1,89 @@
-// 16. Lernfortschritt für Sascha: Tiens Handy misst die Lernzeit und schickt einmal pro Tag eine kleine Zusammenfassung
-// über den gekoppelten Raum („Wir zwei“, pair_items kind 'study'). Saschas Handy zeigt oben: „Tien zuletzt gelernt: …“.
-// Es werden nur Zahlen geschickt (Minuten, Antworten, Level), keine Texte.
+// 16. Tiens Lernzeit für Sascha (v89). Gemessen wird in study.js auf Tiens Handy (auch offline), gespeichert über /api/study.
+// Hier: die Ansicht „📈 Tiens Lernzeit“ (Startseite-Karte auf Saschas Handy, Knopf in den Einstellungen) mit Tag, Bereichen und 14 Tagen.
 (function(){
-if(!window.TT||!window.TTS) return;
+if(!window.TT) return;
 const {$,store}=TT;
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
-const P=()=>store.get("tien.pair",null);
-const dk=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const pad=n=>String(n).padStart(2,"0");
+const dk=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const today=()=>dk(new Date());
-const STUDY=["learn","write","grammar","story","duel","levels","daily"];
-
-// ---------- Tiens Seite: Lernzeit messen ----------
-function studying(){if(document.visibilityState!=="visible")return false;const v=STUDY.find(id=>{const e=document.getElementById("view-"+id);return e&&!e.hidden});
-  return !!v&&!(v==="learn"&&TT.lMode()==="vi")}
-let buf=0;
-function flush(){if(!buf)return;const S=store.get("tien.study",{}),k=today(),x=S[k]||{sec:0,first:Date.now(),last:0};x.sec+=buf;x.last=Date.now();S[k]=x;
-  const keys=Object.keys(S).sort();keys.slice(0,-60).forEach(z=>delete S[z]);store.set("tien.study",S);buf=0}
-setInterval(()=>{if(studying()){buf++;if(buf>=15)flush()}},1000);
-
-function summary(){flush();const S=store.get("tien.study",{})[today()]||{sec:0,last:0},sc=store.get("tien.scores",{}),t0=new Date();t0.setHours(0,0,0,0);
-  const A=[...(sc.de||[]),...(sc.en||[])].filter(x=>x.ts>=t0.getTime()),st=TT.tStats(),ch=store.get("tien.chal",{});
-  return {d:today(),sec:S.sec,last:Math.max(S.last||0,A.length?A[A.length-1].ts:0),ans:A.length,avg:A.length?Math.round(A.reduce((a,x)=>a+x.p,0)/A.length):null,
-    xp:st.xp,lvl:st.lvl,streak:st.streak,chal:ch.d===today()?Object.keys(ch.done||{}).length:0,
-    de:window.TTL?TTL.label("de"):"",en:window.TTL?TTL.label("en"):""}}
-let sending=false;
-async function send(force){const p=P();if(!p||p.me!=="tien"||sending||navigator.onLine===false)return;
-  const s=summary();if(!s.sec&&!s.ans)return;
-  const prev=store.get("tien.study.sent",{});
-  if(!force&&prev.d===s.d&&s.sec-prev.sec<60&&s.ans===prev.ans&&s.chal===prev.chal)return;
-  if(!force&&prev.d===s.d&&Date.now()-(prev.at||0)<120000)return;
-  sending=true;
-  try{const id=await TTS.iPut("study",s);
-    if(prev.id&&prev.d===s.d)TTS.iDel(prev.id).catch(()=>{});   // pro Tag nur eine Zeile behalten
-    store.set("tien.study.sent",{...s,id,at:Date.now()})}catch(e){}
-  sending=false}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")send(true)});
-addEventListener("pagehide",()=>send(true));
-setInterval(()=>send(false),180000);
-setTimeout(()=>send(false),6000);
-
-// ---------- Saschas Seite: Karte oben auf der Startseite ----------
-const fmtT=ts=>{const d=new Date(ts),td=today(),y=new Date(Date.now()-864e5),k=dk(d),hm=d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
-  return (k===td?"heute":k===dk(y)?"gestern":d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"numeric"}))+" "+hm};
+const isSascha=()=>{const p=store.get("tien.pair",null);return store.get("tien.notme",false)===true||!!(p&&p.me==="sascha")};
 const mins=sec=>{const m=Math.round((sec||0)/60);return m<60?m+" Min.":Math.floor(m/60)+" Std. "+(m%60)+" Min."};
-function rows(){const L=store.get("tien.items.study",[]).filter(x=>x.sender==="tien"&&x.meta&&x.meta.d),by={};
-  L.forEach(x=>{const m=x.meta;if(!by[m.d]||x.id>by[m.d].id)by[m.d]={...m,id:x.id}});return Object.values(by).sort((a,b)=>a.d<b.d?1:-1)}
-function renderCard(){const c=$("h-tien");if(!c)return;const p=P();if(!p||p.me!=="sascha"){c.hidden=true;return}c.hidden=false;
-  const R=rows(),last=R[0];
-  if(!last){c.innerHTML=`<div class="dch-row"><span class="dch-ic">📈</span><div class="dch-tx"><b>Tiens Lernen</b><small>Noch keine Daten. Sobald Tien lernt, steht es hier.</small></div></div>`;return}
-  const t=R.find(r=>r.d===today());
+const NAMES={learn:"Lehrer",vocab:"Vokabeln",levels:"Lernstufen & Kartei",daily:"Tages-Challenge",grammar:"Grammatik",write:"Schreiben",story:"Erzählungen",duel:"Duell",phrases:"Sätze","3d":"3D-Sascha",home:"Startseite",
+  translate:"Übersetzer",convo:"Gespräch",photo:"Foto",pair:"Chat",letters:"Liebesbriefe",explore:"Entdecken",care:"Anweisungen",old:"Lernen (alte Messung)"};
+const LEARN=new Set(["learn","vocab","levels","daily","grammar","write","story","duel","phrases","3d","home","old"]);
+const fmtDay=k=>{if(k===today())return "Heute";const y=new Date(Date.now()-864e5);if(k===dk(y))return "Gestern";return new Date(k+"T12:00").toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"numeric"})};
+const fmtTs=ts=>{const d=new Date(ts);return fmtDay(dk(d))+" "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})};
+
+let data=store.get("tien.study.view",null), loading=false, err="", sel=today();
+async function load(){if(loading)return;const code=TT.appCode();if(!code){err="Kein App-Code in den Einstellungen.";return}
+  loading=true;err="";
+  try{const r=await fetch("/api/study?days=14",{headers:{"x-app-code":code}});const j=await r.json().catch(()=>({}));
+    if(j&&j.ok){data={days:j.days,at:Date.now()};store.set("tien.study.view",data)}else err=r.status===401?"App-Code stimmt nicht.":"Server gerade nicht erreichbar."}
+  catch(e){err="Kein Internet, zeige den letzten Stand."}
+  loading=false}
+
+// Karte oben auf der Startseite (nur auf Saschas Handy)
+function renderCard(){const c=$("h-tien");if(!c)return;if(!isSascha()){c.hidden=true;return}c.hidden=false;
+  const D=(data&&data.days)||[],t=D.find(d=>d.d===today()),last=D.find(d=>d.l);
   c.innerHTML=`<div class="dch-row"><span class="dch-ic">📈</span><div class="dch-tx"><b></b><small></small></div><span class="tp-lv"></span></div>`;
-  c.querySelector("b").textContent="Tien zuletzt gelernt: "+(last.last?fmtT(last.last):last.d);
-  c.querySelector("small").textContent=t?("Heute "+mins(t.sec)+" · "+t.ans+" Antworten"+(t.avg!=null?" ("+t.avg+" %)":"")+" · Challenge "+t.chal+"/5"):"Heute noch nicht gelernt";
-  c.querySelector(".tp-lv").textContent="🔥 "+(last.streak||0);
-  c.onclick=openList}
-function openList(){const v=document.getElementById("view-tprog");if(!v)return;document.querySelectorAll(".tabbar button").forEach(x=>x.setAttribute("aria-selected","false"));document.querySelectorAll(".view").forEach(x=>x.hidden=x!==v);window.scrollTo(0,0);
-  const b=$("tp-box");b.replaceChildren();b.append(el("h2","gtitle","📈 Tiens Lernen"));const R=rows(),last=R[0];
-  if(last){const k=el("div","tpkpi");[["🏆","Level",last.lvl],["⭐","XP",last.xp],["🔥","Tage am Stück",last.streak],["🎓","Deutsch",last.de||"–"],["🎓","Englisch",last.en||"–"]].forEach(([e,l,v])=>{const d=el("div");d.append(el("small",null,e+" "+l),el("b",null,String(v)));k.append(d)});b.append(k)}
-  const max=Math.max(60,...R.slice(0,14).map(r=>r.sec||0));
-  const days=[];for(let i=0;i<14;i++){const d=new Date(Date.now()-i*864e5);days.push(dk(d))}
-  days.forEach(dd=>{const r=R.find(x=>x.d===dd),row=el("div","tprow");const d=new Date(dd+"T12:00");
-    row.append(el("span","tpd",d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"numeric"})));
-    const bar=el("div","tpbar");const i=el("i");i.style.width=(r?Math.max(3,Math.round(100*(r.sec||0)/max)):0)+"%";bar.append(i);row.append(bar);
-    row.append(el("span","tpv",r?mins(r.sec)+" · "+r.ans+" Antw."+(r.avg!=null?" · "+r.avg+" %":""):"–"));b.append(row)});
-  b.append(el("p","note","Gezählt wird die Zeit in Lehrer, Schreiben, Grammatik, Erzählen, Duell, Lernstufen und Challenges. Tiens Handy schickt nur Zahlen, keine Texte."));
-  const bk=el("button","chip","‹ Start");bk.onclick=()=>{const t=document.querySelector('.tabbar button[data-view="home"]');if(t)t.click()};b.append(bk)}
-async function pull(){const p=P();if(!p||p.me!=="sascha")return renderCard();await TTS.iList("study").catch(()=>{});renderCard()}
+  c.querySelector("b").textContent="Tiens Lernzeit heute: "+(t?mins(t.learn):"0 Min.");
+  c.querySelector("small").textContent=last?("Zuletzt aktiv: "+fmtTs(last.l)+(t&&t.a?" · "+t.a+" Antworten":"")):"Noch keine Daten. Sobald Tien lernt, steht es hier.";
+  c.querySelector(".tp-lv").textContent=last&&last.st?"🔥 "+last.st:"";
+  c.onclick=open}
+
+function show(){const v=document.getElementById("view-tprog");if(!v)return;document.querySelectorAll(".tabbar button").forEach(x=>x.setAttribute("aria-selected","false"));document.querySelectorAll(".view").forEach(x=>x.hidden=x!==v);window.scrollTo(0,0)}
+async function open(){const s=$("settings");if(s)s.hidden=true;show();sel=today();render();await load();render();renderCard()}
+
+function render(){const b=$("tp-box");if(!b)return;b.replaceChildren();
+  b.append(el("h2","gtitle","📈 Tiens Lernzeit"));
+  const D=(data&&data.days)||[];
+  const st=el("p","note",loading?"Lade…":err?err:(data?"Stand: "+fmtTs(data.at):""));st.style.margin="0";b.append(st);
+  // gewählter Tag
+  const t=D.find(d=>d.d===sel)||{d:sel,s:{},learn:0,other:0,a:0,k:0};
+  const card=el("div","tpday");
+  card.append(el("small",null,fmtDay(sel)+" gelernt"),el("b","tpbig",mins(t.learn)));
+  const facts=[];if(t.a)facts.push("✍️ "+t.a+" Antworten"+(t.p!=null?" · Schnitt "+t.p+" %":""));if(t.k)facts.push("🗂 "+t.k+" Karteikarten");if(t.ch)facts.push("🏆 Challenge "+t.ch+"/5");if(t.lt)facts.push("🎓 Stufentest");
+  if(t.f&&t.l)facts.push("🕒 "+new Date(t.f).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" bis "+new Date(t.l).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr");
+  if(facts.length)card.append(el("small","tpfacts",facts.join("  ·  ")));
+  const secs=Object.entries(t.s||{}).filter(([,v])=>v>=10).sort((a,b)=>b[1]-a[1]);
+  const lmax=Math.max(60,...secs.map(x=>x[1]));
+  secs.filter(([k])=>LEARN.has(k)).forEach(([k,v])=>card.append(bar(NAMES[k]||k,v,lmax,false)));
+  const oth=secs.filter(([k])=>!LEARN.has(k));
+  if(oth.length){card.append(el("small","tpsub","Sonst in der App (zählt nicht als Lernen): "+mins(t.other)));oth.forEach(([k,v])=>card.append(bar(NAMES[k]||k,v,lmax,true)))}
+  if(!secs.length)card.append(el("small","tpfacts",sel===today()?"Heute noch nichts. Die Zahlen kommen, sobald Tiens Handy online ist.":"An diesem Tag nichts gemessen."));
+  b.append(card);
+  // 14 Tage
+  const days=[];for(let i=0;i<14;i++)days.push(dk(new Date(Date.now()-i*864e5)));
+  const max=Math.max(600,...D.map(r=>r.learn||0));
+  const wk=D.filter(r=>days.slice(0,7).includes(r.d)),wsum=wk.reduce((a,r)=>a+(r.learn||0),0),wd=wk.filter(r=>r.learn>=60).length;
+  b.append(el("p","note","Letzte 7 Tage: "+mins(wsum)+" an "+wd+(wd===1?" Tag.":" Tagen.")+" Tippe auf einen Tag für Details."));
+  days.forEach(dd=>{const r=D.find(x=>x.d===dd),row=el("button","tprow"+(dd===sel?" on":""));
+    row.append(el("span","tpd",fmtDay(dd)));
+    const br=el("div","tpbar");const i=el("i");i.style.width=(r&&r.learn?Math.max(3,Math.round(100*r.learn/max)):0)+"%";br.append(i);row.append(br);
+    row.append(el("span","tpv",r?mins(r.learn)+(r.a?" · "+r.a+" Antw.":"")+(r.p!=null?" · "+r.p+" %":""):"–"));
+    row.onclick=()=>{sel=dd;render()};b.append(row)});
+  // Stand
+  const last=D.find(d=>d.xp!=null);
+  if(last){const k=el("div","tpkpi");[["🏆","Level",last.lvl],["⭐","XP",last.xp],["🔥","Tage am Stück",last.st],["🎓","Deutsch",last.de||"–"],["🎓","Englisch",last.en||"–"]].forEach(([e,l,v])=>{const d=el("div");d.append(el("small",null,e+" "+l),el("b",null,String(v==null?"–":v)));k.append(d)});b.append(k)}
+  // Dieses Handy
+  const me=el("div","tpme");const lab=el("label","row");lab.style.gap="10px";lab.style.alignItems="center";
+  const cb=el("input");cb.type="checkbox";cb.checked=store.get("tien.notme",false)===true;cb.style.width="22px";cb.style.height="22px";
+  cb.onchange=()=>{window.STUDY&&STUDY.flush();store.set("tien.notme",cb.checked);renderCard()};
+  const sp=el("span",null,"Das ist Saschas Handy (hier nicht mitzählen)");lab.append(cb,sp);me.append(lab);b.append(me);
+  const tg=el("button","chip","📨 Tagesbericht jetzt per Telegram schicken");tg.style.alignSelf="flex-start";const tgm=el("p","note","");tgm.style.margin="0";
+  tg.onclick=async()=>{tgm.textContent="Sende…";try{const r=await fetch("/api/study?report=1",{headers:{"x-app-code":TT.appCode()||""}});const j=await r.json().catch(()=>({}));
+    tgm.textContent=j.ok?"✓ Geschickt. Jeden Abend kommt der Bericht automatisch.":j.error==="no_token"?"Telegram ist noch nicht eingerichtet (Schlüssel fehlt bei Vercel).":j.error==="no_chat"?"Bitte im Telegram-Bot einmal „Start“ drücken, dann nochmal.":"Hat nicht geklappt, später nochmal."}catch(e){tgm.textContent="Kein Internet."}};
+  b.append(tg,tgm);
+  b.append(el("p","note","Gezählt wird nur, wenn die App offen ist und Tien in den letzten 90 Sekunden etwas getippt hat, auch ohne Internet. Die Zahlen kommen nach, sobald ihr Handy wieder online ist. Es werden nur Zeiten und Zahlen geschickt, keine Texte."));
+  const bk=el("button","chip","‹ Start");bk.onclick=()=>{const x=document.querySelector('.tabbar button[data-view="home"]');if(x)x.click()};b.append(bk)}
+function bar(name,v,max,dim){const r=el("div","tpsec"+(dim?" dim":""));r.append(el("span",null,name));const br=el("div","tpbar");const i=el("i");i.style.width=Math.max(3,Math.round(100*v/max))+"%";br.append(i);r.append(br,el("span","tpv",mins(v)));return r}
+
+async function pull(){if(!isSascha())return renderCard();await load();renderCard()}
 document.getElementById("tab-home")?.addEventListener("click",()=>setTimeout(pull,50));
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pull()});
-setInterval(()=>{if(document.visibilityState==="visible"&&!$("view-home").hidden)pull()},120000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&isSascha())pull()});
+setInterval(()=>{if(document.visibilityState==="visible"&&isSascha()&&!$("view-home").hidden)pull()},180000);
+$("tp-open")?.addEventListener("click",open);
 renderCard();setTimeout(pull,1500);
-window.TTP={send,summary,pull};
+window.TTP={open,load,pull};
 })();

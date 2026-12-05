@@ -449,6 +449,9 @@ header{position:relative;z-index:1}
 .lvboxes{display:flex;gap:6px;justify-content:space-between}.lvboxes span{flex:1;border:1px solid var(--line);border-radius:10px;padding:6px 2px;text-align:center;background:var(--panel);display:flex;flex-direction:column}.lvboxes small{font-size:.65rem;color:var(--muted)}
 .dopts.one{grid-template-columns:1fr}.lvparts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.lvparts span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.8rem}
 .dch.tprog{background:linear-gradient(135deg,rgba(111,211,155,.22),rgba(34,24,21,.9) 70%);border-color:rgba(111,211,155,.6)}.tp-lv{font-weight:700;color:var(--gold);font-size:.9rem}
+.tpday{border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--panel);display:flex;flex-direction:column;gap:6px}.tpbig{font-size:1.8rem;color:var(--gold)}.tpfacts{color:var(--muted);font-size:.8rem}.tpsub{color:var(--muted);font-size:.75rem;margin-top:6px}
+.tpsec{display:grid;grid-template-columns:120px 1fr 74px;gap:8px;align-items:center;font-size:.8rem}.tpsec .tpv{grid-column:auto;text-align:right}.tpsec.dim{opacity:.6}
+button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}button.tprow.on{background:rgba(217,166,70,.12);border-radius:8px}.tpme{border-top:1px solid var(--line);padding-top:8px}
 .tpkpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.tpkpi div{border:1px solid var(--line);border-radius:14px;padding:8px 10px;background:var(--panel);display:flex;flex-direction:column}.tpkpi small{color:var(--muted);font-size:.72rem}.tpkpi b{font-size:1.1rem}
 .tprow{display:grid;grid-template-columns:78px 1fr;gap:2px 10px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}.tpd{font-size:.8rem;color:var(--muted)}.tpbar{height:10px;border-radius:6px;background:rgba(22,15,13,.7);overflow:hidden}.tpbar i{display:block;height:100%;background:linear-gradient(90deg,#6FD39B,#D9A646);border-radius:6px}.tpv{grid-column:2;font-size:.78rem}
 .home a.ava-ring{position:relative;text-decoration:none}.b3d{position:absolute;right:6px;bottom:6px;background:linear-gradient(180deg,#E0B457,#C9962F);color:#2a1a10;font-weight:800;font-size:.72rem;border-radius:999px;padding:3px 8px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
@@ -986,9 +989,10 @@ header{position:relative;z-index:1}
     <button class="chip" id="song-pick" style="align-self:flex-start">🎵 Bài hát chào mừng · Begrüßungslied wählen</button>
     <input type="file" id="song-file" accept="audio/*,.m4a,.mp3" hidden>
     <button class="chip" id="w-again" style="align-self:flex-start">❤ Lời chào của Sascha · Saschas Begrüßung</button>
+    <button class="chip" id="tp-open" style="align-self:flex-start">📈 Tiens Lernzeit ansehen (für Sascha)</button>
     <button class="chip" id="tg-test" style="align-self:flex-start">📨 Telegram testen (für Sascha)</button>
     <p class="note" id="tg-msg" style="margin:0"></p>
-    <p class="note" style="margin:0">Phiên bản · Version 88 (3D-Sascha auf der Startseite)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 89 (Tiens echte Lernzeit für Sascha)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
@@ -1003,5 +1007,6 @@ header{position:relative;z-index:1}
 <script src="levels.js"></script>
 <script src="daily.js"></script>
 <script src="progress.js"></script>
+<script src="study.js"></script>
 </body>
 </html>
