@@ -4,6 +4,12 @@
 (function(){
 const START="2026-12-07";
 const LIST=[
+  {vi:"Chào buổi sáng, em yêu. Em là người đầu tiên anh nghĩ đến.",de:"Guten Morgen, mein Schatz. Du bist das Erste, an das ich denke."},
+  {vi:"Anh yêu nụ cười của em. Nụ cười ấy làm mỗi ngày của anh sáng hơn.",de:"Ich liebe dein Lachen, es macht jeden Tag heller."},
+  {vi:"Anh tự hào về em, vì em học tiếng Đức thật dũng cảm.",de:"Ich bin stolz auf dich, wie mutig du Deutsch lernst."},
+  {vi:"Dù em ở đâu, trái tim anh luôn ở bên em.",de:"Egal wo du bist, mein Herz ist bei dir."},
+  {vi:"Cảm ơn em vì đã có mặt trên đời này.",de:"Danke, dass es dich gibt."},
+  {vi:"Em là nhà của anh.",de:"Du bist mein Zuhause."}
 ];
 const DEMO=[
   {vi:"Chào buổi sáng, em yêu. Mỗi sáng thức dậy, người đầu tiên anh nghĩ đến là em.",de:"Guten Morgen, mein Schatz. Jeden Morgen bist du der erste Mensch, an den ich denke."},
