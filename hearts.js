@@ -15,7 +15,19 @@ const LIST=[
   {vi:"Đôi mắt em là nơi anh yêu nhất.",de:"Deine Augen sind mein Lieblingsort."},
   {vi:"Anh ước được thức dậy bên em mỗi ngày.",de:"Ich wünsche mir, jeden Tag mit dir aufzuwachen."},
   {vi:"Em làm anh trở thành người tốt hơn.",de:"Du machst mich zu einem besseren Menschen."},
-  {vi:"Mỗi ngày anh lại học cách yêu em nhiều hơn.",de:"Ich lerne jeden Tag mehr, dich zu lieben."}
+  {vi:"Mỗi ngày anh lại học cách yêu em nhiều hơn.",de:"Ich lerne jeden Tag mehr, dich zu lieben."},
+  {vi:"Mỗi khi nghĩ đến em, anh lại mỉm cười.",de:"Wenn ich an dich denke, muss ich lächeln."},
+  {vi:"Em mạnh mẽ hơn em nghĩ.",de:"Du bist stärker, als du glaubst."},
+  {vi:"Mỗi ngày bên em là một món quà.",de:"Jeder Tag mit dir ist ein Geschenk."},
+  {vi:"Anh luôn giữ em thật chặt trong tâm trí.",de:"Ich halte dich in meinen Gedanken ganz fest."},
+  {vi:"Em thật đẹp, cả bên trong lẫn bên ngoài.",de:"Du bist wunderschön, innen und außen."},
+  {vi:"Anh mong chờ tất cả những gì chúng ta sẽ còn cùng nhau trải qua.",de:"Ich freue mich auf alles, was wir noch erleben."},
+  {vi:"Bên em, anh được là chính mình.",de:"Bei dir kann ich ganz ich selbst sein."},
+  {vi:"Em là ánh nắng của anh.",de:"Du bist mein Sonnenschein."},
+  {vi:"Anh tin em và tin vào chúng ta.",de:"Ich glaube an dich und an uns."},
+  {vi:"Giọng nói của em là bản nhạc anh yêu nhất.",de:"Deine Stimme ist meine Lieblingsmusik."},
+  {vi:"Anh rất biết ơn vì có em trong cuộc đời anh.",de:"Ich bin so dankbar, dass du in meinem Leben bist."},
+  {vi:"Mãi mãi là Sascha của em.",de:"Für immer dein Sascha."}
 ];
 const DEMO=[
   {vi:"Chào buổi sáng, em yêu. Mỗi sáng thức dậy, người đầu tiên anh nghĩ đến là em.",de:"Guten Morgen, mein Schatz. Jeden Morgen bist du der erste Mensch, an den ich denke."},
