@@ -55,11 +55,14 @@ const HE=["💗","💖","💕","❤️","💝","🌹","💓","💞"];
 // Startseiten-Karte (ganz oben)
 function card(){let c=$("mh-card");const home=document.querySelector("#view-home .home");if(!home)return;
   const d=today();if(d<1){if(c)c.remove();return}
-  if(!c){c=document.createElement("button");c.id="mh-card";c.className="mh-card";home.prepend(c);c.onclick=()=>open(Math.min(d,H.length))}
-  const n=Math.min(d,H.length),done=opened().includes(n),end=d>H.length;
+  // Das älteste noch nicht geöffnete Herz wartet, bis Tien die App öffnet (auch nachts, auch nach ausgelassenen Tagen)
+  const op=opened(),last=Math.min(d,H.length);let n=last;for(let i=1;i<=last;i++){if(!op.includes(i)){n=i;break}}
+  const done=op.includes(n),end=d>H.length&&done;
+  if(!c){c=document.createElement("button");c.id="mh-card";c.className="mh-card";home.prepend(c)}
+  c.onclick=()=>open(n);
   c.classList.toggle("done",done||end);
   c.innerHTML=end?`<span class="mh-h">💞</span><span><b>${H.length} trái tim của anh</b><small>Chạm để đọc lại · Alle ${H.length} Herzen von Sascha</small></span>`
-   :done?`<span class="mh-h">💗</span><span><b>Trái tim thứ ${n} · Herz ${n}/${H.length}</b><small>Hẹn em sáng mai nhé ☀️ · Bis morgen früh</small></span>`
+   :done?`<span class="mh-h">💗</span><span><b>Trái tim thứ ${n} · Herz ${n}/${H.length}</b><small>Ngày mai anh lại có một trái tim cho em 💗 · Morgen wartet das nächste Herz</small></span>`
    :`<span class="mh-h">💗</span><span><b>Trái tim buổi sáng</b><small>Anh có điều muốn nói với em. Chạm vào nhé · Ein Herz von Sascha, antippen</small></span>`}
 let ov;
 function shell(){if(ov)return ov;ov=document.createElement("div");ov.className="mh-ov";ov.hidden=true;document.body.append(ov);return ov}
@@ -80,9 +83,9 @@ function show(n,grid){const o=shell(),h=H[n-1];o.querySelectorAll(".mh-big,.mh-t
   p.querySelector(".mh-day").textContent=`Trái tim thứ ${n} · Herz ${n} von ${H.length}`;
   p.querySelector(".mh-vi").textContent=h.vi;p.querySelector(".mh-de").textContent=h.de||"";if(!h.de)p.querySelector(".mh-de").remove();
   const g=p.querySelector(".mh-grid"),d=today(),op=opened();
-  for(let i=1;i<=H.length;i++){const b=document.createElement("button");const ok=i<=d&&(op.includes(i)||i<d);
+  for(let i=1;i<=H.length;i++){const b=document.createElement("button");const ok=op.includes(i);
     b.textContent=ok?HE[i%HE.length]:(i<=d?"💗":"🔒");b.disabled=i>d;b.className=(ok?"on":"")+(i===n?" cur":"");b.setAttribute("aria-label","Herz "+i);
-    b.onclick=()=>{hush();if(!op.includes(i)&&i===d){open(i);return}show(i,true)};g.append(b)}
+    b.onclick=()=>{hush();if(!op.includes(i)){open(i);return}show(i,true)};g.append(b)}
   if(grid)g.hidden=false;
   p.querySelector('[data-a="say"]').onclick=()=>say(h.vi);
   p.querySelector('[data-a="all"]').onclick=()=>{g.hidden=!g.hidden};
