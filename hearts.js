@@ -70,18 +70,18 @@ const css=document.createElement("style");css.textContent=`
 .mh-card.done .mh-h{animation:none}
 .mh-card b{display:block;font-family:var(--serif,serif);font-style:italic;font-size:1.15rem;color:#F7C6CF}
 .mh-card small{display:block;color:var(--muted,#bba);font-size:.78rem;margin-top:2px}
-@keyframes mhbeat{0%,100%{transform:scale(1)}15%{transform:scale(1.18)}30%{transform:scale(1)}45%{transform:scale(1.12)}}
+@keyframes mhbeat{0%,100%{scale:1}15%{scale:1.18}30%{scale:1}45%{scale:1.12}}
 @keyframes mhglow{0%,100%{box-shadow:0 0 0 0 rgba(232,120,140,0)}50%{box-shadow:0 0 22px 2px rgba(232,120,140,.45)}}
-.mh-ov{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;padding:20px;overflow:hidden;background:radial-gradient(circle at 50% 38%,rgba(214,70,100,.55),rgba(10,6,5,.94))}
+.mh-ov{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;padding:20px;overflow-x:hidden;overflow-y:auto;background:radial-gradient(circle at 50% 38%,rgba(214,70,100,.55),rgba(10,6,5,.94))}
 .mh-ov[hidden]{display:none}
 .mh-fl{position:absolute;inset:0;pointer-events:none}.mh-fl i{position:absolute;bottom:-40px;font-style:normal;animation:mhup 6s linear infinite;font-family:initial}
 @keyframes mhup{to{transform:translateY(-115vh) rotate(30deg);opacity:0}}
-.mh-big{position:relative;font-size:7rem;line-height:1;background:none;border:0;cursor:pointer;animation:mhbeat 1.2s ease-in-out infinite;font-family:initial;filter:drop-shadow(0 0 26px rgba(255,120,150,.7))}
+.mh-big{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:2;font-size:7rem;line-height:1;background:none;border:0;cursor:pointer;animation:mhbeat 1.2s ease-in-out infinite;font-family:initial;filter:drop-shadow(0 0 26px rgba(255,120,150,.7))}
 .mh-big.pop{animation:mhpop .7s ease forwards}
-@keyframes mhpop{40%{transform:scale(1.35)}100%{transform:scale(3);opacity:0}}
+@keyframes mhpop{40%{scale:1.35}100%{scale:3;opacity:0}}
 .mh-tap{position:absolute;bottom:18%;left:0;right:0;text-align:center;color:#F7C6CF;font-size:.95rem;animation:mhfade 2s ease-in-out infinite}
 @keyframes mhfade{50%{opacity:.4}}
-.mh-paper{position:relative;max-width:390px;width:100%;display:flex;flex-direction:column;gap:12px;text-align:center;background:linear-gradient(180deg,#FBF3E6,#F1E1C8);color:#3A2420;border-radius:22px;padding:24px 20px 20px;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:mhin .7s cubic-bezier(.2,1.3,.4,1)}
+.mh-paper{position:relative;box-sizing:border-box;max-width:390px;width:100%;display:flex;flex-direction:column;gap:12px;text-align:center;background:linear-gradient(180deg,#FBF3E6,#F1E1C8);color:#3A2420;border-radius:22px;padding:24px 20px 20px;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:mhin .7s cubic-bezier(.2,1.3,.4,1)}
 @keyframes mhin{from{transform:translateY(30px) scale(.85);opacity:0}}
 .mh-paper .mh-day{font-size:.7rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#B5485A}
 .mh-paper .mh-vi{font-family:var(--serif,serif);font-style:italic;font-size:1.45rem;line-height:1.4;margin:0}
@@ -94,6 +94,15 @@ const css=document.createElement("style");css.textContent=`
 .mh-grid button{aspect-ratio:1;border-radius:12px;border:1px solid rgba(181,72,90,.3);background:rgba(181,72,90,.08);font-size:1.1rem;cursor:pointer;font-family:initial;padding:0}
 .mh-grid button.on{background:rgba(181,72,90,.22)}.mh-grid button.cur{outline:2px solid #B5485A}
 .mh-grid button:disabled{opacity:.45;cursor:default}
+.mh-3d{position:fixed;inset:0;z-index:2;cursor:pointer;touch-action:none}.mh-3d canvas{display:block;width:100%;height:100%}
+.mh-tap{z-index:3;pointer-events:none}
+.mh-col{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:390px;margin:auto;transition:opacity .6s}
+.mh-col.wait{opacity:0;pointer-events:none}
+.mh-ava{position:relative;width:200px;height:200px;border-radius:50%;overflow:hidden;border:2px solid rgba(243,213,142,.7);box-shadow:0 0 40px rgba(255,120,150,.45);background:radial-gradient(circle at 50% 45%,rgba(217,166,70,.25),rgba(34,24,21,.9))}
+.mh-ava img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .6s}
+.mh-ava iframe{position:absolute;inset:-10% -25% -30%;width:150%;height:140%;border:0;background:transparent;pointer-events:none;opacity:0;transition:opacity .8s}
+.mh-col.on3d .mh-ava iframe{opacity:1}.mh-col.on3d .mh-ava img{opacity:0}
+.mh-paper .mh-vi{font-size:1.35rem}
 `;document.head.append(css);
 const HE=["💗","💖","💕","❤️","💝","🌹","💓","💞"];
 // Startseiten-Karte (ganz oben)
@@ -108,18 +117,84 @@ function card(){let c=$("mh-card");const home=document.querySelector("#view-home
   c.innerHTML=end?`<span class="mh-h">💞</span><span><b>${H.length} trái tim của anh</b><small>Chạm để đọc lại · Alle ${H.length} Herzen von Sascha</small></span>`
    :done?`<span class="mh-h">💗</span><span><b>Trái tim thứ ${n} · Herz ${n}/${H.length}</b><small>Ngày mai anh lại có một trái tim cho em 💗 · Morgen wartet das nächste Herz</small></span>`
    :`<span class="mh-h">💗</span><span><b>Trái tim buổi sáng</b><small>Anh có điều muốn nói với em. Chạm vào nhé · Ein Herz von Sascha, antippen</small></span>`}
-let ov;
+let ov,col,ava=null,avaReady=false,avaWait=[];
+const T3="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+const can3d=()=>{try{const c=document.createElement("canvas");return !!(c.getContext("webgl2")||c.getContext("webgl"))}catch(e){return false}};
 function shell(){if(ov)return ov;ov=document.createElement("div");ov.className="mh-ov";ov.hidden=true;document.body.append(ov);return ov}
 function floaters(){const f=document.createElement("div");f.className="mh-fl";for(let i=0;i<18;i++){const e=document.createElement("i");e.textContent=HE[i%HE.length];e.style.left=(Math.random()*100)+"%";e.style.fontSize=(14+Math.random()*22)+"px";e.style.animationDelay=(Math.random()*6)+"s";e.style.animationDuration=(5+Math.random()*4)+"s";f.append(e)}return f}
-function say(t){try{if(typeof speakQueue==="function")speakQueue([{t,lang:"vi"}])}catch(e){}}
-function hush(){try{speechSynthesis.cancel()}catch(e){}try{if(typeof SV!=="undefined"&&SV.el)SV.el.pause()}catch(e){}}
-function open(n){const o=shell();o.replaceChildren(floaters());o.hidden=false;document.body.style.overflow="hidden";
-  if(!opened().includes(n)){const b=document.createElement("button");b.className="mh-big";b.textContent="💗";b.setAttribute("aria-label","Herz öffnen");
-    const t=document.createElement("div");t.className="mh-tap";t.textContent="Chạm vào trái tim · Herz antippen";
-    b.onclick=()=>{b.onclick=null;try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}b.classList.add("pop");t.remove();
-      const L=opened();L.push(n);st.set(KEY,L);setTimeout(()=>{show(n);say(H[n-1].vi)},650);card()};
-    o.append(b,t)}else show(n)}
-function show(n,grid){const o=shell(),h=H[n-1];o.querySelectorAll(".mh-big,.mh-tap,.mh-paper").forEach(x=>x.remove());
+function hush(){try{speechSynthesis.cancel()}catch(e){}try{if(typeof SV!=="undefined"&&SV.el)SV.el.pause()}catch(e){}avaPost({type:"avatar-talk",on:false})}
+// ---- 3D-Sascha im Herz-Fenster (gleiche Figur wie auf der Startseite), spricht mit Saschas Stimme ----
+function avaPost(m){try{if(ava&&avaReady)ava.contentWindow.postMessage(m,location.origin)}catch(e){}}
+try{if(typeof Hero!=="undefined"&&Hero&&Hero.talk){const o=Hero.talk;Hero.talk=(on,t)=>{o(on,t);if(ov&&!ov.hidden)avaPost({type:"avatar-talk",on,text:String(t||"")})}}}catch(e){}
+addEventListener("message",e=>{if(e.origin!==location.origin||!ava||e.source!==ava.contentWindow||!e.data)return;
+  if(e.data.type==="avatar-ready"){avaReady=true;col&&col.classList.add("on3d");avaWait.splice(0).forEach(f=>f())}
+  if(e.data.type==="avatar-fail"){ava.remove();ava=null;avaWait.splice(0).forEach(f=>f())}});
+function makeCol(){const o=shell();col=document.createElement("div");col.className="mh-col";
+  const a=document.createElement("div");a.className="mh-ava";a.innerHTML='<img src="icons/sascha.jpg" alt="Sascha">';col.append(a);
+  avaReady=false;ava=null;
+  try{if(localStorage.getItem("tien.hero3d")!=="false"&&can3d()){ava=document.createElement("iframe");ava.title="Sascha 3D";ava.setAttribute("aria-hidden","true");ava.tabIndex=-1;ava.src="avatar.html?hero=1";a.append(ava)}}catch(e){}
+  o.append(col);return col}
+function whenAva(f){if(!ava||avaReady){f();return}let done=false;const g=()=>{if(!done){done=true;f()}};avaWait.push(g);setTimeout(g,3500)}
+function say(t){whenAva(()=>{try{if(typeof speakQueue==="function")speakQueue([{t,lang:"vi"}])}catch(e){}})}
+// ---- 3D-Herz: fliegt auf Tien zu, schlägt, platzt beim Antippen in viele kleine Herzen ----
+function heart3d(host,onBurst){let THREE,ren,raf=0,dead=false;
+  const stop=()=>{dead=true;cancelAnimationFrame(raf);try{ren&&ren.dispose();ren&&ren.forceContextLoss()}catch(e){}host.remove()};
+  const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error("slow")),6000));
+  return Promise.race([import(T3),timeout]).then(m=>{THREE=m;
+    const W=()=>host.clientWidth||innerWidth,Hh=()=>host.clientHeight||innerHeight;
+    ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio||1,2));ren.setSize(W(),Hh());
+    ren.outputColorSpace=THREE.SRGBColorSpace;ren.toneMapping=THREE.ACESFilmicToneMapping;host.append(ren.domElement);
+    const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,W()/Hh(),.1,200);cam.position.set(0,0,16);
+    const fit=()=>{cam.aspect=W()/Hh();cam.position.z=Math.max(17,8.2/(2*Math.tan(20*Math.PI/180)*cam.aspect));cam.updateProjectionMatrix()};fit();
+    const onR=()=>{ren.setSize(W(),Hh());fit()};addEventListener("resize",onR);
+    sc.add(new THREE.HemisphereLight(0xffe6ee,0x2a0a10,1.1));
+    const k1=new THREE.PointLight(0xffb3c6,90,60);k1.position.set(5,6,10);sc.add(k1);
+    const k2=new THREE.PointLight(0xf3d58e,60,60);k2.position.set(-7,-3,8);sc.add(k2);
+    const flash=new THREE.PointLight(0xffffff,0,40);flash.position.set(0,0,4);sc.add(flash);
+    // Herzform (Bezier), dick mit runder Kante
+    const s=new THREE.Shape();s.moveTo(0,-1.6);s.bezierCurveTo(-.5,-1.1,-2.6,-.2,-2.6,1.05);s.bezierCurveTo(-2.6,2.2,-1.6,2.75,-.95,2.75);s.bezierCurveTo(-.4,2.75,-.08,2.4,0,2.05);
+    s.bezierCurveTo(.08,2.4,.4,2.75,.95,2.75);s.bezierCurveTo(1.6,2.75,2.6,2.2,2.6,1.05);s.bezierCurveTo(2.6,-.2,.5,-1.1,0,-1.6);
+    const geo=new THREE.ExtrudeGeometry(s,{depth:.9,bevelEnabled:true,bevelThickness:.55,bevelSize:.45,bevelSegments:10,curveSegments:28});geo.center();
+    const mat=new THREE.MeshPhysicalMaterial({color:0xd81b4f,roughness:.22,metalness:.05,clearcoat:1,clearcoatRoughness:.08,sheen:1,sheenColor:new THREE.Color(0xff8fb1),emissive:0x5a0418,emissiveIntensity:.35});
+    const heart=new THREE.Mesh(geo,mat);sc.add(heart);
+    // goldener Glitzer im Raum
+    const N=260,pg=new THREE.BufferGeometry(),pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=(Math.random()-.5)*30;pos[i*3+1]=(Math.random()-.5)*30;pos[i*3+2]=-Math.random()*40+6}
+    pg.setAttribute("position",new THREE.BufferAttribute(pos,3));const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xf3d58e,size:.12,transparent:true,opacity:.8,depthWrite:false}));sc.add(pts);
+    let t0=performance.now(),phase="fly",burstAt=0,bits=[];
+    const ease=x=>1-Math.pow(1-x,3);
+    function burst(){if(phase!=="beat"&&phase!=="fly")return;phase="burst";burstAt=performance.now();try{navigator.vibrate&&navigator.vibrate([25,50,40])}catch(e){}
+      const small=geo.clone();small.scale(.13,.13,.13);
+      for(let i=0;i<70;i++){const m2=new THREE.Mesh(small,new THREE.MeshPhysicalMaterial({color:[0xd81b4f,0xff5c8a,0xff8fb1,0xf3d58e][i%4],roughness:.3,clearcoat:1,transparent:true}));
+        m2.position.copy(heart.position);const a=Math.random()*Math.PI*2,u=Math.random()*2-1,r=Math.sqrt(1-u*u),sp=6+Math.random()*9;
+        m2.userData={v:new THREE.Vector3(r*Math.cos(a)*sp,u*sp+2,Math.random()*8+2),w:new THREE.Vector3(Math.random()*6,Math.random()*6,Math.random()*6)};sc.add(m2);bits.push(m2)}
+      setTimeout(()=>onBurst(),700)}
+    host.addEventListener("pointerdown",burst);
+    let last=performance.now();
+    function loop(now){if(dead)return;raf=requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-t0)/1000;
+      pts.rotation.y+=dt*.03;pts.position.z=(pts.position.z+dt*3)%12;
+      if(phase==="fly"){const p=Math.min(1,t/2.4),e=ease(p),r=(1-e)*5;heart.position.set(Math.cos(t*3.2)*r,Math.sin(t*3.2)*r*.6+(1-e)*1.5,-60+e*60);
+        heart.rotation.set(0,(1-e)*Math.PI*4+Math.sin(t)*.25,(1-e)*.6);heart.scale.setScalar(.4+.6*e);if(p>=1){phase="beat";t0=now}}
+      else if(phase==="beat"){const b=t%1.1,pulse=b<.14?Math.sin(b/.14*Math.PI)*.1:(b>.26&&b<.4?Math.sin((b-.26)/.14*Math.PI)*.07:0);
+        heart.scale.setScalar(1+pulse);heart.rotation.y=Math.sin(t*.9)*.45;heart.position.y=Math.sin(t*1.3)*.15;k1.intensity=90+pulse*500}
+      else{const bt=(now-burstAt)/1000;
+        if(bt<.18){heart.scale.setScalar(1+bt*2.2);flash.intensity=bt*900}else{heart.visible=false;flash.intensity=Math.max(0,160-(bt-.18)*400)}
+        bits.forEach(m2=>{const d=m2.userData;d.v.y-=dt*7;m2.position.addScaledVector(d.v,dt);m2.rotation.x+=d.w.x*dt;m2.rotation.y+=d.w.y*dt;m2.material.opacity=Math.max(0,1-bt/1.6)});
+        if(bt>1.7){removeEventListener("resize",onR);stop()}}
+      ren.render(sc,cam)}
+    raf=requestAnimationFrame(loop);return {burst,stop};
+  }).catch(e=>{stop();throw e})}
+function emojiHeart(o,n,onBurst){const b=document.createElement("button");b.className="mh-big";b.textContent="💗";b.setAttribute("aria-label","Herz öffnen");
+  b.onclick=()=>{b.onclick=null;try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}b.classList.add("pop");setTimeout(()=>{b.remove();onBurst()},650)};o.append(b)}
+function open(n){const o=shell();hush();o.replaceChildren(floaters());o.hidden=false;document.body.style.overflow="hidden";makeCol();
+  if(opened().includes(n)){show(n);return}
+  col.classList.add("wait");
+  const t=document.createElement("div");t.className="mh-tap";t.textContent="Chạm vào trái tim · Herz antippen";o.append(t);
+  let fired=false;const fire=()=>{if(fired)return;fired=true;t.remove();const L=opened();if(!L.includes(n))L.push(n);st.set(KEY,L);card();col.classList.remove("wait");show(n);say(H[n-1].vi)};
+  if(can3d()){const host=document.createElement("div");host.className="mh-3d";o.append(host);
+    heart3d(host,fire).catch(e=>{try{console.warn("heart3d",e);window.diag&&window.diag("heart3d",String(e&&e.message||e))}catch(x){}if(!fired)emojiHeart(o,n,fire)})}
+  else emojiHeart(o,n,fire)}
+function close(){hush();const o=shell();o.hidden=true;o.replaceChildren();col=null;ava=null;avaReady=false;document.body.style.overflow=""}
+function show(n,grid){const o=shell(),h=H[n-1];if(!col)makeCol();col.querySelectorAll(".mh-paper").forEach(x=>x.remove());
   const p=document.createElement("div");p.className="mh-paper";
   p.innerHTML=`<div class="mh-day"></div><p class="mh-vi"></p><p class="mh-de"></p><div class="mh-sig">— Anh Sascha ❤️</div>
   <div class="mh-row"><button class="mh-btn" data-a="say">🔊 Nghe anh nói · Anhören</button><button class="mh-btn alt" data-a="all">💞 Tất cả · Alle</button></div>
@@ -133,8 +208,8 @@ function show(n,grid){const o=shell(),h=H[n-1];o.querySelectorAll(".mh-big,.mh-t
   if(grid)g.hidden=false;
   p.querySelector('[data-a="say"]').onclick=()=>say(h.vi);
   p.querySelector('[data-a="all"]').onclick=()=>{g.hidden=!g.hidden};
-  p.querySelector('[data-a="close"]').onclick=()=>{hush();o.hidden=true;document.body.style.overflow=""};
-  o.append(p)}
+  p.querySelector('[data-a="close"]').onclick=close;
+  col.append(p)}
 card();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)card()});
 setInterval(card,60000);
