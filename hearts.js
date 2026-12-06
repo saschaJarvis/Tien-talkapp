@@ -9,7 +9,13 @@ const LIST=[
   {vi:"Anh tự hào về em, vì em học tiếng Đức thật dũng cảm.",de:"Ich bin stolz auf dich, wie mutig du Deutsch lernst."},
   {vi:"Dù em ở đâu, trái tim anh luôn ở bên em.",de:"Egal wo du bist, mein Herz ist bei dir."},
   {vi:"Cảm ơn em vì đã có mặt trên đời này.",de:"Danke, dass es dich gibt."},
-  {vi:"Em là nhà của anh.",de:"Du bist mein Zuhause."}
+  {vi:"Em là nhà của anh.",de:"Du bist mein Zuhause."},
+  {vi:"Ở bên em, mọi thứ đều nhẹ nhàng hơn.",de:"Mit dir fühlt sich alles leichter an."},
+  {vi:"Anh nhớ em, dù em chỉ vừa đi một chút thôi.",de:"Ich vermisse dich, auch wenn du nur kurz weg bist."},
+  {vi:"Đôi mắt em là nơi anh yêu nhất.",de:"Deine Augen sind mein Lieblingsort."},
+  {vi:"Anh ước được thức dậy bên em mỗi ngày.",de:"Ich wünsche mir, jeden Tag mit dir aufzuwachen."},
+  {vi:"Em làm anh trở thành người tốt hơn.",de:"Du machst mich zu einem besseren Menschen."},
+  {vi:"Mỗi ngày anh lại học cách yêu em nhiều hơn.",de:"Ich lerne jeden Tag mehr, dich zu lieben."}
 ];
 const DEMO=[
   {vi:"Chào buổi sáng, em yêu. Mỗi sáng thức dậy, người đầu tiên anh nghĩ đến là em.",de:"Guten Morgen, mein Schatz. Jeden Morgen bist du der erste Mensch, an den ich denke."},
