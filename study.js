@@ -46,22 +46,26 @@
     return false;
   }
 
-  var buf = {}, bufN = 0;
+  var buf = {}, bufN = 0, bufH = {};
+  // Lern-Bereiche (wie LEARN in api/study.js): nur diese zählen in der Stunden-Kurve (x.h, 24 Werte) für die Statistik auf der Startseite
+  var LEARNS = { learn: 1, vocab: 1, levels: 1, daily: 1, grammar: 1, write: 1, story: 1, duel: 1, phrases: 1, "3d": 1, home: 1 };
   function day(S, k) { return S[k] = S[k] || { s: {}, k: 0, lt: 0 }; }
   function touch(k) { var d = get(K + ".dirty", []); if (d.indexOf(k) < 0) { d.push(k); set(K + ".dirty", d.slice(-70)); } }
   function flush() {
     if (!bufN) return;
     var S = get(K, {}), k = today(), x = day(S, k), now = Date.now();
     Object.keys(buf).forEach(function (s) { x.s[s] = (x.s[s] || 0) + buf[s]; });
+    if (Object.keys(bufH).length) { var h = x.h || []; for (var i = 0; i < 24; i++) h[i] = (h[i] || 0) + (bufH[i] || 0); x.h = h; }
     if (!x.f) x.f = now - bufN * 1000; x.l = now; x.u = now;
     var keys = Object.keys(S).filter(function (z) { return z[0] !== "_"; }).sort();
     keys.slice(0, -70).forEach(function (z) { delete S[z]; });
-    set(K, S); touch(k); buf = {}; bufN = 0;
+    set(K, S); touch(k); buf = {}; bufN = 0; bufH = {};
   }
   setInterval(function () {
     if (notMe() || !active()) return;
     var s = section(); if (!s) return;
     buf[s] = (buf[s] || 0) + 1; bufN++;
+    if (LEARNS[s]) { var hr = new Date().getHours(); bufH[hr] = (bufH[hr] || 0) + 1; }
     if (bufN >= 15) flush();
   }, 1000);
 
@@ -80,6 +84,7 @@
     var data = { s: x.s || {}, k: x.k || 0, lt: x.lt || 0, a: A.length, f: x.f || 0, l: x.l || 0, tz: new Date().getTimezoneOffset(),
       dv: (/iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? "Android" : "Computer") + ((window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) ? " App" : " Browser") };
     if (x.hz) data.hz = x.hz;
+    if (x.h) data.h = x.h.map(function (v) { return Math.round(v || 0); });
     if (A.length) data.p = Math.round(A.reduce(function (a, b) { return a + b; }, 0) / A.length);
     if (k === today()) {
       var ch = get("tien.chal", {}); if (ch && ch.d === k) data.ch = Object.keys(ch.done || {}).length;
@@ -113,5 +118,7 @@
   setInterval(function () { if (get(K + ".dirty", []).length) sync(); }, 120000);
   setTimeout(sync, 6000);
 
-  window.STUDY = { act: act, sync: sync, flush: flush, notMe: notMe, today: today };
+  // noch nicht gespeicherte Lern-Sekunden (für die live mitlaufende Uhr in der Statistik)
+  function pending() { var n = 0; Object.keys(buf).forEach(function (s) { if (LEARNS[s]) n += buf[s]; }); return n; }
+  window.STUDY = { act: act, sync: sync, flush: flush, notMe: notMe, today: today, pending: pending, LEARNS: LEARNS };
 })();
