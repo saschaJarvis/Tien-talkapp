@@ -577,7 +577,7 @@ function calData(){
   return days;
 }
 function renderCal(){
-  const days=calData(), ev=store.get("tien.cal",{});
+  const days=calData();
   const y=calM.getFullYear(), m=calM.getMonth();
   const VIM=["Tháng 1","Tháng 2","Tháng 3","Tháng 4","Tháng 5","Tháng 6","Tháng 7","Tháng 8","Tháng 9","Tháng 10","Tháng 11","Tháng 12"];
   $("cal-month").textContent=VIM[m]+" · "+new Date(y,m,1).toLocaleDateString("de-DE",{month:"long",year:"numeric"});
@@ -590,7 +590,7 @@ function renderCal(){
     const info=days[k];
     if(info){ if(info.s.length){const a=Math.round(info.s.reduce((x,z)=>x+z,0)/info.s.length); b.classList.add(a>=85?"g":a>=60?"y":"r"); const sm=document.createElement("small");sm.textContent=a+"%";b.append(sm)}
       else {b.classList.add("l");const sm=document.createElement("small");sm.textContent="🔥";b.append(sm)} }
-    if((ev[k]||[]).length){const e=document.createElement("i");e.className="ev";b.append(e)}
+    const cs=window.CalEv?CalEv.colorsOn(k):[]; if(cs.length){const w=document.createElement("span");w.className="evs";cs.slice(0,3).forEach(c=>{const e=document.createElement("i");e.style.background=c;w.append(e)});b.append(w)}
     if(k===today()) b.classList.add("today"); if(k===calSel) b.classList.add("sel");
     b.onclick=()=>{calSel=k;renderCal()}; g.append(b);
   }
@@ -601,13 +601,13 @@ function renderCal(){
   const datum=sel.toLocaleDateString("vi-VN",{weekday:"long",day:"numeric",month:"numeric"})+" · "+sel.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
   let lern="Chưa học · Nicht gelernt";
   if(info){ if(info.s.length){const a=Math.round(info.s.reduce((x,z)=>x+z,0)/info.s.length); lern=`Đã học ✓ · Điểm TB ${a}% (${info.s.length} câu) · Gelernt, Schnitt ${a}%`} else lern="Đã học ✓ · Gelernt 🔥" }
-  h.textContent=datum+" — "+lern; box.append(h);
+  h.textContent=datum; h.style.fontWeight="700"; h.style.color="var(--egg)"; box.append(h);
+  if(window.CalEv) CalEv.renderDay(box,calSel);
+  const ln=document.createElement("div"); ln.className="note"; ln.style.margin="0"; ln.textContent="📚 "+lern; box.append(ln);
   const tm=store.get("tien.time",{}), sumOf=f=>Object.keys(tm).filter(f).reduce((a,k)=>a+tm[k],0);
   const mPre=y+"-"+(m+1)+"-", tt=document.createElement("div"); tt.className="timebox";
   tt.innerHTML=`<div><small>⏱ Hôm đó · Dieser Tag</small><b>${hms(tm[calSel])}</b></div><div><small>Tháng này · Monat</small><b>${hms(sumOf(k=>k.startsWith(mPre)))}</b></div><div><small>Tổng cộng · Gesamt</small><b>${hms(sumOf(()=>true))}</b></div>`;
   box.append(tt);
-  (ev[calSel]||[]).forEach((t,i)=>{const r=document.createElement("div");r.className="evr";const s=document.createElement("span");s.textContent="📌 "+t;const x=document.createElement("button");x.textContent="✕";x.setAttribute("aria-label","Löschen");
-    x.onclick=()=>{const e=store.get("tien.cal",{});e[calSel].splice(i,1);if(!e[calSel].length)delete e[calSel];store.set("tien.cal",e);renderCal()};r.append(s,x);box.append(r)});
 }
 // Lernzeit messen: jede Sekunde, in der Tien sichtbar im Lernen ist (nicht Saschas Vietnamesisch)
 let tBuf=0;
@@ -621,9 +621,8 @@ $("cal-prev").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1)
 $("cal-next").onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal()};
 $("cal-close").onclick=()=>{$("cal").hidden=true};
 $("cal").onclick=e=>{if(e.target.id==="cal")$("cal").hidden=true};
-$("cal-add").onclick=()=>{const v=$("cal-in").value.trim();if(!v){$("cal-in").focus();return}const e=store.get("tien.cal",{});(e[calSel]=e[calSel]||[]).push(v.slice(0,200));store.set("tien.cal",e);$("cal-in").value="";renderCal()};
-$("cal-in").onkeydown=e=>{if(e.key==="Enter")$("cal-add").click()};
 $("streak").onclick=openCal;
+window.TTcal={render:()=>renderCal(),open:openCal,sel:()=>calSel,go:(d)=>{calM=new Date(d.getFullYear(),d.getMonth(),1);calSel=dkey(d);renderCal()}};
 
 // Was hat Tien gesagt? (Vietnamesisch, Deutsch oder Englisch)
 function intent(raw){
