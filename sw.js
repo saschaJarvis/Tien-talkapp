@@ -1,5 +1,6 @@
 // App-Hülle speichern, damit die App auch ohne Internet startet.
-const SHELL = "tien-shell-v98";
+// Bei jeder neuen Version auch die Nummer in diag.js (V) und in index.html (Einstellungen, "Version") anpassen.
+const SHELL = "tien-shell-v99";
 const FILES = ["./", "index.html", "app.js", "explore.js", "explore2.js", "care.js","daily.js","levels.js","progress.js","study.js","hearts.js", "vocab-base.js", "vocab-ex.js", "vocab-more.js", "grammar.js", "diag.js", "avatar.html", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg", "icons/trongdong.svg", "icons/lotus-line.svg"];
 
 self.addEventListener("install", (e) => {
@@ -28,6 +29,18 @@ self.addEventListener("fetch", (e) => {
   // Schriften von Google: einmal laden, dann speichern
   if (url.host.includes("fonts.googleapis.com") || url.host.includes("fonts.gstatic.com")) {
     e.respondWith(caches.open(SHELL).then((c) => c.match(e.request).then((r) => r || fetch(e.request).then((res) => { c.put(e.request, res.clone()); return res; }))));
+    return;
+  }
+  // 3D-Figuren (je 2-4 MB): eigener Speicher, der bei neuen App-Versionen bleibt (sonst lädt jedes Update 8 MB neu).
+  // Sofort aus dem Speicher, im Hintergrund still aktualisieren. Klappt das Netz nicht, einmal neu versuchen.
+  if (url.origin === location.origin && url.pathname.endsWith(".glb")) {
+    const key = new Request(url.origin + url.pathname);
+    const net = () => fetch(key, { cache: "no-cache" }).catch(() => new Promise((r) => setTimeout(r, 800)).then(() => fetch(key, { cache: "no-cache" })));
+    e.respondWith(caches.open("tien-3d").then((c) => c.match(key).then((hit) => {
+      const upd = net().then((res) => { if (res.ok && (!hit || res.headers.get("etag") !== hit.headers.get("etag"))) c.put(key, res.clone()).catch(() => {}); return res; });
+      if (hit) { e.waitUntil(upd.catch(() => {})); return hit; }
+      return upd;
+    })));
     return;
   }
   // App: sofort aus dem Speicher (schneller Start). Jede neue Version hat einen neuen SHELL-Namen,

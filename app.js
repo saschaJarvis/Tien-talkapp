@@ -403,6 +403,8 @@ const Hero=(()=>{
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",watch);else setTimeout(watch,0);
   return {talk:(on,t)=>{if(ready)send({type:"avatar-talk",on,text:String(t||"")})},reload:()=>{failed=false;ready=false;const b=box();if(b)b.classList.remove("on3d");if(fr){fr.remove();fr=null}load()}};
 })();
+// Männerstimmen der Handys (iPhone, Android/Google, Windows). Vietnamesisch hat auf dem iPhone nur eine Frauenstimme (Linh).
+const MALE_VOICE=/\b(aaron|daniel|arthur|alex|tom|evan|nathan|oliver|gordon|rishi|lee|aditya|markus|martin|yannick|viktor|helmut|klaus|google uk english male|david|mark|guy|stefan|conrad|killian|ryan|christopher|eric)\b/i;
 const TTS=(()=>{
   const ok="speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;
   let voices=[], unlocked=false, keep=[], micEnd=0, warned=false;
@@ -415,6 +417,9 @@ const TTS=(()=>{
     const list=all.length?all:loose;
     // lieber eine bessere (erweiterte/Premium) Stimme, keine Spaß-Stimmen
     const fun=/bells|bubbles|cellos|zarvox|whisper|trinoids|organ|jester|bahh|boing|wobble|superstar|bad news|good news|albert|fred|junior|ralph|kathy|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy/i;
+    // Sascha ist ein Mann: wenn seine eigene Stimme (Laptop) nicht da ist, lieber eine Männerstimme (auch aus einem anderen Land derselben Sprache)
+    const male=v=>MALE_VOICE.test(v.name)&&!fun.test(v.name);
+    const m=list.find(male)||loose.find(male); if(m) return m;
     return list.find(v=>v.default&&!fun.test(v.name))||list.find(v=>v.localService!==false&&!/bells|bubbles|cellos|zarvox|whisper|trinoids|organ|jester|bahh|boing|wobble|superstar|bad news|good news/i.test(v.name))||list[0]||null;
   }
   function unlock(e){
@@ -467,7 +472,8 @@ function speakQueue(parts){
   const useSV=svOn();
   if((!TTS.ok&&!useSV)||!parts||!parts.length) return;
   const my=++sqToken;
-  try{speechSynthesis.cancel()}catch(e){}
+  // iPhone: cancel() direkt vor speak() verschluckt oft den nächsten Satz (Ton kam erst nach 3 s), daher nur wenn wirklich etwas läuft
+  try{if(TTS.ok&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()}catch(e){}
   try{svEl().pause()}catch(e){}
   const talk=(on,t)=>{document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));Hero.talk(on,t)};
   const clean=t=>String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").trim();
@@ -515,8 +521,8 @@ function speakQueue(parts){
     u.onerror=e=>{if(e&&(e.error==="interrupted"||e.error==="canceled")&&my!==sqToken)return;window.diag&&window.diag("tts-error",(e&&e.error)+" "+p.lang);go()};
     // Hängt die Stimme (startet nicht), einmal neu anstoßen, sonst Hinweis zeigen
     startT=setTimeout(()=>{if(started||done||my!==sqToken)return;
-      try{speechSynthesis.cancel()}catch(e){}
-      if(!retry){window.diag&&window.diag("tts-nostart",p.lang+" voice="+(u.voice?u.voice.name:"none")+" unlocked="+TTS.isUnlocked()+" speaking="+speechSynthesis.speaking+" paused="+speechSynthesis.paused);done=true;setTimeout(()=>next(p),250)} else {window.diag&&window.diag("tts-giveup",p.lang);if(!startedAny)TTS.hint();done=true;setTimeout(()=>next(),100)}},3000);
+      try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel()}catch(e){}
+      if(!retry){window.diag&&window.diag("tts-nostart",p.lang+" voice="+(u.voice?u.voice.name:"none")+" unlocked="+TTS.isUnlocked()+" speaking="+speechSynthesis.speaking+" paused="+speechSynthesis.paused);done=true;setTimeout(()=>next(p),250)} else {window.diag&&window.diag("tts-giveup",p.lang);if(!startedAny)TTS.hint();done=true;setTimeout(()=>next(),100)}},retry?3000:1800);
     try{if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}
     speechSynthesis.speak(u);
   };
