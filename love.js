@@ -80,7 +80,9 @@ textarea.lv-f{min-height:110px;resize:vertical}
 .lv-rec.on{animation:lvrec 1s ease-in-out infinite;background:#e0243c}
 @keyframes lvrec{50%{box-shadow:0 0 0 14px rgba(224,36,60,.25)}}
 .lv-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.lv-grid button{aspect-ratio:1;border:0;border-radius:12px;overflow:hidden;padding:0;background:var(--panel-2);cursor:pointer}
+.lv-th{position:relative}.lv-trash{position:absolute;top:5px;right:5px;border:0;border-radius:999px;min-width:34px;height:34px;padding:0 8px;background:rgba(0,0,0,.65);color:#fff;font:inherit;font-size:.85rem;cursor:pointer;font-family:initial}
+.lv-trash.ask{background:#e0243c;font-family:inherit;font-weight:700}
+.lv-grid .lv-th>button:first-child{width:100%}.lv-grid .lv-th>button:first-child{aspect-ratio:1;border:0;border-radius:12px;overflow:hidden;padding:0;background:var(--panel-2);cursor:pointer}
 .lv-grid img{width:100%;height:100%;object-fit:cover;display:block}
 .lv-photo{width:100%;border-radius:14px;display:block;max-height:60vh;object-fit:contain;background:#000}
 .lv-de{font-family:var(--serif);font-size:1.25rem}.lv-vi{font-size:1.02rem;color:var(--gold)}
@@ -268,7 +270,11 @@ function tPhoto(b){const S=isS();
   const g=el("div","lv-grid");if(!P.length)b.append(el("p","lv-note",S?"Noch keine Fotos im Album.":"Album còn trống · Noch keine Fotos."));
   P.forEach(x=>{const bt=el("button");const im=el("img");im.alt=(x.meta&&x.meta.de)||"Foto";im.loading="lazy";
     if(x.meta&&x.meta.th)im.src="data:image/jpeg;base64,"+x.meta.th;else{blob(x.id).then(d=>{if(d)im.src="data:image/jpeg;base64,"+d}).catch(()=>{})}
-    bt.append(im);bt.onclick=()=>showPhoto(b,x);g.append(bt)});b.append(g)}
+    bt.append(im);bt.onclick=()=>showPhoto(b,x);
+    const w=el("div","lv-th");const tr=el("button","lv-trash","🗑");tr.setAttribute("aria-label",S?"Foto löschen":"Xoá ảnh");
+    tr.onclick=async ev=>{ev.stopPropagation();if(!tr.dataset.ok){tr.dataset.ok="1";tr.textContent=S?"Löschen?":"Xoá?";tr.classList.add("ask");setTimeout(()=>{delete tr.dataset.ok;tr.textContent="🗑";tr.classList.remove("ask")},3500);return}
+      tr.disabled=true;try{await api("",{a:"del",id:x.id});toast(S?"🗑 Gelöscht":"🗑 Đã xoá");await refresh();renderTab()}catch(e){tr.disabled=false;toast(errT(e))}};
+    w.append(bt,tr);g.append(w)});b.append(g)}
 function photoCard(x,reveal){const m=x.meta||{},c=el("div","lv-box");const im=el("img","lv-photo");im.alt="";
   if(m.th)im.src="data:image/jpeg;base64,"+m.th;blob(x.id).then(d=>{if(d)im.src="data:image/jpeg;base64,"+d}).catch(()=>{});c.append(im);
   const vi=el("div","lv-vi",m.vi||"");const de=el("div","lv-de",m.de||"");const en=m.en?el("div","lv-note","🇬🇧 "+m.en):null;
@@ -276,7 +282,9 @@ function photoCard(x,reveal){const m=x.meta||{},c=el("div","lv-box");const im=el
   const ws=el("div","lv-words");(m.w||[]).forEach(w=>{const s=el("span",null,w.de+" = "+w.vi);s.onclick=()=>{try{TT.speak(w.de,"de")}catch(e){}};ws.append(s)});
   if(reveal&&(m.w||[]).length)c.append(ws);
   return {c,de,en,ws}}
-function showPhoto(b,x){b.replaceChildren();const S=isS(),m=x.meta||{};const back=el("button","lv-btn alt","← "+(S?"Album":"Album"));back.onclick=renderTab;b.append(back);
+function showPhoto(b,x){b.replaceChildren();const S=isS(),m=x.meta||{};const top=el("div","lv-row");const back=el("button","lv-btn alt","← Album");back.onclick=renderTab;
+  const del0=el("button","lv-btn","🗑 "+(S?"Foto löschen":"Xoá ảnh"));del0.onclick=async()=>{if(!confirmIn(del0))return;del0.disabled=true;
+    try{await api("",{a:"del",id:x.id});toast(S?"🗑 Gelöscht":"🗑 Đã xoá");await refresh();renderTab()}catch(e){del0.disabled=false;toast(errT(e))}};top.append(back,del0);b.append(top);
   const {c}=photoCard(x,true);const r=el("div","lv-row");
   const sd=el("button","lv-btn","🔊 Deutsch");sd.onclick=()=>{try{TT.speak(m.de,"de")}catch(e){}};r.append(sd);
   if(m.en){const se=el("button","lv-btn alt","🔊 English");se.onclick=()=>{try{TT.speak(m.en,"en")}catch(e){}};r.append(se)}
