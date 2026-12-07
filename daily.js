@@ -122,5 +122,5 @@ const card=$("h-chal");if(card)card.onclick=()=>{const v=document.getElementById
 document.getElementById("tab-home")?.addEventListener("click",()=>setTimeout(()=>{syncTalk();renderCard()},50));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){syncTalk();renderCard()}});
 syncTalk();renderCard();
-window.TTD={render,renderCard};
+window.TTD={render,renderCard,tick:id=>{if(TASKS.some(t=>t[0]===id))finish(id)}};
 })();

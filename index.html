@@ -458,6 +458,13 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
 .quick a.q3d{text-decoration:none}
 .dch{width:100%;max-width:440px;border:1px solid rgba(217,166,70,.6);border-radius:18px;padding:12px 14px;background:linear-gradient(135deg,rgba(194,57,45,.35),rgba(34,24,21,.9) 70%);color:var(--egg);font:inherit;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .dch.all{border-color:#6FD39B}
+.dch.plan{background:linear-gradient(135deg,rgba(217,166,70,.32),rgba(34,24,21,.92) 70%);border-color:var(--gold)}.dch.plan.all{border-color:#6FD39B;background:linear-gradient(135deg,rgba(111,211,155,.2),rgba(34,24,21,.92) 70%)}
+.pl-focus{font-size:.82rem;color:var(--egg);text-align:left}.pl-focus b{color:var(--gold)}
+.pl-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pl-path{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.pl-day{border:1px solid var(--line);border-radius:14px;padding:6px 0;background:var(--panel);display:flex;flex-direction:column;align-items:center;gap:1px;opacity:.6}.pl-day span{font-size:1.15rem}.pl-day small{font-size:.65rem;color:var(--muted)}
+.pl-day.done{opacity:1;border-color:#6FD39B;background:rgba(111,211,155,.14)}.pl-day.done span{color:#6FD39B;font-weight:800}.pl-day.now{opacity:1;border-color:var(--gold);background:linear-gradient(180deg,rgba(217,166,70,.3),var(--panel));box-shadow:0 0 0 1px var(--gold)}
+.pl-today{display:flex;gap:12px;align-items:center;border:1px solid var(--gold);border-radius:18px;padding:12px 14px;background:linear-gradient(135deg,rgba(194,57,45,.3),rgba(34,24,21,.9) 75%)}.pl-big{font-size:2.3rem}.pl-today div{display:flex;flex-direction:column}.pl-today small{color:var(--muted);font-size:.74rem}.pl-today b{font-size:1.05rem}.pl-today em{font-style:normal;color:var(--gold);font-size:.82rem}
+.pl-mean{font-size:1.05rem;color:var(--gold)}.dopts.pl-one{grid-template-columns:1fr}
 .dch-row{display:flex;align-items:center;gap:10px}.dch-ic{font-size:1.4rem}.dch-tx{flex:1;min-width:0;display:flex;flex-direction:column}.dch-tx b{font-size:.95rem}.dch-tx small{color:var(--muted);font-size:.74rem}
 .dch-dots{display:flex;gap:3px}.dch-dots i{font-style:normal;font-size:.85rem;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(22,15,13,.6);filter:grayscale(1);opacity:.5}.dch-dots i.on{filter:none;opacity:1;background:rgba(111,211,155,.25);box-shadow:0 0 0 1px #6FD39B}
 .dch-bar{height:7px;border-radius:9px;background:rgba(22,15,13,.7);overflow:hidden}.dch-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#D9A646,#E2675A);transition:width .5s}.dch-bar.wk i{background:linear-gradient(90deg,#6FD39B,#D9A646)}
@@ -717,6 +724,7 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
   <section id="view-home" class="view" hidden>
     <div class="home">
       <div class="sx" id="h-stats" aria-label="Lernstatistik"></div>
+      <button class="dch plan" id="h-plan" aria-label="Tagesplan"></button>
       <button class="dch tprog" id="h-tien" hidden aria-label="Tiens Lernen"></button>
       <a href="avatar.html" class="hero" id="h-hero" title="Sascha in 3D"><span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><span class="b3d">3D</span></a>
       <div class="say-bubble" role="button" title="Antippen zum Vorlesen"><div class="vi" id="h-say">Chào em! Hôm nay em muốn làm gì?</div><div class="sub" id="h-sub">Hallo! Was möchtest du heute machen?</div></div>
@@ -867,6 +875,9 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
   </section>
   <section id="view-levels" class="view" hidden>
     <div id="lv-box" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+  <section id="view-plan" class="view" hidden>
+    <div id="pl-box" style="display:flex;flex-direction:column;gap:12px"></div>
   </section>
   <section id="view-daily" class="view" hidden>
     <div id="dc-box" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -1030,7 +1041,7 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
     <button class="chip" id="tp-open" style="align-self:flex-start">📈 Tiens Lernzeit ansehen (für Sascha)</button>
     <button class="chip" id="tg-test" style="align-self:flex-start">📨 Telegram testen (für Sascha)</button>
     <p class="note" id="tg-msg" style="margin:0"></p>
-    <p class="note" style="margin:0">Phiên bản · Version 111 (Live-Status: Sascha sieht, ob Tien gerade tippt, spricht oder nur schaut)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 112 (Tagesplan oben auf der Startseite: jeden Tag 3 Schritte, Fertigkeiten im Wechsel)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
@@ -1044,6 +1055,7 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
 <script src="care.js"></script>
 <script src="levels.js"></script>
 <script src="daily.js"></script>
+<script src="plan.js"></script>
 <script src="progress.js"></script>
 <script src="study.js"></script>
 <script src="live.js"></script>

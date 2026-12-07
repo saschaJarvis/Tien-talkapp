@@ -11,7 +11,7 @@ const SB_KEY = "sb_publishable_El7s4sQ-kDB9nJucOn1wrg_YMTX7wzU";
 
 export const SECTIONS = {
   learn: ["Lehrer (Thầy Sascha)", 1], vocab: ["Vokabeln", 1], levels: ["Lernstufen und Lernkartei", 1], daily: ["Tages-Challenge", 1],
-  grammar: ["Grammatik", 1], write: ["Schreiben", 1], story: ["Erzählungen", 1], duel: ["Duell", 1], phrases: ["Sätze", 1],
+  grammar: ["Grammatik", 1], write: ["Schreiben", 1], story: ["Erzählungen", 1], duel: ["Duell", 1], phrases: ["Sätze", 1], plan: ["Tagesplan", 1],
   "3d": ["Mit 3D-Sascha reden", 1], home: ["Startseite (mit Sascha reden)", 1],
   translate: ["Übersetzer", 0], convo: ["Gespräch (Übersetzer)", 0], photo: ["Foto übersetzen", 0], pair: ["Chat mit Sascha", 0],
   letters: ["Liebesbriefe", 0], explore: ["Entdecken", 0], care: ["Anweisungen", 0], old: ["Lernen (frühere Messung)", 1],

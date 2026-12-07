@@ -303,7 +303,7 @@ function test(k){const W=words(lang,k),S=sents(lang,k),lvl=LV[k];
       mic.onclick=()=>{f.value="";listen(lang,mic,f,go,t=>{msg.textContent=t},v=>{if(v==null)return;r.textContent=matchPct(v,it.x.ex)+"%";return matchPct(v,it.x.ex)>=80},{target:it.x.ex})};
       ck.onclick=go;f.onkeydown=e=>{if(e.key==="Enter")go()}}};
   const finish=()=>{const tot=res.reduce((a,r)=>a+r.v,0),p=Math.round(100*tot/res.length),pass=p>=60,S0=st(lang);
-    S0.tests.push({lv:k,p,ts:Date.now()});window.STUDY&&STUDY.act("test");S0.tests=S0.tests.slice(-50);let up=false;if(pass&&S0.lv===k){S0.lv=k+1;up=true;store.set("tien.cefr.xp",store.get("tien.cefr.xp",0)+200)}setSt(lang,S0);
+    S0.tests.push({lv:k,p,ts:Date.now()});dispatchEvent(new CustomEvent("tt-test",{detail:{lang,lv:k,p,pass}}));window.STUDY&&STUDY.act("test");S0.tests=S0.tests.slice(-50);let up=false;if(pass&&S0.lv===k){S0.lv=k+1;up=true;store.set("tien.cefr.xp",store.get("tien.cefr.xp",0)+200)}setSt(lang,S0);
     b.replaceChildren();const c=el("div","ddone");c.append(el("b","dbig",pass?"🎉 Đạt! "+p+"% · Bestanden!":"💪 "+p+"% · Noch nicht ganz"));
     const parts=el("div","lvparts");Object.entries(PART).forEach(([k2,P])=>{const r=res.filter(x=>x.part===k2);if(!r.length)return;const q=Math.round(100*r.reduce((a,x)=>a+x.v,0)/r.length);parts.append(el("span",null,P[0]+" "+P[2]+" "+q+"%"))});c.append(parts);
     c.append(el("small",null,up?"Em lên cấp "+LV[k+1].n+"! +200 XP · Neue Stufe: "+LV[k+1].n:pass?"Giỏi lắm! · Super!":"Cần 60 %. Ôn từ rồi thi lại nhé ❤ · 60 % braucht es. Erst üben, dann nochmal."));
@@ -327,5 +327,6 @@ const tb=$("tg-test");if(tb)tb.onclick=async()=>{const n=$("tg-msg");n.textConte
 function renderChip(){const c=$("h-cefr");if(!c)return;c.textContent="🎓 "+FL.de+" "+label("de")+" · "+FL.en+" "+label("en")}
 const chip=$("h-cefr");if(chip)chip.onclick=show;
 renderChip();
-window.TTL={label,pool,show,LV,lv:lang=>st(lang).lv};
+function openTest(l){lang=l;store.set("tien.cefr.view",l);show();test(lvOf(l))}
+window.TTL={label,pool,show,LV,lv:lang=>st(lang).lv,lvOf,words,sents,grade,cards,openTest};
 })();
