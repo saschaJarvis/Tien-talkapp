@@ -133,19 +133,28 @@ const sayEl = document.getElementById("say");
 const SV = { off: 0, el: null, unlocked: false, cache: new Map(),
   SILENT: "data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" };
 const svCode = () => { try { return JSON.parse(localStorage.getItem("tien.code") || '""'); } catch (e) { return ""; } };
-const svOn = () => { let on = true; try { on = JSON.parse(localStorage.getItem("tien.svoice") ?? "true"); } catch (e) {} return on !== false && !!svCode() && navigator.onLine !== false && Date.now() > SV.off; };
+const svOn = () => { let on = true; try { on = JSON.parse(localStorage.getItem("tien.svoice") ?? "true"); } catch (e) {} return on !== false && !!svCode() && Date.now() > SV.off; };
 const svEl = () => { if (!SV.el) { SV.el = new Audio(); SV.el.preload = "auto"; } return SV.el; };
 ["touchend", "click", "pointerdown", "keydown"].forEach((t) => document.addEventListener(t, (e) => {
   if (SV.unlocked || !e.isTrusted) return;
   const a = svEl(); try { a.src = SV.SILENT; const pr = a.play(); if (pr && pr.then) pr.then(() => { SV.unlocked = true; try { a.pause(); } catch (x) {} }).catch(() => {}); else SV.unlocked = true; } catch (x) {}
 }, { capture: true, passive: true }));
+// Saschas Stimme bleibt auf dem Handy gespeichert (gleicher Speicher wie in der App). Fest aufgenommene Sätze kommen
+// auch, wenn der Laptop aus ist; der Server antwortet dann nur aus dem Speicher (503 = noch nicht aufgenommen).
+const svKey = (t, lang) => "/sv/" + lang + "/" + encodeURIComponent(t);
+function svLocal(t, lang) { try { if (!window.caches) return Promise.resolve(null); return caches.open("tien-voice").then((c) => c.match(svKey(t, lang))).then((r) => (r ? r.text() : null)).then((b) => (b ? "data:audio/mpeg;base64," + b : null)).catch(() => null); } catch (e) { return Promise.resolve(null); } }
+function svSave(t, lang, b64) { try { window.caches && caches.open("tien-voice").then((c) => c.put(svKey(t, lang), new Response(b64, { headers: { "Content-Type": "text/plain" } }))).catch(() => {}); } catch (e) {} }
 function svFetch(t, lang) {
   const k = lang + "|" + t; if (SV.cache.has(k)) return SV.cache.get(k);
-  const ctl = typeof AbortController !== "undefined" ? new AbortController() : null, lim = Math.min(25000, 6000 + t.length * 150);
-  const tm = setTimeout(() => { try { ctl && ctl.abort(); } catch (e) {} }, lim);
-  const p = fetch("/api/voice", { method: "POST", signal: ctl ? ctl.signal : undefined, headers: { "Content-Type": "application/json", "x-app-code": svCode() }, body: JSON.stringify({ text: t, lang }) })
-    .then((r) => { if ([401, 501, 503].includes(r.status)) { SV.off = Date.now() + 60000; return null; } if (!r.ok) { if (r.status >= 500) SV.off = Date.now() + 120000; return null; } return r.json(); })
-    .then((j) => (j && j.audio ? "data:audio/mpeg;base64," + j.audio : null)).catch(() => null).finally(() => clearTimeout(tm));
+  const net = () => {
+    if (navigator.onLine === false || Date.now() <= SV.off) return null;
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null, lim = Date.now() < (SV.lap || 0) ? 4000 : Math.min(25000, 6000 + t.length * 150);
+    const tm = setTimeout(() => { try { ctl && ctl.abort(); } catch (e) {} }, lim);
+    return fetch("/api/voice", { method: "POST", signal: ctl ? ctl.signal : undefined, headers: { "Content-Type": "application/json", "x-app-code": svCode() }, body: JSON.stringify({ text: t, lang }) })
+      .then((r) => { if (r.status === 503) { SV.lap = Date.now() + 60000; return null; } if ([401, 501].includes(r.status)) { SV.off = Date.now() + 300000; return null; } if (!r.ok) { if (r.status >= 500) SV.off = Date.now() + 60000; return null; } return r.json(); })
+      .then((j) => { if (j && j.audio) { svSave(t, lang, j.audio); return "data:audio/mpeg;base64," + j.audio; } return null; }).catch(() => null).finally(() => clearTimeout(tm));
+  };
+  const p = svLocal(t, lang).then((u) => u || net() || null);
   SV.cache.set(k, p); p.then((u) => { if (!u) SV.cache.delete(k); }); return p;
 }
 let sayTok = 0;
