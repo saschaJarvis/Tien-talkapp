@@ -122,10 +122,10 @@ const T3="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 const can3d=()=>{try{const c=document.createElement("canvas");return !!(c.getContext("webgl2")||c.getContext("webgl"))}catch(e){return false}};
 function shell(){if(ov)return ov;ov=document.createElement("div");ov.className="mh-ov";ov.hidden=true;document.body.append(ov);return ov}
 function floaters(){const f=document.createElement("div");f.className="mh-fl";for(let i=0;i<18;i++){const e=document.createElement("i");e.textContent=HE[i%HE.length];e.style.left=(Math.random()*100)+"%";e.style.fontSize=(14+Math.random()*22)+"px";e.style.animationDelay=(Math.random()*6)+"s";e.style.animationDuration=(5+Math.random()*4)+"s";f.append(e)}return f}
-function hush(){try{speechSynthesis.cancel()}catch(e){}try{if(typeof SV!=="undefined"&&SV.el)SV.el.pause()}catch(e){}avaPost({type:"avatar-talk",on:false})}
+function hush(){try{speechSynthesis.cancel()}catch(e){}try{const sv=window.TT&&TT.sv&&TT.sv();if(sv&&sv.el)sv.el.pause()}catch(e){}avaPost({type:"avatar-talk",on:false})}
 // ---- 3D-Sascha im Herz-Fenster (gleiche Figur wie auf der Startseite), spricht mit Saschas Stimme ----
 function avaPost(m){try{if(ava&&avaReady)ava.contentWindow.postMessage(m,location.origin)}catch(e){}}
-try{if(typeof Hero!=="undefined"&&Hero&&Hero.talk){const o=Hero.talk;Hero.talk=(on,t)=>{o(on,t);if(ov&&!ov.hidden)avaPost({type:"avatar-talk",on,text:String(t||"")})}}}catch(e){}
+try{const Hr=window.TT&&TT.hero;if(Hr&&Hr.talk){const o=Hr.talk;Hr.talk=(on,t)=>{o(on,t);if(ov&&!ov.hidden)avaPost({type:"avatar-talk",on,text:String(t||"")})}}}catch(e){}
 addEventListener("message",e=>{if(e.origin!==location.origin||!ava||e.source!==ava.contentWindow||!e.data)return;
   if(e.data.type==="avatar-ready"){avaReady=true;col&&col.classList.add("on3d");avaWait.splice(0).forEach(f=>f())}
   if(e.data.type==="avatar-fail"){ava.remove();ava=null;avaWait.splice(0).forEach(f=>f())}});
@@ -135,7 +135,7 @@ function makeCol(){const o=shell();col=document.createElement("div");col.classNa
   try{if(localStorage.getItem("tien.hero3d")!=="false"&&can3d()){ava=document.createElement("iframe");ava.title="Sascha 3D";ava.setAttribute("aria-hidden","true");ava.tabIndex=-1;ava.src="avatar.html?hero=1";a.append(ava)}}catch(e){}
   o.append(col);return col}
 function whenAva(f){if(!ava||avaReady){f();return}let done=false;const g=()=>{if(!done){done=true;f()}};avaWait.push(g);setTimeout(g,3500)}
-function say(t){whenAva(()=>{try{if(typeof speakQueue==="function")speakQueue([{t,lang:"vi"}])}catch(e){}})}
+function say(t){whenAva(()=>{try{if(window.TT&&TT.speakQueue)TT.speakQueue([{t,lang:"vi"}])}catch(e){window.diag&&window.diag("heart-say",String(e&&e.message||e))}})}
 // ---- 3D-Herz: fliegt auf Tien zu, schlägt, platzt beim Antippen in viele kleine Herzen ----
 function heart3d(host,onBurst){let THREE,ren,raf=0,dead=false;
   const stop=()=>{dead=true;cancelAnimationFrame(raf);try{ren&&ren.dispose();ren&&ren.forceContextLoss()}catch(e){}host.remove()};
@@ -189,7 +189,7 @@ function open(n){const o=shell();hush();o.replaceChildren(floaters());o.hidden=f
   if(opened().includes(n)){show(n);return}
   col.classList.add("wait");
   const t=document.createElement("div");t.className="mh-tap";t.textContent="Chạm vào trái tim · Herz antippen";o.append(t);
-  let fired=false;const fire=()=>{if(fired)return;fired=true;t.remove();const L=opened();if(!L.includes(n))L.push(n);st.set(KEY,L);card();col.classList.remove("wait");show(n);say(H[n-1].vi)};
+  let fired=false;const fire=()=>{if(fired)return;fired=true;t.remove();const L=opened();if(!L.includes(n))L.push(n);st.set(KEY,L);if(!demo){try{window.STUDY&&STUDY.act("heart",n);setTimeout(()=>{try{STUDY.sync()}catch(e){}},1500)}catch(e){}}card();col.classList.remove("wait");show(n);say(H[n-1].vi)};
   if(can3d()){const host=document.createElement("div");host.className="mh-3d";o.append(host);
     heart3d(host,fire).catch(e=>{try{console.warn("heart3d",e);window.diag&&window.diag("heart3d",String(e&&e.message||e))}catch(x){}if(!fired)emojiHeart(o,n,fire)})}
   else emojiHeart(o,n,fire)}

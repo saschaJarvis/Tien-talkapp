@@ -14,7 +14,9 @@ export const SECTIONS = {
   translate: ["Übersetzer", 0], convo: ["Gespräch (Übersetzer)", 0], photo: ["Foto übersetzen", 0], pair: ["Chat mit Sascha", 0],
   letters: ["Liebesbriefe", 0], explore: ["Entdecken", 0], care: ["Anweisungen", 0], old: ["Lernen (frühere Messung)", 1],
 };
-const NUMS = ["a", "p", "k", "ch", "lt", "xp", "lvl", "st", "f", "l", "tz"];
+const NUMS = ["a", "p", "k", "ch", "lt", "xp", "lvl", "st", "f", "l", "tz", "hz"];
+// Morgen-Herz (hearts.js): erster Tag und Anzahl, für die Meldung "Herz nicht geöffnet"
+const HEART_START = "2026-12-07", HEART_COUNT = 44;
 
 async function rpc(fn, args) {
   const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
@@ -40,10 +42,10 @@ function clean(data) {
 function merge(list) {
   const by = {};
   for (const row of list) {
-    const d = row.day, x = row.data || {}, m = (by[d] = by[d] || { d, s: {}, a: 0, psum: 0, k: 0, ch: 0, lt: 0, f: 0, l: 0, devs: 0 });
+    const d = row.day, x = row.data || {}, m = (by[d] = by[d] || { d, s: {}, a: 0, psum: 0, k: 0, ch: 0, lt: 0, f: 0, l: 0, hz: 0, devs: 0 });
     m.devs++;
     for (const [k, v] of Object.entries(x.s || {})) m.s[k] = (m.s[k] || 0) + v;
-    m.a += x.a || 0; m.psum += (x.p || 0) * (x.a || 0); m.k += x.k || 0; m.ch = Math.max(m.ch, x.ch || 0); m.lt += x.lt || 0;
+    m.a += x.a || 0; m.psum += (x.p || 0) * (x.a || 0); m.k += x.k || 0; m.ch = Math.max(m.ch, x.ch || 0); m.lt += x.lt || 0; m.hz = Math.max(m.hz, x.hz || 0);
     if (x.f && (!m.f || x.f < m.f)) m.f = x.f;
     if (x.l && x.l > m.l) { m.l = x.l; m.tz = x.tz; }
     for (const k of ["xp", "lvl", "st", "de", "en"]) if (x[k] != null && (m._t == null || x.l >= m._t)) m[k] = x[k];
@@ -90,7 +92,9 @@ export function reportText(days, now) {
   const dt = new Date(dk + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
   const week = days.filter((d) => d.d > new Date(new Date(dk + "T12:00:00Z").getTime() - 7 * 864e5).toISOString().slice(0, 10) && d.d <= dk);
   const wk = week.reduce((a, d) => a + d.learn, 0), wd = week.filter((d) => d.learn >= 60).length, wt = `${wd} ${wd === 1 ? "Tag" : "Tagen"}`;
-  if (!t || (!t.learn && !t.other)) return `📚 Tiens Lerntag (${dt}): nichts gelernt.\nDiese Woche: ${mins(wk)} an ${wt}.`;
+  const hEnd = new Date(new Date(HEART_START + "T12:00:00Z").getTime() + (HEART_COUNT - 1) * 864e5).toISOString().slice(0, 10);
+  const heart = dk >= HEART_START && dk <= hEnd ? (t && t.hz ? `💗 Morgen-Herz geöffnet (Herz ${t.hz})` : "💔 Tien hat ihr Morgen-Herz heute nicht angetippt.") : "";
+  if (!t || (!t.learn && !t.other)) return [`📚 Tiens Lerntag (${dt}): nichts gelernt.`, heart, `Diese Woche: ${mins(wk)} an ${wt}.`].filter(Boolean).join("\n");
   const parts = Object.entries(t.s).filter(([k, v]) => SECTIONS[k] && SECTIONS[k][1] && v >= 30).sort((a, b) => b[1] - a[1]).map(([k, v]) => `• ${SECTIONS[k][0]}: ${mins(v)}`);
   const extra = Object.entries(t.s).filter(([k, v]) => SECTIONS[k] && !SECTIONS[k][1] && v >= 30).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${SECTIONS[k][0]} ${mins(v)}`);
   const facts = [];
@@ -104,6 +108,7 @@ export function reportText(days, now) {
     facts.join(" · "),
     extra.length ? `Sonst in der App: ${extra.join(", ")}` : "",
     t.f && t.l ? `Aktiv zwischen ${hm(t.f)} und ${hm(t.l)} Uhr (ihre Zeit)` : "",
+    heart,
     `Diese Woche: ${mins(wk)} an ${wt}${t.st ? ` · 🔥 ${t.st} Tage am Stück` : ""}`,
   ].filter(Boolean).join("\n");
 }
