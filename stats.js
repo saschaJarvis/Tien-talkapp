@@ -121,7 +121,8 @@ function render(){const M=model(),G=goalMin()*60,won=new Set(store.get("tien.sta
     info=s.length?s.map(([k,v])=>`${esc(NAMES[k]||k)} <b>${short(v)}</b>`).join(" · "):(M.sub||"Noch nichts gelernt · Chưa học");if(s.length&&M.sub)info+=`<br><small>${M.sub}</small>`}
   else info=`📅 ${M.days} ${M.days===1?"Tag":"Tage"} gelernt${M.nd?" von "+M.nd:""} · Ø ${short(M.total/Math.max(1,mode==="y"?(M.year===new Date().getFullYear()?(Math.floor((Date.now()-new Date(M.year,0,1))/864e5)+1):365):M.bars.filter(b=>!b.fut).length||1))} pro Tag`;
   box.innerHTML=`
-  <div class="sx-top"><span class="sx-t">📊 ${who}</span>${isSascha()?"":'<span class="sx-eye" title="Sascha sieht live, dass du lernst">👁 Anh thấy em đang học</span>'}<button class="sx-goal" aria-label="Tagesziel ändern">🎯 ${goalMin()} Min/Tag</button></div>
+  <div class="sx-top"><span class="sx-t">📊 ${who}</span><button class="sx-goal" aria-label="Tagesziel ändern">🎯 ${goalMin()} Min/Tag</button></div>
+  ${isSascha()?"":'<div class="sx-eye" title="Sascha sieht live, dass du lernst">👁 Anh thấy em đang học</div>'}
   <div class="sx-tabs" role="tablist">${[["d","Ngày","Tag"],["w","Tuần","Woche"],["m","Tháng","Monat"],["y","Năm","Jahr"]].map(([k,v,d])=>`<button role="tab" data-m="${k}" aria-selected="${k===mode}">${v}<small>${d}</small></button>`).join("")}</div>
   <div class="sx-head">
     <button class="sx-nav" data-o="-1" aria-label="Zurück">‹</button>
