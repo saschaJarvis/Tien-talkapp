@@ -16,7 +16,7 @@ export const SECTIONS = {
 };
 const NUMS = ["a", "p", "k", "ch", "lt", "xp", "lvl", "st", "f", "l", "tz", "hz"];
 // Morgen-Herz (hearts.js): erster Tag und Anzahl, für die Meldung "Herz nicht geöffnet"
-const HEART_START = "2026-12-07", HEART_COUNT = 44;
+const HEART_START = "2026-12-07"; // läuft jedes Jahr von vorne, kein Ende
 
 async function rpc(fn, args) {
   const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
@@ -92,8 +92,7 @@ export function reportText(days, now) {
   const dt = new Date(dk + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
   const week = days.filter((d) => d.d > new Date(new Date(dk + "T12:00:00Z").getTime() - 7 * 864e5).toISOString().slice(0, 10) && d.d <= dk);
   const wk = week.reduce((a, d) => a + d.learn, 0), wd = week.filter((d) => d.learn >= 60).length, wt = `${wd} ${wd === 1 ? "Tag" : "Tagen"}`;
-  const hEnd = new Date(new Date(HEART_START + "T12:00:00Z").getTime() + (HEART_COUNT - 1) * 864e5).toISOString().slice(0, 10);
-  const heart = dk >= HEART_START && dk <= hEnd ? (t && t.hz ? `💗 Morgen-Herz geöffnet (Herz ${t.hz})` : "💔 Tien hat ihr Morgen-Herz heute nicht angetippt.") : "";
+  const heart = dk >= HEART_START ? (t && t.hz ? `💗 Morgen-Herz geöffnet (Herz ${t.hz})` : "💔 Tien hat ihr Morgen-Herz heute nicht angetippt.") : "";
   if (!t || (!t.learn && !t.other)) return [`📚 Tiens Lerntag (${dt}): nichts gelernt.`, heart, `Diese Woche: ${mins(wk)} an ${wt}.`].filter(Boolean).join("\n");
   const parts = Object.entries(t.s).filter(([k, v]) => SECTIONS[k] && SECTIONS[k][1] && v >= 30).sort((a, b) => b[1] - a[1]).map(([k, v]) => `• ${SECTIONS[k][0]}: ${mins(v)}`);
   const extra = Object.entries(t.s).filter(([k, v]) => SECTIONS[k] && !SECTIONS[k][1] && v >= 30).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${SECTIONS[k][0]} ${mins(v)}`);
