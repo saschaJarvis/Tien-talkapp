@@ -40,7 +40,13 @@ function lastLearned(){let best=0,ss=0;const take=(o)=>{if(!o||!o.learn)return;c
   if(srv)Object.values(srv.days).forEach(take);Object.values(L).forEach(take);
   const ls=!isSascha()&&window.STUDY&&STUDY.lastLearn?STUDY.lastLearn():0;if(ls&&ls>=best){best=ls;ss=STUDY.session()}
   return best?{t:best,ss}:null}
-function lastText(){const x=lastLearned(),who="Tien";if(!x)return "Zuletzt online: "+who+", noch nie";
+// Live-Status (v111, live.js): nur auf Saschas Handy, wenn Tien die App gerade offen hat
+const LNAMES={...NAMES,home:"Startseite",translate:"Übersetzer",convo:"Gespräch",photo:"Foto übersetzen",pair:"Chat mit dir",letters:"Liebesbriefe",explore:"Entdecken",care:"Anweisungen",settings:"Einstellungen",love:"Anh & em",cal:"Kalender",calendar:"Kalender"};
+const LACTS={type:"⌨️ tippt",talk:"🎤 spricht",tap:"👆 tippt an",listen:"🔊 hört zu",idle:"💤 nur Bildschirm an"};
+function liveText(){if(!isSascha()||!window.LIVE)return "";const x=LIVE.now();if(!x)return "";
+  return '<span class="sx-live">🟢 <b>Tien ist gerade da</b>'+(x.sec?" · "+esc(LNAMES[x.sec]||x.sec):"")+(LACTS[x.act]?" · <b>"+LACTS[x.act]+"</b>":"")+"</span><br>"}
+function lastText(){return liveText()+lastText0()}
+function lastText0(){const x=lastLearned(),who="Tien";if(!x)return "Zuletzt online: "+who+", noch nie";
   const d=new Date(x.t),k=dk(d),td=dk(new Date()),yd=dk(add(new Date(),-1));
   const tm=pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
   const now=Date.now()-x.t<20000;
@@ -115,7 +121,7 @@ function render(){const M=model(),G=goalMin()*60,won=new Set(store.get("tien.sta
     info=s.length?s.map(([k,v])=>`${esc(NAMES[k]||k)} <b>${short(v)}</b>`).join(" · "):(M.sub||"Noch nichts gelernt · Chưa học");if(s.length&&M.sub)info+=`<br><small>${M.sub}</small>`}
   else info=`📅 ${M.days} ${M.days===1?"Tag":"Tage"} gelernt${M.nd?" von "+M.nd:""} · Ø ${short(M.total/Math.max(1,mode==="y"?(M.year===new Date().getFullYear()?(Math.floor((Date.now()-new Date(M.year,0,1))/864e5)+1):365):M.bars.filter(b=>!b.fut).length||1))} pro Tag`;
   box.innerHTML=`
-  <div class="sx-top"><span class="sx-t">📊 ${who}</span><button class="sx-goal" aria-label="Tagesziel ändern">🎯 ${goalMin()} Min/Tag</button></div>
+  <div class="sx-top"><span class="sx-t">📊 ${who}</span>${isSascha()?"":'<span class="sx-eye" title="Sascha sieht live, dass du lernst">👁 Anh thấy em đang học</span>'}<button class="sx-goal" aria-label="Tagesziel ändern">🎯 ${goalMin()} Min/Tag</button></div>
   <div class="sx-tabs" role="tablist">${[["d","Ngày","Tag"],["w","Tuần","Woche"],["m","Tháng","Monat"],["y","Năm","Jahr"]].map(([k,v,d])=>`<button role="tab" data-m="${k}" aria-selected="${k===mode}">${v}<small>${d}</small></button>`).join("")}</div>
   <div class="sx-head">
     <button class="sx-nav" data-o="-1" aria-label="Zurück">‹</button>
@@ -158,7 +164,7 @@ let lastKey="";
 function top(){const h=box.parentNode;if(h&&h.firstElementChild!==box)h.prepend(box)}
 function tick(){top();if($("view-home").hidden||document.visibilityState!=="visible")return;
   const M=model();if(struct(M)!==lastKey){render();checkWins()}else paint(M)}
-async function pull(){await load();lastKey="";tick()}
+async function pull(){if(isSascha()&&window.LIVE)LIVE.pull();await load();lastKey="";tick()}
 setInterval(tick,1000);
 setInterval(()=>{if(!$("view-home").hidden&&document.visibilityState==="visible")pull()},180000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pull()});
