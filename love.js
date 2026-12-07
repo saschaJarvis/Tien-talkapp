@@ -383,34 +383,54 @@ function tGift(b){const S=isS();b.append(goalsBox());
     if(st!=="done"){const s=el("button","lv-btn"+(st==="new"?" gold":" alt"),"📤");s.setAttribute("aria-label","Senden");s.onclick=()=>voucherPop(v,v.x?"💐 Bó hoa cho em":"🎁 Phiếu quà");r.append(s)}box.append(r)});
   b.append(box)}
 
-// ---------- 4. Lieder lernen ----------
+// ---------- 4. Lieder (YouTube-Link teilen, abspielen in der App, Text optional) ----------
+function ytId(u){u=String(u||"").trim();const m=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|music\.youtube\.com\/watch\?(?:.*&)?v=)([A-Za-z0-9_-]{11})/);return m?m[1]:""}
+const ytThumb=id=>"https://i.ytimg.com/vi/"+id+"/mqdefault.jpg";
 function tSong(b){const S=isS();const L=of("song");
-  const add=el("div","lv-box");add.append(el("h3",null,S?"🎵 Lied hinzufügen":"🎵 Thêm bài hát · Lied hinzufügen"));
-  add.append(el("p","lv-note",S?"Titel, Link (z. B. YouTube) und den Liedtext einfügen. Die App übersetzt jede Zeile. Nur für euch zwei privat.":"Tên bài, đường link và lời bài hát. Ứng dụng dịch từng dòng. Chỉ cho hai đứa mình."));
-  const t=el("input","lv-f");t.placeholder=S?"Titel und Sänger":"Tên bài hát và ca sĩ";const u=el("input","lv-f");u.placeholder="Link (YouTube, Spotify …)";u.type="url";
+  const add=el("div","lv-box");add.append(el("h3",null,S?"🎵 Lied für Tien hinzufügen":"🎵 Thêm bài hát · Lied hinzufügen"));
+  add.append(el("p","lv-note",S?"In YouTube beim Lied auf „Teilen“ → „Link kopieren“ tippen, dann hier „Link einfügen“. Text ist freiwillig. Nur für euch zwei.":"Trong YouTube bấm „Chia sẻ“ → „Sao chép liên kết“, rồi bấm „Dán link“ ở đây. Chỉ cho hai đứa mình."));
+  const u=el("input","lv-f");u.placeholder="https://youtu.be/…";u.type="url";u.autocomplete="off";
+  const paste=el("button","lv-btn gold","📋 "+(S?"Link einfügen":"Dán link · Einfügen"));
+  const pv=el("div","lv-row");const t=el("input","lv-f");t.placeholder=S?"Titel (kommt automatisch)":"Tên bài (tự điền)";
+  const note=el("input","lv-f");note.placeholder=S?"Ein Satz dazu (optional, wird übersetzt)":"Vài lời (không bắt buộc)";
+  const more=el("button","lv-btn alt","📝 "+(S?"Liedtext dazu (optional)":"Thêm lời bài hát (không bắt buộc)"));
   const lg=el("select","lv-f");[["de","Deutsch"],["vi","Tiếng Việt"],["en","English"]].forEach(([k,n])=>{const o=el("option",null,n);o.value=k;lg.append(o)});lg.value=S?"de":"vi";
-  const tx=el("textarea","lv-f");tx.placeholder=S?"Liedtext hier einfügen (eine Zeile pro Zeile)":"Dán lời bài hát ở đây";const msg=el("p","lv-note","");const sv=el("button","lv-btn","💾 "+(S?"Speichern":"Lưu"));
-  const form=el("div");form.style.display="none";form.style.flexDirection="column";form.style.gap="8px";form.append(t,u,lg,tx,msg,sv);
-  const open=el("button","lv-btn alt","＋ "+(S?"Neues Lied":"Bài mới"));open.onclick=()=>{form.style.display="flex";open.remove()};add.append(open,form);
-  sv.onclick=async()=>{const lines=tx.value.split(/\r?\n/).map(s=>s.trim()).slice(0,120);while(lines.length&&!lines[lines.length-1])lines.pop();
-    if(!t.value.trim()||!lines.length){msg.textContent=S?"Titel und Text fehlen.":"Thiếu tên hoặc lời.";return}
-    sv.disabled=true;busy=true;msg.textContent=S?"Wird übersetzt …":"Đang dịch …";
-    try{const to=lg.value==="vi"?"de":"vi";const d=await api("",{a:"lyrics",lines,to});
-      await api("",{a:"put",kind:"song",sender:me(),meta:{t:t.value.trim().slice(0,120),u:u.value.trim().slice(0,300),lang:lg.value,to,l:lines,tr:d.lines||[]}});
+  const tx=el("textarea","lv-f");tx.placeholder=S?"Liedtext (eine Zeile pro Zeile)":"Lời bài hát";lg.style.display=tx.style.display="none";
+  more.onclick=()=>{more.remove();lg.style.display=tx.style.display=""};
+  const msg=el("p","lv-note","");const sv=el("button","lv-btn","💾 "+(S?"Für Tien speichern":"Lưu · Speichern"));
+  add.append(u,paste,pv,t,note,more,lg,tx,msg,sv);b.append(add);
+  let lastId="";
+  const look=async()=>{const id=ytId(u.value);pv.replaceChildren();if(!id){if(u.value.trim())msg.textContent=S?"Das ist kein YouTube-Link.":"Đây không phải link YouTube.";return}
+    msg.textContent="";const im=el("img");im.src=ytThumb(id);im.alt="";im.style.width="100%";im.style.borderRadius="12px";pv.append(im);
+    if(id!==lastId){lastId=id;try{const d=await api("",{a:"yt",url:"https://www.youtube.com/watch?v="+id});if(d.title&&!t.value)t.value=d.title}catch(e){}}};
+  u.oninput=u.onchange=look;
+  paste.onclick=async()=>{try{const c=await navigator.clipboard.readText();if(c){u.value=c.trim();look();return}}catch(e){}u.focus();msg.textContent=S?"Bitte lange ins Feld tippen → Einsetzen.":"Nhấn giữ vào ô → Dán."};
+  sv.onclick=async()=>{const id=ytId(u.value),lines=tx.value.split(/\r?\n/).map(s=>s.trim()).slice(0,120);while(lines.length&&!lines[lines.length-1])lines.pop();
+    if(!id&&!lines.length){msg.textContent=S?"Bitte einen YouTube-Link einfügen.":"Hãy dán link YouTube.";return}
+    sv.disabled=true;busy=true;msg.textContent=S?"Wird gespeichert …":"Đang lưu …";
+    try{const from=S?"de":"vi",to=S?"vi":"de";let ntr="";if(note.value.trim()){try{ntr=await tr(note.value.trim(),from,to)}catch(e){}}
+      let trl=[];const lto=lg.value==="vi"?"de":"vi";if(lines.length){try{trl=(await api("",{a:"lyrics",lines,to:lto})).lines||[]}catch(e){}}
+      await api("",{a:"put",kind:"song",sender:me(),meta:{t:(t.value.trim()||"YouTube").slice(0,120),yt:id,u:id?"https://www.youtube.com/watch?v="+id:"",n:note.value.trim().slice(0,200),ntr,lang:lg.value,to:lto,l:lines,tr:trl}});
       toast("🎵 ✓");busy=false;await refresh();renderTab()}catch(e){msg.textContent=errT(e);sv.disabled=false;busy=false}};
-  b.append(add);
-  if(!L.length)b.append(el("p","lv-note",S?"Noch keine Lieder. Füge euer Lieblingslied hinzu!":"Chưa có bài hát nào · Noch keine Lieder."));
+  if(!L.length)b.append(el("p","lv-note",S?"Noch keine Lieder.":"Chưa có bài hát nào · Noch keine Lieder."));
   L.forEach(x=>{const m=x.meta||{},r=el("button","lv-card");r.innerHTML='<span class="lv-ic">🎵</span><span><b></b><small></small></span>';
-    r.querySelector("b").textContent=m.t||"";r.querySelector("small").textContent=(m.l||[]).filter(Boolean).length+(S?" Zeilen":" dòng")+" · "+({de:"Deutsch",vi:"Tiếng Việt",en:"English"})[m.lang||"de"];
+    if(m.yt){const ic=r.querySelector(".lv-ic");ic.textContent="";const im=el("img");im.src=ytThumb(m.yt);im.alt="";im.style.cssText="width:58px;height:44px;object-fit:cover;border-radius:8px";ic.append(im)}
+    r.querySelector("b").textContent=m.t||"";
+    r.querySelector("small").textContent=(x.sender==="sascha"?(S?"von dir":"Anh gửi em"):(S?"von Tien":"Em gửi anh"))+((m.l||[]).filter(Boolean).length?" · 📝 "+(S?"mit Text":"có lời"):"");
     r.onclick=()=>showSong(b,x);b.append(r)})}
 function showSong(b,x){b.replaceChildren();const S=isS(),m=x.meta||{};const back=el("button","lv-btn alt","← "+(S?"Lieder":"Bài hát"));back.onclick=()=>{stopAll();renderTab()};b.append(back);
-  const box=el("div","lv-box");box.append(el("h3",null,"🎵 "+(m.t||"")));const r=el("div","lv-row");
-  if(m.u&&/^https:\/\//.test(m.u)){const a=el("a","lv-btn gold","▶ "+(S?"Lied anhören":"Nghe bài hát"));a.href=m.u;a.target="_blank";a.rel="noopener";a.style.textDecoration="none";r.append(a)}
-  const k=el("button","lv-btn","🎤 "+(S?"Mitsingen":"Hát theo"));r.append(k);
+  const box=el("div","lv-box");box.append(el("h3",null,"🎵 "+(m.t||"")));
+  if(m.yt){const fr=el("iframe");fr.src="https://www.youtube-nocookie.com/embed/"+m.yt+"?playsinline=1&rel=0";fr.title=m.t||"YouTube";fr.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";fr.allowFullscreen=true;
+    fr.style.cssText="width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000";box.append(fr)}
+  const myLang=S?"de":"vi";if(m.n){const mine=(x.sender==="sascha")===S;box.append(el("p","lv-de",mine||!m.ntr?m.n:m.ntr));if(!mine&&m.ntr)box.append(el("p","lv-note",m.n))}
+  const r=el("div","lv-row");
+  if(m.u&&/^https:\/\//.test(m.u)){const a=el("a","lv-btn alt","▶ YouTube");a.href=m.u;a.target="_blank";a.rel="noopener";a.style.textDecoration="none";r.append(a)}
+  const hasL=(m.l||[]).some(Boolean);const k=el("button","lv-btn","🎤 "+(S?"Mitsingen":"Hát theo"));if(hasL)r.append(k);
   if(x.sender===me()){const del=el("button","lv-btn alt","🗑");del.onclick=async()=>{if(!confirmIn(del))return;await api("",{a:"del",id:x.id}).catch(()=>{});await refresh();renderTab()};r.append(del)}
-  box.append(r,el("p","lv-note",S?"Zeile antippen = vorlesen. Mitsingen: Zeile für Zeile mit „Weiter“.":"Chạm vào dòng để nghe. Hát theo: từng dòng một."));
-  const rows=[];(m.l||[]).forEach((l,i)=>{const d=el("div","lv-song");if(!l){d.style.height="8px";box.append(d);rows.push(d);return}
-    d.append(el("span","lv-so",l));if(m.tr&&m.tr[i])d.append(el("span","lv-st",m.tr[i]));d.onclick=()=>{try{TT.speak(l,m.lang||"de")}catch(e){}};box.append(d);rows.push(d)});
+  box.append(r);
+  const rows=[];if(hasL){box.append(el("p","lv-note",S?"Zeile antippen = vorlesen.":"Chạm vào dòng để nghe."));
+    (m.l||[]).forEach((l,i)=>{const d=el("div","lv-song");if(!l){d.style.height="8px";box.append(d);rows.push(d);return}
+      d.append(el("span","lv-so",l));if(m.tr&&m.tr[i])d.append(el("span","lv-st",m.tr[i]));d.onclick=()=>{try{TT.speak(l,m.lang||"de")}catch(e){}};box.append(d);rows.push(d)})}
   b.append(box);
   let cur=-1;const nx=el("button","lv-btn gold","Tiếp · Weiter ➜");nx.style.position="sticky";nx.style.bottom="14px";nx.style.display="none";b.append(nx);
   const go=()=>{rows.forEach(r=>r.classList.remove("cur"));do{cur++}while(cur<rows.length&&!(m.l||[])[cur]);if(cur>=rows.length){nx.style.display="none";confetti(40,["🎵","🎶","💗"]);cur=-1;return}
