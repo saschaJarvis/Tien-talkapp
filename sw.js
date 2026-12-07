@@ -1,6 +1,6 @@
 // App-Hülle speichern, damit die App auch ohne Internet startet.
 // Bei jeder neuen Version auch die Nummer in diag.js (V) und in index.html (Einstellungen, "Version") anpassen.
-const SHELL = "tien-shell-v110";
+const SHELL = "tien-shell-v111";
 const FILES = ["./", "index.html", "app.js", "explore.js", "explore2.js", "care.js","daily.js","levels.js","progress.js","study.js","stats.js","hearts.js", "love.js", "cal.js", "vocab-base.js", "vocab-ex.js", "vocab-more.js", "grammar.js", "diag.js", "avatar.html", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg", "icons/trongdong.svg", "icons/lotus-line.svg"];
 
 self.addEventListener("install", (e) => {

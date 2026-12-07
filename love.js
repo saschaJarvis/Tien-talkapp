@@ -234,6 +234,9 @@ function tVoice(b){const S=isS(),from=S?"de":"vi",to=S?"vi":"de";
 // Löschen erst beim zweiten Antippen (keine Browser-Dialoge)
 function confirmIn(btn){if(btn.dataset.ok)return true;const old=btn.textContent;btn.dataset.ok="1";btn.textContent="Wirklich löschen? · Xoá thật nhé?";setTimeout(()=>{delete btn.dataset.ok;btn.textContent=old},3500);return false}
 
+function trashBtn(id){const S=isS(),tr=el("button","lv-trash","🗑");tr.setAttribute("aria-label",S?"Löschen":"Xoá");
+  tr.onclick=async ev=>{ev.stopPropagation();if(!tr.dataset.ok){tr.dataset.ok="1";tr.textContent=S?"Löschen?":"Xoá?";tr.classList.add("ask");setTimeout(()=>{delete tr.dataset.ok;tr.textContent="🗑";tr.classList.remove("ask")},3500);return}
+    tr.disabled=true;try{await api("",{a:"del",id});toast(S?"🗑 Gelöscht":"🗑 Đã xoá");await refresh();renderTab()}catch(e){tr.disabled=false;toast(errT(e))}};return tr}
 // ---------- 2. Fotoalbum als Lernkarten ----------
 function resize(file,max,q){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
   const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
@@ -434,8 +437,11 @@ function tSong(b){const S=isS();const L=of("song");
     if(m.yt){const ic=r.querySelector(".lv-ic");ic.textContent="";const im=el("img");im.src=ytThumb(m.yt);im.alt="";im.style.cssText="width:58px;height:44px;object-fit:cover;border-radius:8px";ic.append(im)}
     r.querySelector("b").textContent=m.t||"";
     r.querySelector("small").textContent=(x.sender==="sascha"?(S?"von dir":"Anh gửi em"):(S?"von Tien":"Em gửi anh"))+((m.l||[]).filter(Boolean).length?" · 📝 "+(S?"mit Text":"có lời"):"");
-    r.onclick=()=>showSong(b,x);b.append(r)})}
+    r.onclick=()=>showSong(b,x);r.style.paddingRight="64px";const w=el("div","lv-th");const tr=trashBtn(x.id);tr.style.top="50%";tr.style.right="10px";tr.style.transform="translateY(-50%)";w.append(r,tr);b.append(w)})}
 function showSong(b,x){b.replaceChildren();const S=isS(),m=x.meta||{};const back=el("button","lv-btn alt","← "+(S?"Lieder":"Bài hát"));back.onclick=()=>{stopAll();renderTab()};b.append(back);
+  const del0=el("button","lv-btn","🗑 "+(S?"Lied löschen":"Xoá bài"));del0.onclick=async()=>{if(!confirmIn(del0))return;del0.disabled=true;
+    try{await api("",{a:"del",id:x.id});toast(S?"🗑 Gelöscht":"🗑 Đã xoá");stopAll();await refresh();renderTab()}catch(e){del0.disabled=false;toast(errT(e))}};
+  const top=el("div","lv-row");back.remove();top.append(back,del0);b.append(top);
   const box=el("div","lv-box");box.append(el("h3",null,"🎵 "+(m.t||"")));
   if(m.yt){const fr=el("iframe");fr.src="https://www.youtube-nocookie.com/embed/"+m.yt+"?playsinline=1&rel=0";fr.title=m.t||"YouTube";fr.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";fr.allowFullscreen=true;
     fr.style.cssText="width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000";box.append(fr)}
@@ -443,7 +449,6 @@ function showSong(b,x){b.replaceChildren();const S=isS(),m=x.meta||{};const back
   const r=el("div","lv-row");
   if(m.u&&/^https:\/\//.test(m.u)){const a=el("a","lv-btn alt","▶ YouTube");a.href=m.u;a.target="_blank";a.rel="noopener";a.style.textDecoration="none";r.append(a)}
   const hasL=(m.l||[]).some(Boolean);const k=el("button","lv-btn","🎤 "+(S?"Mitsingen":"Hát theo"));if(hasL)r.append(k);
-  if(x.sender===me()){const del=el("button","lv-btn alt","🗑");del.onclick=async()=>{if(!confirmIn(del))return;await api("",{a:"del",id:x.id}).catch(()=>{});await refresh();renderTab()};r.append(del)}
   box.append(r);
   const rows=[];if(hasL){box.append(el("p","lv-note",S?"Zeile antippen = vorlesen.":"Chạm vào dòng để nghe."));
     (m.l||[]).forEach((l,i)=>{const d=el("div","lv-song");if(!l){d.style.height="8px";box.append(d);rows.push(d);return}
