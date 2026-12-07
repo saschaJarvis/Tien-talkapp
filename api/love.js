@@ -94,6 +94,13 @@ export default async function handler(req, res) {
       const ok = await rpc("love_del", { p_id: parseInt(b.id, 10) || 0 });
       return res.status(200).json({ ok });
     }
+    if (b.a === "yt") {
+      const m = String(b.url || "").match(/^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/);
+      if (!m) return res.status(400).json({ error: "bad_request" });
+      const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(m[0])}`);
+      const d = r.ok ? await r.json().catch(() => ({})) : {};
+      return res.status(200).json({ ok: true, title: s(d.title, 120), author: s(d.author_name, 80) });
+    }
     if (b.a === "lyrics") {
       const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, 120).map((l) => s(l, 200));
       const to = LANGS[b.to] ? b.to : "vi";
