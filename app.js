@@ -1505,33 +1505,35 @@ const stripVi=t=>String(t||"").toLowerCase().replace(/đ/g,"d").normalize("NFD")
 function duelPct(a,t,lang){const p=matchPct(a,t);return lang==="vi"?Math.max(p,Math.round(.8*matchPct(stripVi(a),stripVi(t)))):p}
 function wkAvg(m){const all=store.get("tien.scores",{})[m]||[],w=wkStart(Date.now()),x=all.filter(s=>s.ts>=w);return x.length?{a:Math.round(x.reduce((q,s)=>q+s.p,0)/x.length),n:x.length}:{a:0,n:0}}
 function renderDuel(){const box=$("du-box");box.replaceChildren();const tot=store.get("tien.duels",{t:0,s:0});
-  const de=wkAvg("de"),en=wkAvg("en"),vi=wkAvg("vi"),tn=de.n+en.n,ta=tn?Math.round((de.a*de.n+en.a*en.n)/tn):0;
-  box.innerHTML=`<h2 class="gtitle">⚔️ Đấu · Duell</h2><p class="note" style="margin:0">Tien học tiếng Đức, Sascha học tiếng Việt. Ai giỏi hơn? · Wer lernt besser?</p>
-  <div class="vs"><div class="pl ${ta>vi.a?"lead":""}"><span>🌸</span><b>Tien</b><em>${ta}%</em><small>Tuần này · ${tn} câu</small></div><i>VS</i><div class="pl ${vi.a>ta?"lead":""}"><span>💪</span><b>Sascha</b><em>${vi.a}%</em><small>Diese Woche · ${vi.n} Sätze</small></div></div>
-  <div class="vs small"><div class="pl"><b>🏆 ${tot.t}</b><small>Tien thắng</small></div><i>Duelle</i><div class="pl"><b>🏆 ${tot.s}</b><small>Sascha gewinnt</small></div></div>
-  <button class="cta" id="du-go">⚔️ Bắt đầu đấu · Duell starten (5 Runden)</button>`;
+  const sc=store.get("tien.scores",{}),pts=a=>a.reduce((q,x)=>q+(x.p>=70?1:0),0),gt=pts([...(sc.de||[]),...(sc.en||[])]),gs=pts(sc.vi||[]);
+  box.innerHTML=`<h2 class="gtitle">⚔️ Đấu · Duell</h2>
+  <div class="vcard" style="margin:0;gap:4px"><small>🧮 Tổng điểm mọi trò chơi · Gesamtstand aller Spiele</small><div style="font-size:2rem;font-weight:800">🌸 ${gt} : ${gs} 💪</div><small>${gt>gs?"Tien dẫn đầu 👑":gs>gt?"Sascha führt 👑":"Hòa · Gleichstand"} · 1 câu đúng = 1 điểm · 1 richtige Antwort = 1 Punkt</small></div>
+  <p class="note" style="margin:0">Chỉ cần chạm vào câu trả lời đúng · Einfach die richtige Antwort antippen</p>
+  <div class="vs"><div class="pl ${tot.t>tot.s?"lead":""}"><span>🌸</span><b>Tien</b><em>🏆 ${tot.t}</em><small>Duell thắng</small></div><i>VS</i><div class="pl ${tot.s>tot.t?"lead":""}"><span>💪</span><b>Sascha</b><em>🏆 ${tot.s}</em><small>Duelle gewonnen</small></div></div>
+  <button class="cta" id="du-go" style="font-size:1.15rem;padding:16px">⚔️ Bắt đầu! · Los geht's!</button><p class="note" style="margin:0;text-align:center">3 vòng · 3 Runden</p>`;
   $("du-go").onclick=duelStart}
-function duelPick(lang){const keep=lMode;lMode=lang;const L=vocabList();lMode=keep;return L[Math.floor(Math.random()*L.length)]}
-function duelStart(){const st={r:1,turn:"t",t:0,s:0,log:[]};duelTurn(st)}
-function duelTurn(st){const box=$("du-box");box.replaceChildren();const isT=st.turn==="t",lang=isT?"de":"vi",w=duelPick(lang);
+const DUEL_R=3;
+function duelPool(){if(typeof VOCAB_BASE==="undefined")return[];return Object.values(VOCAB_BASE).flat().filter(r=>!/…|\?/.test(r[0]+r[4])&&r[0].split(" ").length<=3)}
+function duelStart(){const P=duelPool().sort(()=>Math.random()-.5);duelTurn({r:1,turn:"t",t:0,s:0,P,i:0})}
+function duelTurn(st){const box=$("du-box");box.replaceChildren();const isT=st.turn==="t",P=st.P;if(!P.length){renderDuel();return}
+  const r=P[st.i++%P.length],ask=isT?r[4]:r[0],ans=isT?r[0]:r[4],lang=isT?"de":"vi",col=isT?0:4;
+  const opts=[r];while(opts.length<3){const o=P[Math.floor(Math.random()*P.length)];if(!opts.some(x=>x[col]===o[col]))opts.push(o)}opts.sort(()=>Math.random()-.5);
   const c=document.createElement("div");c.className="vcard";
-  c.innerHTML=`<small>Runde ${st.r}/5 · 🌸 Tien ${st.t} : ${st.s} Sascha 💪</small><div class="duwho">${isT?"🌸 Lượt của Tien · Tien ist dran":"💪 Sascha ist dran · Lượt của Sascha"}</div><b class="vm"></b><small>${isT?"Nói hoặc viết bằng tiếng Đức · Auf Deutsch":"Auf Vietnamesisch sagen oder schreiben"}</small><div class="vres"></div>`;
-  c.querySelector(".vm").textContent=w.m;
-  const row=document.createElement("div");row.className="lcomp";
-  row.innerHTML=`<button class="micdot" aria-label="Sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input class="field" autocomplete="off" placeholder="${isT?"Antwort…":"Trả lời…"}"><button class="cta" style="padding:10px 16px">➤</button>`;
-  const [mic,inp,send]=row.children;let done=false;
-  const check=()=>{if(done)return;const v=inp.value.trim();if(!v){inp.focus();return}done=true;const p=duelPct(v,w.w,lang);
-    if(isT)st.t+=p;else st.s+=p;saveScore(lang,p);
-    const rb=c.querySelector(".vres");rb.append(ring(p,60));const t=document.createElement("div");t.className="vsol";t.innerHTML="<b></b><i></i>";t.querySelector("b").textContent=w.w;t.querySelector("i").textContent=w.p?"🗣 "+w.p:"";rb.append(t);
-    speakQueue([{t:w.w,lang}]);
-    const nx=document.createElement("button");nx.className="cta";nx.textContent="Weiter ➜";nx.onclick=()=>{if(isT){st.turn="s"}else{st.turn="t";st.r++}if(st.r>5)duelEnd(st);else duelTurn(st)};c.append(nx)};
-  send.onclick=check;inp.onkeydown=e=>{if(e.key==="Enter")check()};
-  mic.onclick=()=>listen(lang,mic,inp,check,()=>{},null,{target:w.w,silence:1400});
-  box.append(c,row)}
+  c.innerHTML=`<small>Vòng · Runde ${st.r}/${DUEL_R} · 🌸 Tien ${st.t} : ${st.s} Sascha 💪</small><div class="duwho" style="font-size:1.2rem">${isT?"🌸 Lượt của Tien":"💪 Sascha ist dran"}</div><small>${isT?"Tiếng Đức là gì? · Was heißt das auf Deutsch?":"Was heißt das auf Vietnamesisch?"}</small><b class="vm" style="font-size:1.6rem"></b>`;
+  c.querySelector(".vm").textContent=ask;
+  const list=document.createElement("div");list.className="duopts";let done=false;
+  opts.forEach(o=>{const bt=document.createElement("button");bt.className="duopt";bt.textContent=o[col];
+    bt.onclick=()=>{if(done)return;done=true;const ok=o===r;
+      bt.classList.add(ok?"ok":"no");if(!ok)[...list.children].forEach((x,k)=>{if(opts[k]===r)x.classList.add("ok")});
+      if(ok){if(isT)st.t++;else st.s++}saveScore(lang,ok?100:0);
+      speakQueue([{t:ans,lang}]);
+      setTimeout(()=>{if(isT){st.turn="s"}else{st.turn="t";st.r++}if(st.r>DUEL_R)duelEnd(st);else duelTurn(st)},ok?1500:2400)};
+    list.append(bt)});
+  box.append(c,list)}
 function duelEnd(st){const tot=store.get("tien.duels",{t:0,s:0}),tw=st.t>st.s,sw=st.s>st.t;if(tw)tot.t++;if(sw)tot.s++;store.set("tien.duels",tot);
   const box=$("du-box");box.replaceChildren();const c=document.createElement("div");c.className="vcard";
-  c.innerHTML=`<small>Kết quả · Ergebnis</small><b class="vm">${tw?"🌸 Tien thắng! 🎉":sw?"💪 Sascha gewinnt!":"🤝 Hòa · Unentschieden"}</b><div class="vs"><div class="pl ${tw?"lead":""}"><b>Tien</b><em>${Math.round(st.t/5)}%</em></div><i>:</i><div class="pl ${sw?"lead":""}"><b>Sascha</b><em>${Math.round(st.s/5)}%</em></div></div>`;
-  const a=document.createElement("button");a.className="cta";a.textContent="Nochmal · Đấu lại";a.onclick=duelStart;
+  c.innerHTML=`<small>Kết quả · Ergebnis</small><b class="vm">${tw?"🌸 Tien thắng! 🎉":sw?"💪 Sascha gewinnt!":"🤝 Hòa · Unentschieden"}</b><div class="vs"><div class="pl ${tw?"lead":""}"><b>Tien</b><em>${st.t}/${DUEL_R}</em></div><i>:</i><div class="pl ${sw?"lead":""}"><b>Sascha</b><em>${st.s}/${DUEL_R}</em></div></div>`;
+  const a=document.createElement("button");a.className="cta";a.textContent="Đấu lại · Nochmal";a.onclick=duelStart;
   const b=document.createElement("button");b.className="chip";b.textContent="‹ Übersicht";b.onclick=renderDuel;box.append(c,a,b);
   if(tw)speakQueue([{t:"Em thắng rồi! Giỏi quá!",lang:"vi"}]);checkBadges()}
 document.querySelectorAll('[data-go="duel"]').forEach(b=>b.addEventListener("click",()=>requestAnimationFrame(renderDuel)));
