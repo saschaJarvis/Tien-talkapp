@@ -196,6 +196,11 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .side .txt{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
 .side b{font-size:.85rem}
 .side .chip{padding:6px 10px;font-size:.78rem;align-self:flex-start}
+.side.turn{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 18px -6px var(--gold)}
+.c-turn{text-align:center;font-weight:700;color:var(--gold);font-size:.95rem}
+.c-auto{display:flex;gap:10px;align-items:flex-start;font-size:.85rem;border:1px solid var(--line);border-radius:16px;padding:10px 12px;background:rgba(22,15,13,.4)}
+.c-auto input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--gold)}
+.c-auto small{color:var(--muted)}
 
 /* 4. Verlauf und Favoriten */
 .hist .row-h{display:flex;align-items:center;gap:8px}
@@ -804,8 +809,10 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
   <section id="view-convo" class="view" hidden>
     <div style="display:flex;flex-direction:column;gap:12px">
       <div class="row"><h2 class="section-title">Trò chuyện · Gespräch</h2><span class="spacer"></span><button class="chip" id="chat-new">Mới · Neu</button></div>
-      <div class="chat" id="chat"><p class="empty-chat" id="chat-empty">Tippt auf euer Mikrofon und sprecht abwechselnd. Jede Nachricht wird übersetzt und vorgelesen.<br>Nhấn micro và nói lần lượt.</p></div>
+      <label class="c-auto"><input type="checkbox" id="c-auto" checked> <span>🔁 Abwechselnd: nach ca. 2 Sekunden Pause übersetzen, vorlesen, dann hört die App dem anderen zu.<br><small>Tự động: dừng 2 giây là dịch, đọc to, rồi đến lượt người kia.</small></span></label>
+      <div class="chat" id="chat"><p class="empty-chat" id="chat-empty">Einmal aufs Mikrofon tippen und 1 bis 3 Sätze sprechen. Nach einer kurzen Pause wird übersetzt und vorgelesen, dann ist der andere dran.<br>Nhấn micro một lần và nói. Dừng một chút là app dịch, đọc to, rồi đến lượt người kia.</p></div>
       <div class="composer">
+        <div class="c-turn" id="c-turn" hidden></div>
         <div class="you-said" id="c-status" style="text-align:center;font-size:.85rem"></div>
         <textarea id="c-in" placeholder="Viết hoặc nói… · Schreiben oder sprechen…"></textarea>
         <div class="sides">
@@ -814,6 +821,7 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
           <div class="side you"><button class="micdot" data-cmic="other" aria-label="Sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
             <div class="txt"><b id="c-other-label">Deutsch</b><button class="chip" data-csend="other" id="c-other-send">Senden</button></div></div>
         </div>
+        <button class="chip" id="c-stop" hidden style="align-self:center">⏹ Gespräch beenden · Dừng</button>
       </div>
     </div>
   </section>
@@ -1030,7 +1038,7 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
     <button class="chip" id="tp-open" style="align-self:flex-start">📈 Tiens Lernzeit ansehen (für Sascha)</button>
     <button class="chip" id="tg-test" style="align-self:flex-start">📨 Telegram testen (für Sascha)</button>
     <p class="note" id="tg-msg" style="margin:0"></p>
-    <p class="note" style="margin:0">Phiên bản · Version 111 (Live-Status: Sascha sieht, ob Tien gerade tippt, spricht oder nur schaut)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 113 (Gespräch: nach einer Sprechpause übersetzen, vorlesen, dann ist der andere dran)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>

@@ -158,9 +158,9 @@ $("go").onclick=async()=>{
   }finally{go.disabled=false}
 };
 
-function speak(text,lang){
-  if(!text) return;
-  speakQueue([{t:text,lang}]);
+function speak(text,lang,onDone){
+  if(!text){onDone&&onDone();return}
+  speakQueue([{t:text,lang}],onDone);
 }
 $("speak").onclick=()=>speak(lastOut.text,lastOut.lang);
 
@@ -224,12 +224,15 @@ function listen(lang,btn,field,done,msg,onText,opts){
     // Stille-Erkennung: nur neue Wörter verlängern die Aufnahme (iPhone wiederholt sonst denselben Text endlos)
     r.onresult=e=>{let t="";
       // Mehrere Erkennungs-Varianten: beim Lernen die nehmen, die dem Zielsatz am nächsten ist
-      for(const x of e.results){let best=x[0];if(opts.target&&x.length>1){let bp=-1;for(let a=0;a<x.length;a++){const q=matchPct(x[a].transcript,opts.target);if(q>bp){bp=q;best=x[a]}}}t+=best.transcript}const v=((base?base+" ":"")+t).trim();
+      for(const x of e.results){let best=x[0];if(opts.target&&x.length>1){let bp=-1;for(let a=0;a<x.length;a++){const q=matchPct(x[a].transcript,opts.target);if(q>bp){bp=q;best=x[a]}}}t+=best.transcript}
+      // Gesprächsmodus: nach einem Neustart schickt das iPhone manchmal den schon gehörten Satz noch einmal, den nicht doppelt nehmen
+      if(opts.keep&&base){const tt=t.trim().toLowerCase();if(!tt||base.toLowerCase().endsWith(tt))return}
+      const v=((base?base+" ":"")+t).trim();
       if(v===lastTxt)return; lastTxt=v; heard=true; field.value=v; clearTimeout(timer);
       if(onText&&onText(v)===true){fin();return}
       timer=setTimeout(fin,SILENCE)};
-    r.onerror=e=>{lastErr=e.error||"";fails++;window.diag&&window.diag("mic-error",lastErr+" lang="+lang);if(["not-allowed","service-not-allowed","audio-capture"].includes(lastErr)||fails>3)want=false};
-    r.onend=()=>{base=field.value.trim();if(heard&&base)want=false;if(want){try{run();return}catch(e){}}
+    r.onerror=e=>{lastErr=e.error||"";if(!(opts.keep&&(lastErr==="no-speech"||lastErr==="aborted")))fails++;window.diag&&window.diag("mic-error",lastErr+" lang="+lang);if(["not-allowed","service-not-allowed","audio-capture"].includes(lastErr)||fails>3)want=false};
+    r.onend=()=>{base=field.value.trim();if(heard&&base&&!opts.keep)want=false;if(want){try{run();return}catch(e){}}
       off();
       if(field.value.trim()){msg("");done();return}
       if(lastErr==="not-allowed"||lastErr==="audio-capture") fallback("Bitte Mikrofon erlauben: Einstellungen → Safari → Mikrofon. · Hãy cho phép micro.");
@@ -241,7 +244,8 @@ function listen(lang,btn,field,done,msg,onText,opts){
   TTS.micStart();
   lis={stop:fin}; btn.classList.add("live"); btn.closest(".side")?.classList.add("live");
   try{run()}catch(e){off();fallback("Mikrofon konnte nicht starten. Bitte das Tastatur-Mikrofon nutzen.");return}
-  timer=setTimeout(fin,10000);
+  timer=setTimeout(fin,opts.wait||10000);
+  if(opts.max) setTimeout(fin,opts.max);
 }
 function note2(t){const c=$("chat-empty");if(c){c.hidden=false;c.textContent=t}}
 
@@ -263,6 +267,32 @@ function renderChat(){
   $("chat-empty").hidden=chat.length>0;
   chat.forEach(m=>box.append(bubble(m)));
 }
+// Gesprächsmodus "abwechselnd": einer spricht 1-3 Sätze, nach ca. 2 s Pause wird übersetzt und vorgelesen,
+// danach hört die App automatisch dem anderen zu (Deutsch -> Vietnamesisch -> Deutsch ...).
+const Convo={on:false,turn:null};
+const convoAuto=()=>store.get("tien.convo.auto",true);
+const convoVisible=()=>{const v=$("view-convo");return v&&!v.hidden&&document.visibilityState==="visible"};
+function convoTurn(side){
+  Convo.turn=side;
+  document.querySelectorAll("#view-convo .side").forEach(s=>s.classList.toggle("turn",!!side&&s.querySelector("[data-cmic]").dataset.cmic===side));
+  const t=$("c-turn"); if(!t) return;
+  if(!Convo.on||!side){t.hidden=true;return}
+  t.hidden=false;
+  t.textContent=side==="vi"?"👉 Tien, em nói đi (tiếng Việt) · Tien ist dran":(other==="de"?"👉 Sascha ist dran (Deutsch) · Anh nói":"👉 Sascha's turn (English) · Anh nói");
+}
+function convoStop(){Convo.on=false;if(lis)lis.stop();convoTurn(null);$("c-stop").hidden=true;$("c-status").textContent=""}
+function convoListen(side,auto){
+  const b=document.querySelector(`[data-cmic="${side}"]`); if(!b) return;
+  if(lis){lis.stop();return}
+  if(convoAuto()){Convo.on=true;$("c-stop").hidden=false}
+  convoTurn(side);
+  if(!auto) $("c-in").value="";
+  let got=false;
+  listen(side==="vi"?"vi":other,b,$("c-in"),()=>{got=true;chatSend(side)},t=>{$("c-status").textContent=t||""},null,
+    {keep:true,silence:2000,wait:auto?25000:12000,max:90000});
+  // Hat in der Wartezeit niemand gesprochen, bleibt der Knopf des Dran-Seienden markiert: einmal tippen genügt
+  const chk=setInterval(()=>{if(lis)return;clearInterval(chk);if(!got&&Convo.on){$("c-status").textContent="Tippe aufs Mikrofon zum Weitersprechen · Nhấn micro để nói tiếp"}},500);
+}
 async function chatSend(side){
   const f=$("c-in"), text=f.value.trim(); if(!text){f.focus();return}
   const from=side==="vi"?"vi":other, to=side==="vi"?other:"vi";
@@ -271,14 +301,21 @@ async function chatSend(side){
   try{m.t=await translate(text,from,to)}
   catch(e){const o=offlineMatch(text,from);m.t=o.length?o[0].p[to]:"⚠ "+errText(e)}
   el.replaceWith(bubble(m)); chat.push(m); chat=chat.slice(-40); store.set("tien.chat",chat);
-  if(!m.t.startsWith("⚠")){speak(m.t,to);addHist(text,m.t,from,to)}
+  const nextSide=side==="vi"?"other":"vi";
+  const goOn=()=>{if(Convo.on&&convoAuto()&&convoVisible()&&!lis)convoListen(nextSide,true)};
+  if(!m.t.startsWith("⚠")){addHist(text,m.t,from,to);if(Convo.on)convoTurn(nextSide);speak(m.t,to,goOn)}
+  else if(Convo.on) convoTurn(side);
   $("chat").lastElementChild.scrollIntoView({behavior:"smooth",block:"end"});
 }
 document.querySelectorAll("[data-csend]").forEach(b=>b.onclick=()=>chatSend(b.dataset.csend));
-document.querySelectorAll("[data-cmic]").forEach(b=>b.onclick=()=>{
-  const side=b.dataset.cmic; listen(side==="vi"?"vi":other,b,$("c-in"),()=>chatSend(side),t=>{$("c-status").textContent=t});
-});
-$("chat-new").onclick=()=>{chat=[];store.set("tien.chat",chat);renderChat()};
+document.querySelectorAll("[data-cmic]").forEach(b=>b.onclick=()=>convoListen(b.dataset.cmic,false));
+$("chat-new").onclick=()=>{convoStop();chat=[];store.set("tien.chat",chat);renderChat()};
+$("c-stop").onclick=convoStop;
+$("c-auto").checked=convoAuto();
+$("c-auto").onchange=e=>{store.set("tien.convo.auto",e.target.checked);if(!e.target.checked)convoStop()};
+// Verlässt man das Gespräch, hört die App auf
+new MutationObserver(()=>{if($("view-convo").hidden&&Convo.on)convoStop()}).observe($("view-convo"),{attributes:true,attributeFilter:["hidden"]});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"&&Convo.on)convoStop()});
 
 
 
@@ -481,9 +518,10 @@ function svFetch(t,lang){
   SV.cache.set(k,p); p.then(u=>{if(!u)SV.cache.delete(k)}); return p;
 }
 let sqToken=0;
-function speakQueue(parts){
+function speakQueue(parts,onDone){
   const useSV=svOn();
-  if((!TTS.ok&&!useSV)||!parts||!parts.length) return;
+  const doneCb=()=>{if(onDone){const f=onDone;onDone=null;try{f()}catch(e){}}};
+  if((!TTS.ok&&!useSV)||!parts||!parts.length){setTimeout(doneCb,0);return}
   const my=++sqToken;
   // iPhone: cancel() direkt vor speak() verschluckt oft den nächsten Satz (Ton kam erst nach 3 s), daher nur wenn wirklich etwas läuft
   try{if(TTS.ok&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()}catch(e){}
@@ -491,12 +529,12 @@ function speakQueue(parts){
   const talk=(on,t)=>{document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));Hero.talk(on,t)};
   const clean=t=>String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").trim();
   const list=[]; parts.forEach(p=>TTS.chunks(clean(p.t)).forEach(t=>list.push({t,lang:p.lang,slow:p.slow})));
-  if(!list.length) return;
+  if(!list.length){setTimeout(doneCb,0);return}
   if(useSV) list.forEach(p=>{p.pr=svFetch(p.t,p.lang)}); // alle Teile gleich anfragen, dann laufen sie ohne Pause nacheinander
   let i=0, startedAny=false, qBad=false;
   const next=(retry)=>{
     if(my!==sqToken) return;
-    if(i>=list.length){talk(false);return}
+    if(i>=list.length){talk(false);doneCb();return}
     const p=retry||list[i++];
     if(useSV&&!retry&&!p.web&&!qBad&&Date.now()>SV.off&&p.pr){
       p.pr.then(url=>{
