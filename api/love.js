@@ -43,9 +43,9 @@ async function tg(text) {
 
 const s = (v, n) => String(v == null ? "" : v).slice(0, n);
 
-async function ask(system, content, max = 3000) {
+async function ask(system, content, max = 3000, effort = "low") {
   const r = await client.beta.messages.create({
-    model: "claude-opus-5-5", max_tokens: max, output_config: { effort: "low" },
+    model: "claude-opus-5-5", max_tokens: max, output_config: { effort },
     betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
     system, messages: [{ role: "user", content }],
   });
@@ -115,13 +115,18 @@ export default async function handler(req, res) {
     if (b.a === "card") {
       const TYPES = ["image/jpeg", "image/png", "image/webp"];
       if (typeof b.image !== "string" || b.image.length < 100 || !TYPES.includes(b.mediaType || "image/jpeg")) return res.status(400).json({ error: "bad_request" });
+      const hint = s(b.hint, 200).trim();
       const out = await ask(
-        `This is a private photo of Tien (Vietnamese woman learning German and English) and/or her partner Sascha. ` +
-        `Make a short, warm learning card: one simple German sentence (A1-A2 level, max 10 words) about what the photo shows, ` +
-        `the same in English, the Vietnamese translation (Sascha = anh, Tien = em), and 3 useful German words from the photo with Vietnamese meaning. ` +
-        `Do not guess identities beyond Tien and Sascha. Answer only JSON: {"de":"","en":"","vi":"","words":[{"de":"","vi":""}]}`,
-        [{ type: "image", source: { type: "base64", media_type: b.mediaType || "image/jpeg", data: b.image } }, { type: "text", text: "Lernkarte bitte." }], 1500);
-      return res.status(200).json({ ok: true, de: s(out.de, 200), en: s(out.en, 200), vi: s(out.vi, 200), words: (out.words || []).slice(0, 5).map((w) => ({ de: s(w.de, 60), vi: s(w.vi, 60) })) });
+        `You make learning cards from private couple photos for Tien (Vietnamese woman learning German and English) and her German partner Sascha. ` +
+        `Look very carefully at the whole photo first: who is in it (a man is most likely Sascha, a woman most likely Tien; do not guess other names), ` +
+        `what exactly they are doing, the place (restaurant, beach, car, home, mall, desert, airport ...), food and drinks, objects, clothing, weather, time of day, mood, and any readable text or signs. ` +
+        `In "scene" write 1-2 short German sentences that describe precisely what is happening. ` +
+        `Then make ONE natural German learning sentence (A1-A2 level, max 12 words) about the main action or moment, ideally in the "wir" form (z. B. "Wir essen zusammen Sushi am Strand."), ` +
+        `the English version, the Vietnamese translation (Sascha = anh, Tien = em, "wir" = "chúng mình"), and 4 useful concrete German words you really see in the photo (nouns with article, or verbs) with Vietnamese meaning. ` +
+        (hint ? `Sascha or Tien says about the photo: "${hint.replace(/"/g, "'")}". Trust this information over your own guess. ` : "") +
+        `Answer only JSON: {"scene":"","de":"","en":"","vi":"","words":[{"de":"","vi":""}]}`,
+        [{ type: "image", source: { type: "base64", media_type: b.mediaType || "image/jpeg", data: b.image } }, { type: "text", text: "Bitte genau hinschauen und eine Lernkarte machen." }], 3000, "medium");
+      return res.status(200).json({ ok: true, scene: s(out.scene, 300), de: s(out.de, 200), en: s(out.en, 200), vi: s(out.vi, 200), words: (out.words || []).slice(0, 5).map((w) => ({ de: s(w.de, 60), vi: s(w.vi, 60) })) });
     }
     return res.status(400).json({ error: "bad_request" });
   } catch (e) {
