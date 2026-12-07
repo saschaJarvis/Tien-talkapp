@@ -48,7 +48,7 @@
 
   var buf = {}, bufN = 0, bufH = {}, lastLearn = 0, sess = 0;   // sess = Lern-Sekunden der letzten Sitzung (Pause > 5 Min. = neue Sitzung)
   // Lern-Bereiche (wie LEARN in api/study.js): nur diese zählen in der Stunden-Kurve (x.h, 24 Werte) für die Statistik auf der Startseite
-  var LEARNS = { learn: 1, vocab: 1, levels: 1, daily: 1, grammar: 1, write: 1, story: 1, duel: 1, phrases: 1, "3d": 1, home: 1 };
+  var LEARNS = { learn: 1, vocab: 1, levels: 1, daily: 1, grammar: 1, write: 1, story: 1, duel: 1, phrases: 1, plan: 1, "3d": 1, home: 1 };
   function day(S, k) { return S[k] = S[k] || { s: {}, k: 0, lt: 0 }; }
   function touch(k) { var d = get(K + ".dirty", []); if (d.indexOf(k) < 0) { d.push(k); set(K + ".dirty", d.slice(-70)); } }
   function flush() {

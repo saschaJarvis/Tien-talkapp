@@ -1227,7 +1227,7 @@ function gTrain(box,g){
     mic.onclick=()=>listen(gLang,mic,inp,check,()=>{},v=>v!=null&&matchPct(v,a)>=85,{target:a,silence:1500});
     box.append(back,c,row);
   };
-  const done=()=>{const avg=Math.round(res.reduce((x,y)=>x+y,0)/res.length);const k="tien.gram."+gLang+"."+g.id;store.set(k,Math.max(avg,store.get(k,0)));
+  const done=()=>{const avg=Math.round(res.reduce((x,y)=>x+y,0)/res.length);const k="tien.gram."+gLang+"."+g.id;store.set(k,Math.max(avg,store.get(k,0)));dispatchEvent(new CustomEvent("tt-grammar",{detail:{lang:gLang,id:g.id,avg}}));
     box.replaceChildren();const c=document.createElement("div");c.className="vcard";
     c.innerHTML=`<small>${gLang==="vi"?"Geschafft!":"Hoàn thành! · Geschafft!"}</small><b class="vm">🎉 ${g.t}</b>`;c.append(ring(avg,80));
     const b=document.createElement("button");b.className="cta";b.textContent=gLang==="vi"?"Zurück zu den Themen":"Quay lại · Zurück";b.onclick=()=>{gOpen=null;renderGrammar()};
@@ -1653,7 +1653,8 @@ if("serviceWorker" in navigator){
 function addWords(lang,items,g){const keep=lMode;lMode=lang;const L=vocabList();lMode=keep;let n=0;
   items.forEach(x=>{if(!x.w||!x.m)return;if(L.some(y=>normW(y.w).join(" ")===normW(x.w).join(" ")))return;L.push({w:x.w,p:x.p||"",m:x.m,g:g||"",n:0,ok:0,ts:Date.now(),ex:x.ex,exp:x.exp,exm:x.exm});n++});
   store.set("tien.vocab."+lang,L.slice(-1000));return n}
-window.TT={hero:Hero,sv:()=>SV,lMode:()=>lMode,tStats,$,store,speak,speakQueue,translate,listen,errText,showBig,matchPct,sbRpc,addWords,getPair:()=>pair,appCode:()=>appCode,checkBadges,markDay,toast,startLesson,renderStreak,
+function openGrammar(l,id){gLang=l;store.set("tien.glang",l);gOpen=id||null;goView("grammar");renderGrammar();window.scrollTo(0,0)}
+window.TT={openGrammar,goView,hero:Hero,sv:()=>SV,lMode:()=>lMode,tStats,$,store,speak,speakQueue,translate,listen,errText,showBig,matchPct,sbRpc,addWords,getPair:()=>pair,appCode:()=>appCode,checkBadges,markDay,toast,startLesson,renderStreak,
   vocab:l=>{const k=lMode;lMode=l;try{return vocabList()}finally{lMode=k}}};
 if("speechSynthesis" in window){speechSynthesis.getVoices();}
 })();
