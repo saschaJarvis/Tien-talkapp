@@ -309,7 +309,7 @@ function test(k){const W=words(lang,k),S=sents(lang,k),lvl=LV[k];
     c.append(el("small",null,up?"Em lên cấp "+LV[k+1].n+"! +200 XP · Neue Stufe: "+LV[k+1].n:pass?"Giỏi lắm! · Super!":"Cần 60 %. Ôn từ rồi thi lại nhé ❤ · 60 % braucht es. Erst üben, dann nochmal."));
     const bk=el("button","cta","Tiếp · Weiter ➜");bk.onclick=render;c.append(bk);b.append(c);
     if(pass){notify({kind:"pass",lang,level:lvl.n,next:up?LV[k+1].n:"",p})}
-    if(up){TT.toast("🎓 "+LV[k+1].n+" · Cấp mới! Neue Stufe!");TT.markDay()}TT.checkBadges();renderChip()};
+    if(up){TT.toast("🎓 "+LV[k+1].n+" · Cấp mới! Neue Stufe!");TT.markDay();dispatchEvent(new CustomEvent("tt-levelup",{detail:{lang,level:lvl.n,next:LV[k+1]?LV[k+1].n:""}}))}TT.checkBadges();renderChip()};
   step()}
 
 // ---------- Telegram an Sascha (über /api/notify); ohne Netz wird es später nachgeschickt ----------

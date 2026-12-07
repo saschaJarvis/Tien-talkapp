@@ -31,10 +31,10 @@ function week(){const w0=wkStart(Date.now()).getTime(),sc=store.get("tien.scores
 function addXp(n){store.set("tien.chal.xp",store.get("tien.chal.xp",0)+n)}
 function finish(id){const s=state();if(s.done[id])return;s.done[id]=1;store.set("tien.chal",s);addXp(XP_TASK);TT.markDay();
   TT.toast("✅ +"+XP_TASK+" XP · "+TASKS.find(t=>t[0]===id)[3]);
-  if(TASKS.every(t=>s.done[t[0]])){const D=store.get("tien.chal.days",[]);if(!D.includes(today())){D.push(today());store.set("tien.chal.days",D.slice(-400));addXp(XP_DAY);TT.toast("🎉 Thử thách hôm nay xong! +"+XP_DAY+" XP · Tages-Challenge geschafft!");confetti()}}
+  if(TASKS.every(t=>s.done[t[0]])){const D=store.get("tien.chal.days",[]);if(!D.includes(today())){D.push(today());store.set("tien.chal.days",D.slice(-400));addXp(XP_DAY);TT.toast("🎉 Thử thách hôm nay xong! +"+XP_DAY+" XP · Tages-Challenge geschafft!");confetti();dispatchEvent(new CustomEvent("tt-challenge",{detail:{type:"day",key:today()}}))}}
   checkWeek();TT.checkBadges();renderCard()}
 function checkWeek(){const W=store.get("tien.chal.weeks",[]);if(W.includes(wkKey()))return;
-  if(week().every(g=>g[3]>=g[4])){W.push(wkKey());store.set("tien.chal.weeks",W.slice(-100));addXp(XP_WEEK);TT.toast("🏅 Thử thách tuần xong! +"+XP_WEEK+" XP · Wochen-Challenge geschafft!");confetti()}}
+  if(week().every(g=>g[3]>=g[4])){W.push(wkKey());store.set("tien.chal.weeks",W.slice(-100));addXp(XP_WEEK);TT.toast("🏅 Thử thách tuần xong! +"+XP_WEEK+" XP · Wochen-Challenge geschafft!");confetti();dispatchEvent(new CustomEvent("tt-challenge",{detail:{type:"week",key:wkKey()}}))}}
 function syncTalk(){const s=state();if(!s.done.talk&&talkToday()>=3)finish("talk");else checkWeek()}
 
 function confetti(){const c=el("div","dconf");for(let i=0;i<40;i++){const p=el("i");p.style.left=Math.random()*100+"%";p.style.animationDelay=Math.random()*.6+"s";p.style.background=["#D9A646","#E2675A","#6FD39B","#F4EADA"][i%4];c.append(p)}document.body.append(c);setTimeout(()=>c.remove(),2600)}
