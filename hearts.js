@@ -379,8 +379,7 @@ const demo=location.hash.includes("herzdemo");
 const H=demo?DEMO:LIST; if(!H.length) return;
 // Nach dem letzten Herz beginnt das Jahr von vorne. n = Tag seit START (1, 2, 3 ...), ix(n) = welches Herz an dem Tag dran ist.
 const N=H.length, ix=n=>((n-1)%N)+1, cyc=d=>d-((d-1)%N);
-// Saschas Stimme fest aufgenommen: hearts/001.mp3 ... (AUDIO = wie viele Dateien schon da sind)
-const AUDIO=0;
+
 const $=id=>document.getElementById(id);
 const st={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const KEY=demo?"tien.hearts.demo":"tien.hearts.open";
@@ -462,14 +461,31 @@ function makeCol(){const o=shell();col=document.createElement("div");col.classNa
 function whenAva(f){if(!ava||avaReady){f();return}let done=false;const g=()=>{if(!done){done=true;f()}};avaWait.push(g);setTimeout(g,3500)}
 function sayTTS(t){try{if(window.TT&&TT.speakQueue)TT.speakQueue([{t,lang:"vi"}])}catch(e){window.diag&&window.diag("heart-say",String(e&&e.message||e))}}
 function say(t){whenAva(()=>sayTTS(t))}
-// Herz n vorlesen: zuerst Saschas fest aufgenommene Stimme, sonst Stimm-KI/iPhone
-function sayH(n){const k=ix(n),t=H[k-1].vi;whenAva(()=>{
-  if(demo||k>AUDIO){sayTTS(t);return}
+// Herz n vorlesen mit Saschas Stimme: einmal vom Server geholt (fertig aufgenommen, Stimm-KI-Speicher), dann auf dem Handy gespeichert (auch offline).
+// Nur wenn das nicht geht: Stimm-KI live bzw. iPhone-Stimme.
+const HC="tien-hearts";
+const hKey=k=>"/hearts/"+String(k).padStart(3,"0")+".mp3";
+async function heartAudio(k){const t=H[k-1].vi;
+  try{const c=await caches.open(HC),hit=await c.match(hKey(k));if(hit)return URL.createObjectURL(await hit.blob())}catch(e){}
+  const code=window.TT&&TT.appCode&&TT.appCode();if(!code||navigator.onLine===false)return null;
+  const ctl=typeof AbortController!=="undefined"?new AbortController():null,tm=setTimeout(()=>{try{ctl&&ctl.abort()}catch(e){}},9000);
+  try{const r=await fetch("/api/voice",{method:"POST",signal:ctl?ctl.signal:undefined,headers:{"Content-Type":"application/json","x-app-code":code},body:JSON.stringify({text:t,lang:"vi"})});
+    if(!r.ok)return null;const j=await r.json();if(!j||!j.audio)return null;
+    const bin=Uint8Array.from(atob(j.audio),ch=>ch.charCodeAt(0)),blob=new Blob([bin],{type:"audio/mpeg"});
+    try{(await caches.open(HC)).put(hKey(k),new Response(blob,{headers:{"Content-Type":"audio/mpeg"}}))}catch(e){}
+    return URL.createObjectURL(blob)}catch(e){return null}finally{clearTimeout(tm)}}
+function sayH(n){const k=ix(n),t=H[k-1].vi;if(demo){say(t);return}
   hush();let a=null;try{const sv=window.TT&&TT.sv&&TT.sv();a=sv&&sv.el}catch(e){}if(!a)a=new Audio();
+  // gleich im Tipp starten (iPhone erlaubt Ton sonst evtl. nicht): kurz stumm anspielen, dann echte Datei
+  const my=Symbol();sayH.cur=my;
   const talk=on=>{try{document.querySelectorAll('.ava-ring').forEach(x=>x.classList.toggle('talking',on));TT.hero&&TT.hero.talk(on,t)}catch(e){}};
-  let fb=false;const fail=()=>{if(fb)return;fb=true;a.onended=a.onerror=a.onplaying=null;window.diag&&window.diag("heart-mp3",String(k));sayTTS(t)};
-  a.onplaying=()=>talk(true);a.onended=()=>{talk(false);a.onended=a.onerror=a.onplaying=null};a.onerror=fail;
-  a.src="hearts/"+String(k).padStart(3,"0")+".mp3";a.playbackRate=1;try{const pr=a.play();if(pr&&pr.catch)pr.catch(fail)}catch(e){fail()}})}
+  Promise.all([heartAudio(k),new Promise(r=>whenAva(r))]).then(([url])=>{if(sayH.cur!==my)return;
+    if(!url){window.diag&&window.diag("heart-voice-miss",String(k));sayTTS(t);return}
+    let fb=false;const fail=()=>{if(fb)return;fb=true;a.onended=a.onerror=a.onplaying=null;window.diag&&window.diag("heart-mp3",String(k));sayTTS(t)};
+    a.onplaying=()=>talk(true);a.onended=()=>{talk(false);a.onended=a.onerror=a.onplaying=null};a.onerror=fail;
+    a.src=url;a.playbackRate=1;try{const pr=a.play();if(pr&&pr.catch)pr.catch(fail)}catch(e){fail()}})}
+// heutiges und die nächsten Herzen schon mal aufs Handy holen (für offline)
+setTimeout(()=>{const d=today();if(d<1||demo)return;for(let i=0;i<4;i++)heartAudio(ix(d+i)).then(u=>{try{u&&URL.revokeObjectURL(u)}catch(e){}})},8000);
 // ---- 3D-Herz: fliegt auf Tien zu, schlägt, platzt beim Antippen in viele kleine Herzen ----
 function heart3d(host,onBurst){let THREE,ren,raf=0,dead=false;
   const stop=()=>{dead=true;cancelAnimationFrame(raf);try{ren&&ren.dispose();ren&&ren.forceContextLoss()}catch(e){}host.remove()};
