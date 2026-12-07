@@ -2,7 +2,7 @@
 // Keine Texte von Tien, nur technische Angaben. window.diag(art, detail) kann überall aufgerufen werden.
 (function () {
   if (window.diag) return;
-  var V = "104", Q = [], sent = 0, MAX = 120, t0 = Date.now(), timer = null;
+  var V = "106", Q = [], sent = 0, MAX = 120, t0 = Date.now(), timer = null;
   var sid = Math.random().toString(36).slice(2, 8);
   var page = location.pathname.indexOf("avatar") >= 0 ? "3d" : "app";
   function code() { try { return JSON.parse(localStorage.getItem("tien.code") || '""'); } catch (e) { return ""; } }

@@ -230,7 +230,7 @@ function tVoice(b){const S=isS(),from=S?"de":"vi",to=S?"vi":"de";
     d.append(r);list.append(d)});
   b.append(list)}
 // Löschen erst beim zweiten Antippen (keine Browser-Dialoge)
-function confirmIn(btn){if(btn.dataset.ok)return true;btn.dataset.ok="1";btn.textContent="Sicher? · Chắc chưa?";setTimeout(()=>{delete btn.dataset.ok;btn.textContent="🗑"},3000);return false}
+function confirmIn(btn){if(btn.dataset.ok)return true;const old=btn.textContent;btn.dataset.ok="1";btn.textContent="Wirklich löschen? · Xoá thật nhé?";setTimeout(()=>{delete btn.dataset.ok;btn.textContent=old},3500);return false}
 
 // ---------- 2. Fotoalbum als Lernkarten ----------
 function resize(file,max,q){return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
@@ -243,20 +243,28 @@ function tPhoto(b){const S=isS();
   const form=el("div");form.style.display="none";form.style.flexDirection="column";form.style.gap="8px";
   const pv=el("img","lv-photo");const fde=el("input","lv-f");fde.placeholder="Satz auf Deutsch";const fen=el("input","lv-f");fen.placeholder="Englisch (optional)";
   const fvi=el("input","lv-f");fvi.placeholder="Tiếng Việt";const msg=el("p","lv-note","");const save=el("button","lv-btn",S?"💾 Ins Album":"💾 Lưu · Speichern");
-  form.append(pv,fde,fen,fvi,msg,save);add.append(pick,inp,form);b.append(add);
+  const scene=el("p","lv-note","");const hint=el("input","lv-f");hint.placeholder=S?"Was macht ihr da? (optional, z. B. Sushi essen am Strand)":"Hai đứa mình đang làm gì? (không bắt buộc)";
+  const again=el("button","lv-btn alt","🔄 "+(S?"Nochmal erkennen":"Nhận diện lại"));const cancel=el("button","lv-btn alt","✕ "+(S?"Abbrechen":"Huỷ"));
+  const r2=el("div","lv-row");r2.append(again);const r3=el("div","lv-row");r3.append(save,cancel);
+  form.append(pv,scene,hint,r2,fde,fen,fvi,msg,r3);add.append(pick,inp,form);b.append(add);
   let big="",th="",words=[];
+  const recog=async(force)=>{if(!big)return;again.disabled=true;msg.textContent=S?"Claude schaut sich das Foto genau an …":"Đang xem ảnh …";
+    try{const d=await api("",{a:"card",image:big,mediaType:"image/jpeg",hint:hint.value.trim()});
+      scene.textContent=d.scene?"👀 "+d.scene:"";if(force||!fde.value)fde.value=d.de||"";if(force||!fen.value)fen.value=d.en||"";if(force||!fvi.value)fvi.value=d.vi||"";words=d.words||[];
+      msg.textContent=S?"Vorschlag fertig. Stimmt etwas nicht? Oben kurz schreiben, was ihr macht, und „Nochmal erkennen“.":"Xong! Em có thể sửa."}
+    catch(e){msg.textContent=(S?"Kein Vorschlag, bitte selbst schreiben. ":"")+errT(e)}again.disabled=false};
+  again.onclick=()=>recog(true);cancel.onclick=()=>{busy=false;renderTab()};
   inp.onchange=async()=>{const file=inp.files&&inp.files[0];if(!file)return;busy=true;msg.textContent=S?"Foto wird vorbereitet …":"Đang chuẩn bị …";form.style.display="flex";
     try{big=await resize(file,1280,.78);th=await resize(file,180,.55);pv.src="data:image/jpeg;base64,"+big;
-      msg.textContent=S?"Claude schreibt einen Lernsatz …":"Đang viết câu học …";
-      const d=await api("",{a:"card",image:await resize(file,800,.7),mediaType:"image/jpeg"});
-      if(!fde.value)fde.value=d.de||"";if(!fen.value)fen.value=d.en||"";if(!fvi.value)fvi.value=d.vi||"";words=d.words||[];msg.textContent=S?"Vorschlag fertig, du kannst ihn ändern.":"Xong! Em có thể sửa."}
-    catch(e){msg.textContent=(S?"Kein Vorschlag, bitte selbst schreiben. ":"")+errT(e)}};
+      await recog(false)}
+    catch(e){msg.textContent=(S?"Foto ging nicht. ":"")+errT(e)}};
   save.onclick=async()=>{if(!big)return;save.disabled=true;
     try{let de=fde.value.trim(),vi=fvi.value.trim();if(de&&!vi){try{vi=await tr(de,"de","vi")}catch(e){}}if(vi&&!de){try{de=await tr(vi,"vi","de")}catch(e){}}
       await api("",{a:"put",kind:"photo",sender:me(),meta:{de,en:fen.value.trim(),vi,w:words,th,d:dkey(new Date())},blob:big});
       toast("📸 ✓");busy=false;await refresh();renderTab()}catch(e){msg.textContent=errT(e);save.disabled=false;busy=false}};
   const P=of("photo");
   if(P.length>=2){const lb=el("button","lv-btn gold","🧠 "+(S?"Lernkarten üben":"Học bằng ảnh · Lernkarten üben"));lb.onclick=()=>learn(b,P);b.append(lb)}
+  if(P.length)b.append(el("p","lv-note",S?"Foto antippen = groß ansehen, anhören oder löschen.":"Chạm vào ảnh để xem, nghe hoặc xoá."));
   const g=el("div","lv-grid");if(!P.length)b.append(el("p","lv-note",S?"Noch keine Fotos im Album.":"Album còn trống · Noch keine Fotos."));
   P.forEach(x=>{const bt=el("button");const im=el("img");im.alt=(x.meta&&x.meta.de)||"Foto";im.loading="lazy";
     if(x.meta&&x.meta.th)im.src="data:image/jpeg;base64,"+x.meta.th;else{blob(x.id).then(d=>{if(d)im.src="data:image/jpeg;base64,"+d}).catch(()=>{})}
@@ -272,7 +280,8 @@ function showPhoto(b,x){b.replaceChildren();const S=isS(),m=x.meta||{};const bac
   const {c}=photoCard(x,true);const r=el("div","lv-row");
   const sd=el("button","lv-btn","🔊 Deutsch");sd.onclick=()=>{try{TT.speak(m.de,"de")}catch(e){}};r.append(sd);
   if(m.en){const se=el("button","lv-btn alt","🔊 English");se.onclick=()=>{try{TT.speak(m.en,"en")}catch(e){}};r.append(se)}
-  if(x.sender===me()){const del=el("button","lv-btn alt","🗑");del.onclick=async()=>{if(!confirmIn(del))return;await api("",{a:"del",id:x.id}).catch(()=>{});await refresh();renderTab()};r.append(del)}
+  const del=el("button","lv-btn alt","🗑 "+(S?"Foto löschen":"Xoá ảnh"));del.onclick=async()=>{if(!confirmIn(del))return;del.disabled=true;
+    try{await api("",{a:"del",id:x.id});toast(S?"🗑 Gelöscht":"🗑 Đã xoá");await refresh();renderTab()}catch(e){del.disabled=false;toast(errT(e))}};r.append(del);
   c.append(r);b.append(c)}
 function learn(b,P){const L=P.filter(x=>x.meta&&x.meta.de).sort(()=>Math.random()-.5);let i=0,ok=0;const S=isS();
   const step=()=>{b.replaceChildren();const back=el("button","lv-btn alt","← Album");back.onclick=renderTab;b.append(back);
