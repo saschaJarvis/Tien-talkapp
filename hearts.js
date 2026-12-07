@@ -189,7 +189,7 @@ function open(n){const o=shell();hush();o.replaceChildren(floaters());o.hidden=f
   if(opened().includes(n)){show(n);return}
   col.classList.add("wait");
   const t=document.createElement("div");t.className="mh-tap";t.textContent="Chạm vào trái tim · Herz antippen";o.append(t);
-  let fired=false;const fire=()=>{if(fired)return;fired=true;t.remove();const L=opened();if(!L.includes(n))L.push(n);st.set(KEY,L);card();col.classList.remove("wait");show(n);say(H[n-1].vi)};
+  let fired=false;const fire=()=>{if(fired)return;fired=true;t.remove();const L=opened();if(!L.includes(n))L.push(n);st.set(KEY,L);if(!demo){try{window.STUDY&&STUDY.act("heart",n);setTimeout(()=>{try{STUDY.sync()}catch(e){}},1500)}catch(e){}}card();col.classList.remove("wait");show(n);say(H[n-1].vi)};
   if(can3d()){const host=document.createElement("div");host.className="mh-3d";o.append(host);
     heart3d(host,fire).catch(e=>{try{console.warn("heart3d",e);window.diag&&window.diag("heart3d",String(e&&e.message||e))}catch(x){}if(!fired)emojiHeart(o,n,fire)})}
   else emojiHeart(o,n,fire)}

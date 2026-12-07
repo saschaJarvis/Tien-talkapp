@@ -66,10 +66,10 @@
   }, 1000);
 
   // kleine Zähler: Karteikarten, Stufentest (werden von levels.js aufgerufen)
-  function act(kind) {
+  function act(kind, arg) {
     if (notMe()) return; flush();
     var S = get(K, {}), k = today(), x = day(S, k);
-    if (kind === "card") x.k = (x.k || 0) + 1; else if (kind === "test") x.lt = (x.lt || 0) + 1;
+    if (kind === "card") x.k = (x.k || 0) + 1; else if (kind === "test") x.lt = (x.lt || 0) + 1; else if (kind === "heart") x.hz = Math.max(x.hz || 0, +arg || 1);
     x.l = Date.now(); if (!x.f) x.f = x.l; x.u = x.l; set(K, S); touch(k);
   }
 
@@ -79,6 +79,7 @@
     ["de", "en"].forEach(function (m) { (sc[m] || []).forEach(function (z) { if (z && z.ts && dk(new Date(z.ts)) === k) A.push(z.p); }); });
     var data = { s: x.s || {}, k: x.k || 0, lt: x.lt || 0, a: A.length, f: x.f || 0, l: x.l || 0, tz: new Date().getTimezoneOffset(),
       dv: (/iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? "Android" : "Computer") + ((window.navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) ? " App" : " Browser") };
+    if (x.hz) data.hz = x.hz;
     if (A.length) data.p = Math.round(A.reduce(function (a, b) { return a + b; }, 0) / A.length);
     if (k === today()) {
       var ch = get("tien.chal", {}); if (ch && ch.d === k) data.ch = Object.keys(ch.done || {}).length;
