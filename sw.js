@@ -1,9 +1,9 @@
 // App-Hülle speichern, damit die App auch ohne Internet startet.
-const SHELL = "tien-shell-v94";
-const FILES = ["./", "index.html", "app.js", "explore.js", "explore2.js", "care.js","daily.js","levels.js","progress.js","study.js","hearts.js", "hearts.js", "vocab-base.js", "vocab-ex.js", "vocab-more.js", "grammar.js", "diag.js", "avatar.html", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg", "icons/trongdong.svg", "icons/lotus-line.svg"];
+const SHELL = "tien-shell-v95";
+const FILES = ["./", "index.html", "app.js", "explore.js", "explore2.js", "care.js","daily.js","levels.js","progress.js","study.js","hearts.js", "vocab-base.js", "vocab-ex.js", "vocab-more.js", "grammar.js", "diag.js", "avatar.html", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/sascha.jpg", "icons/trongdong.svg", "icons/lotus-line.svg"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll([...new Set(FILES)].map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(
