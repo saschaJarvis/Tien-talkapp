@@ -25,10 +25,10 @@ let mode=store.get("tien.stats.mode","w"), off=0, sel=-1;
 // ---------- Daten ----------
 async function load(){const code=TT.appCode();if(!code||loading||navigator.onLine===false)return;loading=true;
   try{const r=await fetch("/api/study?days=400",{headers:{"x-app-code":code}});const j=await r.json().catch(()=>null);
-    if(j&&j.ok){const days={};j.days.forEach(d=>{days[d.d]={learn:d.learn||0,h:d.h||null,s:d.s||{},ll:d.ll||0,l:d.l||0,tz:d.lltz!=null?d.lltz:d.tz}});srv={days,at:Date.now()};store.set("tien.stats.srv",srv)}}
+    if(j&&j.ok){const days={};j.days.forEach(d=>{days[d.d]={learn:d.learn||0,h:d.h||null,s:d.s||{},ll:d.ll||0,ss:d.ss||0,l:d.l||0,tz:d.lltz!=null?d.lltz:d.tz}});srv={days,at:Date.now()};store.set("tien.stats.srv",srv)}}
   catch(e){}loading=false}
 function local(){if(isSascha())return {};const S=store.get("tien.study2",{}),out={};
-  Object.keys(S).forEach(k=>{if(k[0]==="_")return;const x=S[k]||{},s=x.s||{};let l=0;Object.keys(s).forEach(z=>{if(LEARNS[z])l+=s[z]});out[k]={learn:l,h:x.h||null,s,ll:x.ll||0,l:x.l||0,tz:new Date().getTimezoneOffset()}});
+  Object.keys(S).forEach(k=>{if(k[0]==="_")return;const x=S[k]||{},s=x.s||{};let l=0;Object.keys(s).forEach(z=>{if(LEARNS[z])l+=s[z]});out[k]={learn:l,h:x.h||null,s,ll:x.ll||0,ss:x.ss||0,l:x.l||0,tz:new Date().getTimezoneOffset()}});
   const t=dk(new Date()),p=window.STUDY&&STUDY.pending?STUDY.pending():0;
   if(p){out[t]=out[t]||{learn:0,h:null,s:{}};out[t]={...out[t],learn:out[t].learn+p,live:p}}
   return out}
@@ -36,18 +36,16 @@ let L={};
 function day(k){const a=srv&&srv.days[k],b=L[k];if(!a&&!b)return {learn:0,h:null,s:{}};if(!a)return b;if(!b)return a;return b.learn>=a.learn?{...b,h:b.h||a.h}:{...a,h:a.h||b.h}}
 
 // wann zuletzt gelernt (genaue Sekunde). Ältere Tage ohne "ll": letzte Aktivität des Tages.
-function lastLearned(){let best=0,tz=null;const take=(o)=>{if(!o||!o.learn)return;const t=o.ll||o.l||0;if(t>best){best=t;tz=o.tz}};
+function lastLearned(){let best=0,ss=0;const take=(o)=>{if(!o||!o.learn)return;const t=o.ll||o.l||0;if(t>best){best=t;ss=o.ll?o.ss||0:0}};
   if(srv)Object.values(srv.days).forEach(take);Object.values(L).forEach(take);
-  const ls=!isSascha()&&window.STUDY&&STUDY.lastLearn?STUDY.lastLearn():0;if(ls>best){best=ls;tz=new Date().getTimezoneOffset()}
-  return best?{t:best,tz}:null}
-function lastText(){const x=lastLearned();if(!x)return "🕒 Lần học cuối · Zuletzt gelernt: noch nie";
+  const ls=!isSascha()&&window.STUDY&&STUDY.lastLearn?STUDY.lastLearn():0;if(ls&&ls>=best){best=ls;ss=STUDY.session()}
+  return best?{t:best,ss}:null}
+function lastText(){const x=lastLearned(),who="Tien";if(!x)return "Zuletzt online: "+who+", noch nie";
   const d=new Date(x.t),k=dk(d),td=dk(new Date()),yd=dk(add(new Date(),-1));
-  const tm=d2=>pad(d2.getHours())+":"+pad(d2.getMinutes())+":"+pad(d2.getSeconds());
-  if(Date.now()-x.t<20000)return "🟢 Đang học · Lernt gerade (zuletzt "+tm(d)+" Uhr)";
-  const day=k===td?"Heute":k===yd?"Gestern":WD[(d.getDay()+6)%7]+", "+d.getDate()+". "+MO[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?" "+d.getFullYear():"");
-  let s="🕒 Lần học cuối · Zuletzt gelernt: <b>"+day+", "+tm(d)+" Uhr</b>";
-  if(isSascha()&&x.tz!=null&&x.tz!==new Date().getTimezoneOffset()){const t2=new Date(x.t-x.tz*60000);s+=" · bei Tien "+pad(t2.getUTCHours())+":"+pad(t2.getUTCMinutes())+":"+pad(t2.getUTCSeconds())}
-  return s}
+  const tm=pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
+  const now=Date.now()-x.t<20000;
+  const day=k===td?"":k===yd?"gestern ":WD[(d.getDay()+6)%7]+" "+d.getDate()+". "+MO[d.getMonth()]+" ";
+  return (now?"🟢 ":"🕒 ")+"Zuletzt online: "+who+", <b>"+day+tm+"</b>"+(x.ss?"<br>"+(now?"lernt gerade seit ":"gelernt: ")+"<b>"+short(x.ss)+"</b>":"")}
 
 // ---------- Zeitraum ----------
 function monday(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);return add(x,-((x.getDay()+6)%7))}
@@ -118,11 +116,10 @@ function render(){const M=model(),G=goalMin()*60,won=new Set(store.get("tien.sta
   else info=`📅 ${M.days} ${M.days===1?"Tag":"Tage"} gelernt${M.nd?" von "+M.nd:""} · Ø ${short(M.total/Math.max(1,mode==="y"?(M.year===new Date().getFullYear()?(Math.floor((Date.now()-new Date(M.year,0,1))/864e5)+1):365):M.bars.filter(b=>!b.fut).length||1))} pro Tag`;
   box.innerHTML=`
   <div class="sx-top"><span class="sx-t">📊 ${who}</span><button class="sx-goal" aria-label="Tagesziel ändern">🎯 ${goalMin()} Min/Tag</button></div>
-  <div class="sx-last">${lastText()}</div>
   <div class="sx-tabs" role="tablist">${[["d","Ngày","Tag"],["w","Tuần","Woche"],["m","Tháng","Monat"],["y","Năm","Jahr"]].map(([k,v,d])=>`<button role="tab" data-m="${k}" aria-selected="${k===mode}">${v}<small>${d}</small></button>`).join("")}</div>
   <div class="sx-head">
     <button class="sx-nav" data-o="-1" aria-label="Zurück">‹</button>
-    <div class="sx-mid"><small>${esc(M.title)}</small>
+    <div class="sx-mid"><small>${esc(M.title)}</small><span class="sx-last">${lastText()}</span>
       <div class="sx-time"><b>${t.h}</b><u>Std</u><b>${pad(t.m)}</b><u>Min</u><b>${pad(t.x)}</b><u>Sek</u></div></div>
     <div class="sx-ring${M.reached?" ok":""}" title="Ziel"><svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="30" class="bg"/><circle cx="36" cy="36" r="30" class="fg" stroke-dasharray="${ring}" stroke-dashoffset="${ring*(1-pct)}"/></svg><span>${M.reached?"🏆":Math.round(pct*100)+"%"}</span></div>
     <button class="sx-nav" data-o="1" aria-label="Weiter" ${off>=0?"disabled":""}>›</button>

@@ -14,7 +14,7 @@ export const SECTIONS = {
   translate: ["Übersetzer", 0], convo: ["Gespräch (Übersetzer)", 0], photo: ["Foto übersetzen", 0], pair: ["Chat mit Sascha", 0],
   letters: ["Liebesbriefe", 0], explore: ["Entdecken", 0], care: ["Anweisungen", 0], old: ["Lernen (frühere Messung)", 1],
 };
-const NUMS = ["a", "p", "k", "ch", "lt", "xp", "lvl", "st", "f", "l", "ll", "tz", "hz"];
+const NUMS = ["a", "p", "k", "ch", "lt", "xp", "lvl", "st", "f", "l", "ll", "ss", "tz", "hz"];
 // Morgen-Herz (hearts.js): erster Tag und Anzahl, für die Meldung "Herz nicht geöffnet"
 const HEART_START = "2026-12-07"; // läuft jedes Jahr von vorne, kein Ende
 
@@ -50,7 +50,7 @@ function merge(list) {
     m.a += x.a || 0; m.psum += (x.p || 0) * (x.a || 0); m.k += x.k || 0; m.ch = Math.max(m.ch, x.ch || 0); m.lt += x.lt || 0; m.hz = Math.max(m.hz, x.hz || 0);
     if (x.f && (!m.f || x.f < m.f)) m.f = x.f;
     if (x.l && x.l > m.l) { m.l = x.l; m.tz = x.tz; }
-    if (x.ll && x.ll > (m.ll || 0)) { m.ll = x.ll; m.lltz = x.tz; }
+    if (x.ll && x.ll > (m.ll || 0)) { m.ll = x.ll; m.ss = x.ss || 0; m.lltz = x.tz; }
     for (const k of ["xp", "lvl", "st", "de", "en"]) if (x[k] != null && (m._t == null || x.l >= m._t)) m[k] = x[k];
     if (x.l != null && (m._t == null || x.l >= m._t)) m._t = x.l;
   }
