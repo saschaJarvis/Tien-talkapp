@@ -403,6 +403,8 @@ const Hero=(()=>{
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",watch);else setTimeout(watch,0);
   return {talk:(on,t)=>{if(ready)send({type:"avatar-talk",on,text:String(t||"")})},reload:()=>{failed=false;ready=false;const b=box();if(b)b.classList.remove("on3d");if(fr){fr.remove();fr=null}load()}};
 })();
+// Männerstimmen der Handys (iPhone, Android/Google, Windows). Vietnamesisch hat auf dem iPhone nur eine Frauenstimme (Linh).
+const MALE_VOICE=/\b(aaron|daniel|arthur|alex|tom|evan|nathan|oliver|gordon|rishi|lee|aditya|markus|martin|yannick|viktor|helmut|klaus|google uk english male|david|mark|guy|stefan|conrad|killian|ryan|christopher|eric)\b/i;
 const TTS=(()=>{
   const ok="speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;
   let voices=[], unlocked=false, keep=[], micEnd=0, warned=false;
@@ -415,6 +417,9 @@ const TTS=(()=>{
     const list=all.length?all:loose;
     // lieber eine bessere (erweiterte/Premium) Stimme, keine Spaß-Stimmen
     const fun=/bells|bubbles|cellos|zarvox|whisper|trinoids|organ|jester|bahh|boing|wobble|superstar|bad news|good news|albert|fred|junior|ralph|kathy|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy/i;
+    // Sascha ist ein Mann: wenn seine eigene Stimme (Laptop) nicht da ist, lieber eine Männerstimme (auch aus einem anderen Land derselben Sprache)
+    const male=v=>MALE_VOICE.test(v.name)&&!fun.test(v.name);
+    const m=list.find(male)||loose.find(male); if(m) return m;
     return list.find(v=>v.default&&!fun.test(v.name))||list.find(v=>v.localService!==false&&!/bells|bubbles|cellos|zarvox|whisper|trinoids|organ|jester|bahh|boing|wobble|superstar|bad news|good news/i.test(v.name))||list[0]||null;
   }
   function unlock(e){
@@ -443,23 +448,36 @@ const TTS=(()=>{
     isUnlocked:()=>unlocked};
 })();
 // Saschas eigene Stimme (Stimm-KI auf seinem Laptop, über /api/voice). Ist sie nicht da (Laptop aus), spricht die iPhone-Stimme.
-const SV={off:0,slow:0,unlocked:false,cache:new Map(),el:null,SILENT:"data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"};
-function svOn(){return store.get("tien.svoice",true)&&!!appCode&&navigator.onLine!==false&&Date.now()>SV.off}
+const SV={off:0,lap:0,slow:0,unlocked:false,cache:new Map(),el:null,SILENT:"data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"};
+function svOn(){return store.get("tien.svoice",true)&&!!appCode&&Date.now()>SV.off}
 function svEl(){if(!SV.el){SV.el=new Audio();SV.el.preload="auto"}return SV.el}
 // iPhone spielt Ton erst nach einem Tippen: beim ersten Tippen das Audio-Element einmal stumm starten
 function svUnlock(e){if(SV.unlocked||(e&&e.isTrusted===false))return;const a=svEl();try{a.src=SV.SILENT;const pr=a.play();if(pr&&pr.then)pr.then(()=>{SV.unlocked=true;try{a.pause()}catch(x){}}).catch(()=>{});else SV.unlocked=true}catch(x){}}
 ["touchend","click","pointerdown","keydown"].forEach(t=>document.addEventListener(t,svUnlock,{capture:true,passive:true}));
+// Saschas Stimme bleibt auf dem Handy gespeichert (auch ohne Internet). Fest aufgenommene Sätze liegen auf dem Server
+// und kommen auch, wenn der Laptop aus ist. Nur neue Sätze brauchen den Laptop.
+const SVC="tien-voice";
+function svKey(t,lang){return "/sv/"+lang+"/"+encodeURIComponent(t)}
+function svLocal(t,lang){try{if(!window.caches)return Promise.resolve(null);return caches.open(SVC).then(c=>c.match(svKey(t,lang))).then(r=>r?r.text():null).then(b=>b?"data:audio/mpeg;base64,"+b:null).catch(()=>null)}catch(e){return Promise.resolve(null)}}
+function svSave(t,lang,b64){try{window.caches&&caches.open(SVC).then(c=>c.put(svKey(t,lang),new Response(b64,{headers:{"Content-Type":"text/plain"}}))).catch(()=>{})}catch(e){}}
 function svFetch(t,lang){
   const k=lang+"|"+t; if(SV.cache.has(k)) return SV.cache.get(k);
-  // Zeitlimit je nach Satzlänge (der Laptop braucht gut 2 s pro Sekunde Sprache, kurzer Satz ca. 8-10 s), danach iPhone-Stimme
-  const ctl=typeof AbortController!=="undefined"?new AbortController():null, lim=Math.min(25000,6000+t.length*150);
-  const tm=setTimeout(()=>{try{ctl&&ctl.abort()}catch(e){}},lim);
-  const p=fetch("/api/voice",{method:"POST",signal:ctl?ctl.signal:undefined,headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text:t,lang})})
-    .then(r=>{if(r.status===503||r.status===501||r.status===401){SV.off=Date.now()+60000;return null}
-      if(!r.ok){if(r.status>=500)SV.off=Date.now()+120000;return null}return r.json()})
-    .then(j=>{if(j&&j.audio){SV.slow=0;return "data:audio/mpeg;base64,"+j.audio}return null})
-    .catch(()=>{if(++SV.slow>=2){SV.off=Date.now()+120000;SV.slow=0}return null})
-    .finally(()=>clearTimeout(tm));
+  const net=()=>{
+    if(navigator.onLine===false||Date.now()<=SV.off) return null;
+    // Zeitlimit je nach Satzlänge (der Laptop braucht gut 2 s pro Sekunde Sprache). Ist der Laptop aus, antwortet der Server
+    // nur noch aus dem Speicher (schnell), daher dann kurzes Limit.
+    const ctl=typeof AbortController!=="undefined"?new AbortController():null, lim=Date.now()<SV.lap?4000:Math.min(25000,6000+t.length*150);
+    const tm=setTimeout(()=>{try{ctl&&ctl.abort()}catch(e){}},lim);
+    return fetch("/api/voice",{method:"POST",signal:ctl?ctl.signal:undefined,headers:{"Content-Type":"application/json","x-app-code":appCode},body:JSON.stringify({text:t,lang})})
+      .then(r=>{if(r.status===503){SV.lap=Date.now()+60000;return {miss:1}}
+        if(r.status===501||r.status===401){SV.off=Date.now()+300000;return null}
+        if(!r.ok){if(r.status>=500)SV.off=Date.now()+60000;return null}return r.json()})
+      .then(j=>{if(j&&j.audio){SV.slow=0;svSave(t,lang,j.audio);return "data:audio/mpeg;base64,"+j.audio}return j&&j.miss?"":null})
+      .catch(()=>{if(++SV.slow>=2){SV.off=Date.now()+60000;SV.slow=0}return null})
+      .finally(()=>clearTimeout(tm));
+  };
+  // "" = Satz noch nicht aufgenommen und Laptop aus (kein Fehler), null = Fehler
+  const p=svLocal(t,lang).then(u=>u||net()||null);
   SV.cache.set(k,p); p.then(u=>{if(!u)SV.cache.delete(k)}); return p;
 }
 let sqToken=0;
@@ -467,7 +485,8 @@ function speakQueue(parts){
   const useSV=svOn();
   if((!TTS.ok&&!useSV)||!parts||!parts.length) return;
   const my=++sqToken;
-  try{speechSynthesis.cancel()}catch(e){}
+  // iPhone: cancel() direkt vor speak() verschluckt oft den nächsten Satz (Ton kam erst nach 3 s), daher nur wenn wirklich etwas läuft
+  try{if(TTS.ok&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()}catch(e){}
   try{svEl().pause()}catch(e){}
   const talk=(on,t)=>{document.querySelectorAll('.ava-ring').forEach(a=>a.classList.toggle('talking',on));Hero.talk(on,t)};
   const clean=t=>String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").trim();
@@ -483,7 +502,7 @@ function speakQueue(parts){
       p.pr.then(url=>{
         if(my!==sqToken) return;
         const fb=()=>{if(p.web)return;p.web=true;web(p)};
-        if(!url){qBad=true;window.diag&&window.diag("sv-none",p.lang+" off="+(SV.off>Date.now()));return fb()}
+        if(!url){if(url!=="")qBad=true;window.diag&&window.diag(url===""?"sv-miss":"sv-none",p.lang+" off="+(SV.off>Date.now()));return fb()}
         const a=svEl(); let fin=false, stT=null, enT=null;
         const clr=()=>{clearTimeout(stT);clearTimeout(enT);a.onended=a.onerror=a.onplaying=null};
         const end=()=>{if(fin)return;fin=true;clr();setTimeout(()=>next(),200)};
@@ -515,8 +534,8 @@ function speakQueue(parts){
     u.onerror=e=>{if(e&&(e.error==="interrupted"||e.error==="canceled")&&my!==sqToken)return;window.diag&&window.diag("tts-error",(e&&e.error)+" "+p.lang);go()};
     // Hängt die Stimme (startet nicht), einmal neu anstoßen, sonst Hinweis zeigen
     startT=setTimeout(()=>{if(started||done||my!==sqToken)return;
-      try{speechSynthesis.cancel()}catch(e){}
-      if(!retry){window.diag&&window.diag("tts-nostart",p.lang+" voice="+(u.voice?u.voice.name:"none")+" unlocked="+TTS.isUnlocked()+" speaking="+speechSynthesis.speaking+" paused="+speechSynthesis.paused);done=true;setTimeout(()=>next(p),250)} else {window.diag&&window.diag("tts-giveup",p.lang);if(!startedAny)TTS.hint();done=true;setTimeout(()=>next(),100)}},3000);
+      try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel()}catch(e){}
+      if(!retry){window.diag&&window.diag("tts-nostart",p.lang+" voice="+(u.voice?u.voice.name:"none")+" unlocked="+TTS.isUnlocked()+" speaking="+speechSynthesis.speaking+" paused="+speechSynthesis.paused);done=true;setTimeout(()=>next(p),250)} else {window.diag&&window.diag("tts-giveup",p.lang);if(!startedAny)TTS.hint();done=true;setTimeout(()=>next(),100)}},retry?3000:1800);
     try{if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}
     speechSynthesis.speak(u);
   };
