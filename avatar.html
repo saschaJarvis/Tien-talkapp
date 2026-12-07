@@ -182,7 +182,9 @@ function webSay(text, lang) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = VOICE_LANG[lang]; u.rate = 0.95; u.volume = 1;
   const vs = speechSynthesis.getVoices(), want = (VOICE_LANG[lang] || lang).toLowerCase(), nl = (v) => (v.lang || "").toLowerCase().replace("_", "-");
-  const v = vs.find((v) => nl(v) === want) || vs.find((v) => nl(v).startsWith(lang));
+  // Sascha ist ein Mann: ohne seine eigene Stimme lieber eine Männerstimme (Vietnamesisch hat auf dem iPhone nur Linh)
+  const male = (v) => /\b(aaron|daniel|arthur|alex|tom|evan|nathan|oliver|gordon|rishi|lee|aditya|markus|martin|yannick|viktor|helmut|klaus|google uk english male|david|mark|guy|stefan|conrad|killian|ryan|christopher|eric)\b/i.test(v.name);
+  const v = vs.find((v) => nl(v) === want && male(v)) || vs.find((v) => nl(v).startsWith(lang) && male(v)) || vs.find((v) => nl(v) === want) || vs.find((v) => nl(v).startsWith(lang));
   if (v) u.voice = v;
   ttsKeep.push(u); if (ttsKeep.length > 20) ttsKeep.splice(0, ttsKeep.length - 20);
   let started = false;
@@ -562,7 +564,10 @@ async function loadMeshy() {
   sayEl.textContent = "Lädt …";
   try {
     const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-    const g = await new GLTFLoader().loadAsync(def.file);
+    // Große Datei: bricht das Laden unterwegs ab (schlechtes Netz), einmal direkt nachladen
+    let g; try { g = await new GLTFLoader().loadAsync(def.file); } catch (e1) {
+      window.diag && window.diag("glb-retry", def.file + " " + String(e1 && e1.message).slice(0, 80));
+      await new Promise((r) => setTimeout(r, 1200)); g = await new GLTFLoader().loadAsync(def.file + "?r=" + Date.now()); }
     const o = g.scene;
     o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.material.roughness = 0.85; m.material.metalness = 0;
       // etwas Eigenleuchten aus der Comic-Textur, damit das Gesicht hell und freundlich bleibt
