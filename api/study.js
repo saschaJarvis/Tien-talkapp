@@ -3,6 +3,8 @@
 // POST  {code, dev, rows:[{d:"2026-12-05", data:{...}}]}   -> Tageszahlen eines Geräts speichern (überschreibt den Tag)
 // GET   ?days=14  (Header x-app-code)                       -> Tage zusammengefasst, für Saschas Ansicht
 // GET   vom Vercel-Zeitplan (Authorization: Bearer CRON_SECRET) -> Telegram-Zusammenfassung an Sascha
+// POST  {code, dev, live:{sec, act}}                       -> Live-Status (v111): Bereich + Art (tippt/spricht/…), nie Inhalte
+// GET   ?live=1 (Header x-app-code)                        -> Live-Status für Saschas Handy
 // Es werden nur Zahlen gespeichert (Sekunden pro Bereich, Anzahl Antworten usw.), keine Texte.
 const SB_URL = "https://ornwndjujpkiqihlknmt.supabase.co";
 const SB_KEY = "sb_publishable_El7s4sQ-kDB9nJucOn1wrg_YMTX7wzU";
@@ -14,6 +16,7 @@ export const SECTIONS = {
   translate: ["Übersetzer", 0], convo: ["Gespräch (Übersetzer)", 0], photo: ["Foto übersetzen", 0], pair: ["Chat mit Sascha", 0],
   letters: ["Liebesbriefe", 0], explore: ["Entdecken", 0], care: ["Anweisungen", 0], old: ["Lernen (frühere Messung)", 1],
 };
+const LIVE_ACTS = ["type", "talk", "tap", "listen", "idle", "off"];
 const NUMS = ["a", "p", "k", "ch", "lt", "xp", "lvl", "st", "f", "l", "ll", "ss", "tz", "hz"];
 // Morgen-Herz (hearts.js): erster Tag und Anzahl, für die Meldung "Herz nicht geöffnet"
 const HEART_START = "2026-12-07"; // läuft jedes Jahr von vorne, kein Ende
@@ -139,6 +142,12 @@ export default async function handler(req, res) {
       const code = b.code || req.headers["x-app-code"];
       if (!process.env.APP_CODE || code !== process.env.APP_CODE) return res.status(401).json({ error: "wrong_code" });
       const dev = String(b.dev || "");
+      if (b.live && typeof b.live === "object" && /^[a-z0-9]{6,24}$/.test(dev)) {
+        const sec = String(b.live.sec || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16);
+        const act = LIVE_ACTS.includes(b.live.act) ? b.live.act : "";
+        await rpc("live_put", { p_dev: dev, p_sec: sec, p_act: act });
+        return res.status(200).json({ ok: true });
+      }
       if (!/^[a-z0-9]{6,24}$/.test(dev) || !Array.isArray(b.rows)) return res.status(400).json({ error: "bad_request" });
       const rows = b.rows.slice(0, 70).filter((r) => r && /^\d{4}-\d{2}-\d{2}$/.test(r.d)).map((r) => ({ d: r.d, data: clean(r.data) }));
       const n = rows.length ? await rpc("study_put", { p_dev: dev, p_rows: rows }) : 0;
@@ -148,6 +157,10 @@ export default async function handler(req, res) {
 
     if (req.method === "GET") {
       if (!process.env.APP_CODE || req.headers["x-app-code"] !== process.env.APP_CODE) return res.status(401).json({ error: "wrong_code" });
+      if (req.query.live === "1") {
+        const list = await rpc("live_get", {});
+        return res.status(200).json({ ok: true, live: list.map((r) => ({ sec: r.sec, act: r.act, age: r.age_s })) });
+      }
       const n = Math.min(400, Math.max(1, parseInt(req.query.days, 10) || 14));
       const from = new Date(Date.now() - (n + 1) * 864e5).toISOString().slice(0, 10);
       const days = merge(await rpc("study_list", { p_from: from }));
