@@ -536,6 +536,40 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
 
 .fade{animation:fade .35s ease}
 @keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* Lernstatistik oben auf der Startseite (v103, stats.js) */
+.sx{width:100%;max-width:440px;border:1px solid rgba(217,166,70,.55);border-radius:22px;padding:12px 12px 10px;background:radial-gradient(120% 90% at 0% 0%,rgba(217,166,70,.18),transparent 55%),linear-gradient(160deg,#2C201C,#1b1310 75%);box-shadow:0 12px 34px -14px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;gap:8px;text-align:left}
+.sx-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.sx-t{font-weight:700;font-size:.92rem}
+.sx-goal{border:1px solid var(--line);background:rgba(22,15,13,.6);color:var(--gold);border-radius:999px;padding:5px 10px;font:inherit;font-size:.74rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.sx-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(22,15,13,.65);border-radius:14px;padding:4px}
+.sx-tabs button{border:0;background:none;color:var(--muted);font:inherit;font-size:.85rem;font-weight:700;padding:6px 2px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.1;min-height:42px;justify-content:center}
+.sx-tabs button small{font-size:.66rem;font-weight:500;opacity:.85}
+.sx-tabs button[aria-selected="true"]{background:linear-gradient(180deg,#F0C56A,var(--gold) 60%,var(--gold-deep));color:#2a1a10;box-shadow:0 4px 12px -4px rgba(217,166,70,.7)}
+.sx-head{display:grid;grid-template-columns:34px 1fr auto 34px;align-items:center;gap:6px}
+.sx-nav{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:rgba(22,15,13,.6);color:var(--gold);font-size:1.3rem;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}.sx-nav:disabled{opacity:.25}
+.sx-mid{display:flex;flex-direction:column;align-items:center;min-width:0}.sx-mid small{color:var(--muted);font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sx-time{display:flex;align-items:baseline;gap:2px;font-variant-numeric:tabular-nums}.sx-time b{font-size:1.75rem;font-weight:800;color:var(--egg);letter-spacing:-.02em}.sx-time u{text-decoration:none;font-size:.68rem;color:var(--gold);font-weight:600;margin:0 5px 0 2px}
+.sx-ring{position:relative;width:54px;height:54px}.sx-ring svg{width:100%;height:100%;transform:rotate(-90deg)}.sx-ring circle{fill:none;stroke-width:7}.sx-ring .bg{stroke:rgba(22,15,13,.8)}.sx-ring .fg{stroke:var(--cinnabar-soft);stroke-linecap:round;transition:stroke-dashoffset .6s}
+.sx-ring.ok .fg{stroke:var(--gold)}.sx-ring span{position:absolute;inset:0;display:grid;place-items:center;font-size:.74rem;font-weight:800}.sx-ring.ok{animation:sxglow 1.8s ease-in-out infinite;border-radius:50%}
+.sx-chart{padding:4px 2px 18px}.sx-plot{position:relative;height:132px;display:flex;align-items:stretch;gap:3px;border-bottom:1px solid var(--line)}
+.sx-chart.m .sx-plot{gap:2px}.sx-chart.d .sx-plot{gap:2px}
+.sx-gl{position:absolute;left:0;right:0;border-top:1.5px dashed rgba(217,166,70,.75);pointer-events:none;z-index:1}.sx-gl span{position:absolute;right:0;top:-17px;font-size:.62rem;color:var(--gold);background:rgba(27,19,16,.85);padding:0 5px;border-radius:6px}
+.sx-b{flex:1;min-width:0;position:relative;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;font:inherit;color:inherit}
+.sx-b i{display:block;width:100%;max-width:34px;border-radius:7px 7px 2px 2px;background:linear-gradient(180deg,#E2675A,#8f2a20);position:relative;transition:height .5s cubic-bezier(.2,.8,.2,1);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.sx-chart.m .sx-b i,.sx-chart.d .sx-b i{border-radius:4px 4px 1px 1px}
+.sx-chart.d .sx-b i{background:linear-gradient(180deg,#6FD39B,#2f7a56)}
+.sx-b.ok i{background:linear-gradient(180deg,#FFE29A,#D9A646 45%,#A87A24);box-shadow:0 0 12px rgba(240,197,106,.65),inset 0 1px 0 rgba(255,255,255,.5);animation:sxglow 2.2s ease-in-out infinite}
+.sx-b.ok i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);background-size:250% 100%;animation:sxshine 2.6s linear infinite}
+.sx-b i em{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-style:normal;font-size:.78rem;animation:sxpop .6s ease-out both}
+.sx-b.now i{outline:2px solid var(--egg);outline-offset:1px}.sx-b.sel i{outline:2px solid var(--gold);outline-offset:2px}
+.sx-chart.m .sx-b.ok i::after{display:none}.sx-b.now i{min-height:3px}.sx-b.fut{opacity:.35}.sx-b span{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:.62rem;color:var(--muted);padding-top:3px;white-space:nowrap}.sx-b.now span{color:var(--egg);font-weight:700}
+.sx-info{font-size:.78rem;color:var(--muted);min-height:1.2em}.sx-info b{color:var(--egg)}.sx-go{color:var(--gold);white-space:nowrap}
+.sx-bar{height:6px;border-radius:9px;background:rgba(22,15,13,.75);overflow:hidden}.sx-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#E2675A,#D9A646);transition:width .6s}
+.sx-foot{font-size:.72rem;color:var(--gold);text-align:center}
+.sx-fw{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;display:none}
+@keyframes sxglow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25)}}
+@keyframes sxshine{0%{background-position:150% 0}100%{background-position:-100% 0}}
+@keyframes sxpop{0%{transform:translateX(-50%) scale(0)}70%{transform:translateX(-50%) scale(1.4)}100%{transform:translateX(-50%) scale(1)}}
+@media (max-width:360px){.sx-t{font-size:.8rem}.sx-goal{font-size:.68rem;padding:4px 8px}.sx-time b{font-size:1.45rem}.sx-ring{width:46px;height:46px}.sx-head{grid-template-columns:30px 1fr auto 30px}.sx-nav{width:30px;height:30px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* Anweisungen */
 .csym{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -679,6 +713,7 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
   <!-- Sascha -->
   <section id="view-home" class="view" hidden>
     <div class="home">
+      <div class="sx" id="h-stats" aria-label="Lernstatistik"></div>
       <button class="dch tprog" id="h-tien" hidden aria-label="Tiens Lernen"></button>
       <a href="avatar.html" class="hero" id="h-hero" title="Sascha in 3D"><span class="ava-ring"><img class="ava" src="icons/sascha.jpg" alt="Sascha"><span class="eq"><i></i><i></i><i></i></span></span><span class="b3d">3D</span></a>
       <div class="say-bubble" role="button" title="Antippen zum Vorlesen"><div class="vi" id="h-say">Chào em! Hôm nay em muốn làm gì?</div><div class="sub" id="h-sub">Hallo! Was möchtest du heute machen?</div></div>
@@ -992,7 +1027,7 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
     <button class="chip" id="tp-open" style="align-self:flex-start">📈 Tiens Lernzeit ansehen (für Sascha)</button>
     <button class="chip" id="tg-test" style="align-self:flex-start">📨 Telegram testen (für Sascha)</button>
     <p class="note" id="tg-msg" style="margin:0"></p>
-    <p class="note" style="margin:0">Phiên bản · Version 103 (Lieder: YouTube-Link einfügen und in der App abspielen)</p>
+    <p class="note" style="margin:0">Phiên bản · Version 104 (Lernstatistik oben auf der Startseite, Lieder per YouTube-Link)</p>
     <p class="note" id="install-hint">Installieren auf dem iPhone: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.</p>
   </div>
 </div>
@@ -1008,6 +1043,7 @@ button.tprow{width:100%;padding:4px 0;text-align:left;background:none;border:0;b
 <script src="daily.js"></script>
 <script src="progress.js"></script>
 <script src="study.js"></script>
+<script src="stats.js"></script>
 <script src="hearts.js"></script>
 <script src="love.js"></script>
 </body>

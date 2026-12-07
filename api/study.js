@@ -35,6 +35,7 @@ function clean(data) {
   for (const k of NUMS) if (data && data[k] != null && Number.isFinite(+data[k])) out[k] = Math.round(+data[k]);
   for (const k of ["de", "en"]) if (data && typeof data[k] === "string") out[k] = data[k].slice(0, 12);
   if (data && typeof data.dv === "string") out.dv = data.dv.slice(0, 40);
+  if (data && Array.isArray(data.h) && data.h.length <= 24) out.h = Array.from({ length: 24 }, (_, i) => Math.max(0, Math.min(3600, Math.round(+data.h[i] || 0))));
   return out;
 }
 
@@ -44,6 +45,7 @@ function merge(list) {
   for (const row of list) {
     const d = row.day, x = row.data || {}, m = (by[d] = by[d] || { d, s: {}, a: 0, psum: 0, k: 0, ch: 0, lt: 0, f: 0, l: 0, hz: 0, devs: 0 });
     m.devs++;
+    if (Array.isArray(x.h)) { m.h = m.h || Array(24).fill(0); x.h.forEach((v, i) => { if (i < 24) m.h[i] += +v || 0; }); }
     for (const [k, v] of Object.entries(x.s || {})) m.s[k] = (m.s[k] || 0) + v;
     m.a += x.a || 0; m.psum += (x.p || 0) * (x.a || 0); m.k += x.k || 0; m.ch = Math.max(m.ch, x.ch || 0); m.lt += x.lt || 0; m.hz = Math.max(m.hz, x.hz || 0);
     if (x.f && (!m.f || x.f < m.f)) m.f = x.f;
@@ -145,7 +147,7 @@ export default async function handler(req, res) {
 
     if (req.method === "GET") {
       if (!process.env.APP_CODE || req.headers["x-app-code"] !== process.env.APP_CODE) return res.status(401).json({ error: "wrong_code" });
-      const n = Math.min(60, Math.max(1, parseInt(req.query.days, 10) || 14));
+      const n = Math.min(400, Math.max(1, parseInt(req.query.days, 10) || 14));
       const from = new Date(Date.now() - (n + 1) * 864e5).toISOString().slice(0, 10);
       const days = merge(await rpc("study_list", { p_from: from }));
       return res.status(200).json({ ok: true, days, names: Object.fromEntries(Object.entries(SECTIONS).map(([k, v]) => [k, v])) });
