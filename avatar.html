@@ -309,7 +309,9 @@ micB.onclick = () => {
     rec.onstart = () => { micB.classList.add("live"); if (!txt) heardEl.textContent = "Anh đang nghe… · Ich höre zu…"; };
     rec.onresult = (e) => { let t = ""; for (const x of e.results) t += x[0].transcript; txt = (base ? base + " " : "") + t; heardEl.textContent = txt; tin.value = txt; clearTimeout(timer); timer = setTimeout(fin, 1800); };
     rec.onerror = (e) => { lastErr = e.error || ""; fails++; window.diag && window.diag("mic-error", lastErr); if (["not-allowed", "service-not-allowed", "audio-capture"].includes(lastErr) || fails > 3) want = false; };
-    rec.onend = () => { base = txt; if (txt.trim()) want = false; if (want) { try { run(); return; } catch (e) {} } done(); };
+    rec.onend = () => { base = txt; if (txt.trim()) want = false;
+      if (want && lastErr === "aborted") { setTimeout(() => { if (want) { try { run(); return; } catch (e) {} } done(); }, 700); return; }
+      if (want) { try { run(); return; } catch (e) {} } done(); };
     rec.start();
   };
   try { run(); } catch (e) { recStop = null; micB.classList.remove("live"); err.textContent = "Mikrofon konnte nicht starten. Bitte ins Textfeld tippen."; return; }
