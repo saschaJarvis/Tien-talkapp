@@ -229,16 +229,23 @@ function listen(lang,btn,field,done,msg,onText,opts){
       if(onText&&onText(v)===true){fin();return}
       timer=setTimeout(fin,SILENCE)};
     r.onerror=e=>{lastErr=e.error||"";fails++;window.diag&&window.diag("mic-error",lastErr+" lang="+lang);if(["not-allowed","service-not-allowed","audio-capture"].includes(lastErr)||fails>3)want=false};
-    r.onend=()=>{base=field.value.trim();if(heard&&base)want=false;if(want){try{run();return}catch(e){}}
+    r.onend=()=>{base=field.value.trim();if(heard&&base)want=false;
+      // "aborted": das iPhone gibt das Mikrofon noch nicht frei (Ton lief gerade) -> kurz warten, dann neu starten
+      if(want&&lastErr==="aborted"&&!heard){setTimeout(()=>{if(want){try{run();return}catch(e){}}after()},700);return}
+      if(want){try{run();return}catch(e){}}
+      after();
+    };
+    const after=()=>{
       off();
       if(field.value.trim()){msg("");done();return}
       if(lastErr==="not-allowed"||lastErr==="audio-capture") fallback("Bitte Mikrofon erlauben: Einstellungen → Safari → Mikrofon. · Hãy cho phép micro.");
       else if(lastErr==="service-not-allowed") fallback("Die Spracherkennung ist hier gesperrt. Bitte im Textfeld das Mikrofon der Tastatur nutzen. · Hãy dùng micro trên bàn phím.");
+      else if(!heard&&lastErr==="aborted") fallback("Mikrofon war blockiert. Bitte noch einmal tippen, sonst das Mikrofon der Tastatur nutzen. · Micro bị chặn, bấm lại nhé.");
       else if(!heard) msg("Anh chưa nghe thấy gì. Em nói lại nhé! · Nichts gehört, bitte noch einmal.");
     };
     r.start();
   };
-  TTS.micStart();
+  TTS.micStart(); hush();
   lis={stop:fin}; btn.classList.add("live"); btn.closest(".side")?.classList.add("live");
   try{run()}catch(e){off();fallback("Mikrofon konnte nicht starten. Bitte das Tastatur-Mikrofon nutzen.");return}
   timer=setTimeout(fin,10000);
@@ -481,6 +488,13 @@ function svFetch(t,lang){
   SV.cache.set(k,p); p.then(u=>{if(!u)SV.cache.delete(k)}); return p;
 }
 let sqToken=0;
+// Alles Vorlesen sofort beenden (vor dem Mikrofon: sonst hält das iPhone den Ton fest und die Spracherkennung bricht ab)
+function hush(){
+  sqToken++;
+  try{if(TTS.ok&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()}catch(e){}
+  try{if(SV.el&&!SV.el.paused)SV.el.pause()}catch(e){}
+  document.querySelectorAll('.ava-ring').forEach(a=>a.classList.remove('talking'));
+}
 function speakQueue(parts){
   const useSV=svOn();
   if((!TTS.ok&&!useSV)||!parts||!parts.length) return;

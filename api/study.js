@@ -27,7 +27,8 @@ async function rpc(fn, args) {
     body: JSON.stringify({ p_secret: process.env.STUDY_SECRET, ...args }),
   });
   if (!r.ok) throw new Error(`supabase ${fn} ${r.status} ${(await r.text()).slice(0, 200)}`);
-  return r.json();
+  const t = await r.text(); // live_put liefert nichts zurück (leere Antwort)
+  return t ? JSON.parse(t) : null;
 }
 
 // nur bekannte Felder und Zahlen übernehmen
